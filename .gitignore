@@ -1,5 +1,4 @@
-# UP's GitHub edition lives under docs for GitHub Pages.
-# Keep other top-level workspaces and local settings out of Git.
+# Track the reviewed application and documents. Keep private workspaces and local settings out of Git.
 /*
 !/.gitignore
 !/README.md
@@ -11,3 +10,17 @@
 !/reports/
 !/.spectral.yaml
 !/.github/
+!/backend/
+!/frontend/
+!/compose.yaml
+!/.dockerignore
+!/.env.example
+!/product-brief.md
+
+.env
+.venv/
+.venv-up/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/

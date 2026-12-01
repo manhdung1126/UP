@@ -121,7 +121,12 @@ WorkoutSessionPatch:
   type: object
   additionalProperties: false
   minProperties: 1
-  description: Chỉ trường gửi lên được đổi. Không ghi đè sets hoặc quyền sở hữu. Backend kiểm endedAt >= startedAt.
+  description: Chỉ sửa trường được gửi. Không ghi sets, source, scheduledAt,
+    snapshot, version hoặc userId từ body. planned → in_progress → completed;
+    planned → skipped. PATCH startedAt cho buổi planned có thể suy ra
+    in_progress; PATCH endedAt cho buổi in_progress có thể suy ra completed.
+    Trạng thái và timestamp sau cập nhật phải nhất quán; chuyển trạng thái sai
+    trả 409, dữ liệu thời gian sai trả 422.
   properties:
     title:
       type: string
@@ -139,11 +144,21 @@ WorkoutSessionPatch:
       type: string
       nullable: true
       maxLength: 1000
+    status:
+      type: string
+      enum:
+        - in_progress
+        - completed
+        - skipped
+      description: Trạng thái đích. in_progress cần startedAt; completed cần startedAt
+        và endedAt >= startedAt; skipped chỉ từ planned, không có actual
+        timestamp/sets. Không mở lại buổi đã completed/skipped.
 WorkoutSession:
   type: object
-  description: >-
-    Một buổi thuộc người dùng hiện tại. Buổi dự kiến từ UC5 có scheduledAt, startedAt=null và sets rỗng.
-    PATCH startedAt khi bắt đầu thực tế.
+  description: Buổi tập thuộc user. planned có scheduledAt,
+    estimatedDurationMinutes, plannedContent snapshot; startedAt/endedAt null và
+    sets rỗng. Dữ liệu dự kiến không được tính vào actual volume. Buổi manual có
+    startedAt; endedAt được gửi khi ghi buổi đã hoàn thành.
   required:
     - id
     - title
@@ -156,6 +171,9 @@ WorkoutSession:
     - version
     - createdAt
     - updatedAt
+    - status
+    - estimatedDurationMinutes
+    - plannedContent
   properties:
     id:
       type: string
@@ -208,6 +226,37 @@ WorkoutSession:
       type: string
       format: date-time
       readOnly: true
+    status:
+      type: string
+      enum:
+        - planned
+        - in_progress
+        - completed
+        - skipped
+      description: planned → in_progress → completed hoặc planned → skipped. Manual
+        POST suy ra in_progress khi endedAt null, completed khi có endedAt hợp
+        lệ.
+    estimatedDurationMinutes:
+      type: integer
+      minimum: 1
+      nullable: true
+      readOnly: true
+      description: Thời lượng dự kiến; cùng scheduledAt xác định scheduled end, không
+        phải thời gian thực tập.
+    plannedContent:
+      type: object
+      nullable: true
+      readOnly: true
+      description: Snapshot bất biến của nội dung dự kiến; null ở buổi manual. Không
+        sinh WorkoutSet từ snapshot.
+      required:
+        - exercises
+      properties:
+        exercises:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/PlannedWorkoutExercise"
 WorkoutSessionList:
   allOf:
     - $ref: ../components.yaml#/schemas/PageMeta
@@ -219,3 +268,24 @@ WorkoutSessionList:
           type: array
           items:
             $ref: '#/WorkoutSession'
+PlannedWorkoutExercise:
+  type: object
+  additionalProperties: false
+  required:
+    - exerciseId
+    - sets
+    - reps
+  properties:
+    exerciseId:
+      type: string
+      format: uuid
+    sets:
+      type: integer
+      minimum: 1
+    reps:
+      type: integer
+      minimum: 1
+    weightKg:
+      type: number
+      minimum: 0
+      nullable: true

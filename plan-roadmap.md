@@ -1,232 +1,212 @@
-# Kế hoạch phát triển UP
+# UP — Roadmap phát triển dài hạn
 
-Trạng thái: chỉ là kế hoạch, chưa có code mới. Tài liệu này dựa trên hiện trạng trong `docs/` và các bài học SOA (Tuần 1–9).
+**Định hướng:** Adaptive Personal OS
+**Cập nhật:** 28/11/2026
+**Trạng thái:** Roadmap đề xuất theo Product Foundation và Design Review v0.4; không phải cam kết đã triển khai.
 
-## 1. Mục tiêu
+[product-brief.md](product-brief.md) trình bày định vị và nghiên cứu sản phẩm. [plan.md](plan.md) xác định việc cần làm trong đồ án SOA Tuần 13–15. Roadmap này giữ tầm nhìn sau môn học; mỗi giai đoạn được mở khi có đủ bằng chứng, không chạy theo số lượng module.
 
-UP là app cá nhân dùng hằng ngày cho năm mảng: **công việc**, **học tập**, **thu chi**, **tập luyện**, **chế độ ăn**. LLM hỗ trợ ba việc:
+## 1. Tầm nhìn
 
-1. Đánh giá video tập theo thời gian thực.
-2. Cân đối dinh dưỡng và đề xuất chế độ ăn.
-3. Lên kịch bản cho cả tuần, gộp việc, học, tập, ăn, tiền.
+UP hướng tới một hệ thống quản lý cá nhân có khả năng thích nghi: người dùng quản lý các mục tiêu, thực hiện kế hoạch, ghi nhận kết quả và điều chỉnh khi điều kiện thay đổi. Planner, Fitness, Nutrition là ba mảng đầu tiên; Study và Finance được bổ sung khi chúng cung cấp dữ liệu hoặc khả năng ra quyết định mà hệ thống hiện tại chưa có.
 
-Tiêu chí thành công của bản đầu tiên (MVP):
-- Dữ liệu được lưu bền, không mất khi tải lại trang.
-- Một người dùng đăng nhập, dùng đủ năm mảng trên điện thoại và máy tính.
-- Ít nhất một luồng LLM chạy trọn vẹn: lên kịch bản tuần có xác nhận của người dùng.
+Giá trị cốt lõi là **điều phối và duy trì mục tiêu**, không phải xây bản sao thu nhỏ của từng ứng dụng chuyên biệt. Rescue My Day là điểm bắt đầu để kiểm chứng giá trị đó; Today, Plan, Capture và Review tạo trải nghiệm sử dụng thường xuyên. API là sản phẩm có hợp đồng rõ ràng cho web app và consumer bên ngoài. AI hỗ trợ hiểu yêu cầu và giải thích lựa chọn, không thay thế quyền sở hữu dữ liệu và quyết định của người dùng.
 
-## 2. Hiện trạng
+## 2. Các giai đoạn phát triển
 
-| Thành phần | Trạng thái |
-| --- | --- |
-| Lịch trong ngày | Giao diện chạy, dữ liệu mẫu trong bộ nhớ |
-| Công việc | Thêm và tick xong, mất khi tải lại |
-| Tập luyện | Thư viện 939 bài, 45 video, 10 model 3D, ghi hiệp tập (chưa lưu) |
-| Ghi chú, Thu chi | Chỉ có giao diện mẫu |
-| AI | Giao diện mẫu, nút bị tắt |
-| Backend, đăng nhập, cơ sở dữ liệu | Chưa có |
+| Giai đoạn | Kết quả chính | Điều kiện chuyển tiếp |
+|---|---|---|
+| 0 — Course Core | UC1–5, API thật, PostgreSQL, auth, WeekPlan, 32 operations ứng viên | Core + Quality hoàn thành theo rubric, spec/runtime khớp |
+| 1 — Connected UP | Timeline, routine, meal templates, preferences, chỉnh dữ liệu, onboarding | Các module có thể dùng hằng ngày và dữ liệu đủ tin cậy |
+| 2 — Adaptive UP | Rescue hôm nay/ngày mai, Hybrid Repair, Decision Preview, Review | Luồng áp dụng thật, PG concurrency, có phản hồi người dùng |
+| 3 — AI-native UP | Một provider adapter, MCP local; sau đó cân nhắc remote integration | Scoped auth, fallback, chi phí/độ trễ đo được |
+| 4 — Product Pilot | Mobile/PWA, import lịch, privacy/export/deletion, usability và retention | Có nhu cầu lặp lại, feedback, quy trình sửa lỗi dữ liệu |
+| 5 — Domain Expansion & R&D | Study, Finance, CP-SAT, Virtual Trainer theo bằng chứng | Mỗi hướng có PoC riêng, baseline, test và lý do mở rộng |
 
-Frontend hiện là HTML/CSS/JS thuần, chạy trên GitHub Pages. Giữ nguyên hướng này, không thêm framework trừ khi có lý do rõ.
+Thứ tự trên là độ trưởng thành của sản phẩm, không phải waterfall cứng. Golden Slice (32 Core + 5 operation = 37) được phép triển khai sớm bằng seed minh bạch trước khi tất cả CRUD Connected UP hoàn thành, nếu đủ capacity. MCP là PoC nâng cao duy nhất trong đồ án và có thể thử sớm khi Core/Golden/Quality không bị ảnh hưởng. Target contract v0.4 đầy đủ là 52 operations, gồm 15 extension ngoài 37; không mặc định toàn bộ là deadline của môn SOA.
 
-## 3. Nguyên tắc thiết kế (bám theo bài học SOA)
-
-| Nguyên tắc | Áp dụng | Bài học |
-| --- | --- | --- |
-| Thiết kế hợp đồng trước | Viết OpenAPI cho từng service trước khi code, kiểm bằng Spectral | Tuần 4 |
-| Resource rõ ràng | Danh từ số nhiều, quan hệ lồng nhau tối đa một cấp | Tuần 3, 5 |
-| Lỗi chuẩn | RFC 7807 `application/problem+json` cho mọi lỗi | Tuần 2 |
-| Phân trang, lọc, sắp xếp | Một mẫu chung cho mọi danh sách | Tuần 5 |
-| Điều kiện cập nhật | ETag và `If-Match` để tránh ghi đè khi sửa trên hai thiết bị | Tuần 2 |
-| Xác thực, phân quyền | JWT ngắn hạn kèm refresh token, mỗi bản ghi thuộc một `user_id` | Tuần 6 |
-| Backend theo lớp | Flask application factory, Blueprint, SQLAlchemy 2.x, Marshmallow, Flask-Migrate | Tuần 7 |
-| Chạy được ở mọi nơi | Docker Compose, PostgreSQL, endpoint `/healthz` và `/ready` | Tuần 7 |
-| Kiểm thử nhiều tầng | pytest, Newman/Postman, Spectral, thử tải | Tuần 8 |
-| Phiên bản | Tiền tố `/api/v1`, quy tắc phá vỡ hợp đồng rõ ràng | Tuần 9 |
-
-## 4. Kiến trúc đề xuất
-
-Tách theo ranh giới nghiệp vụ, không tách quá nhỏ. Nhóm gồm 1–3 người nên chạy dạng **modular monolith ở giai đoạn đầu** (mỗi service là một Blueprint có schema riêng, không import chéo model), sau đó tách ra process riêng khi cần. LLM và phân tích video tách riêng ngay từ đầu vì khác hẳn về tài nguyên, độ trễ và rủi ro.
-
-```
-Trình duyệt (UP web, JS thuần)
-  ├─ MediaPipe Pose chạy trong trình duyệt (video không rời máy)
-  └─ gọi HTTPS
-API Gateway (Flask hoặc Nginx): xác thực JWT, giới hạn tốc độ, định tuyến /api/v1/*
-  ├─ identity-service   : đăng ký, đăng nhập, token, hồ sơ
-  ├─ planner-service    : công việc, lịch, ghi chú, học tập
-  ├─ finance-service    : tài khoản, giao dịch, ngân sách
-  ├─ fitness-service    : thư viện bài tập, buổi tập, số liệu
-  ├─ nutrition-service  : thực phẩm, nhật ký ăn, mục tiêu dinh dưỡng, thực đơn
-  └─ ai-service         : điều phối LLM, mẫu prompt, kiểm tra đầu ra, ghi chi phí
-PostgreSQL (một schema cho mỗi service)   Redis (tùy chọn: cache, hàng đợi, giới hạn tốc độ)
+```mermaid
+flowchart LR
+    A[Course Core] --> B[Connected UP]
+    A --> C[Golden Rescue]
+    B --> D[Adaptive UP]
+    C --> D
+    D --> E[AI-native UP]
+    D --> F[Product Pilot]
+    E --> F
+    F --> G[Study / Finance / R&D]
 ```
 
-Quy tắc chung:
-- Service gọi nhau qua HTTP có hợp đồng OpenAPI, không đọc bảng của nhau.
-- `ai-service` không ghi thẳng vào dữ liệu của service khác. Nó trả **đề xuất** (bản nháp), người dùng xác nhận thì client mới gọi API ghi.
-- Mọi tiền dùng số nguyên theo đơn vị nhỏ nhất (VND không có phần lẻ), không dùng số thực.
-- Mọi thời gian lưu UTC, hiển thị theo múi giờ của người dùng (mặc định Asia/Ho_Chi_Minh).
+## 3. Giai đoạn 0 — Course Core
 
-## 5. Các mảng chức năng
+**Mục đích:** hoàn thành đồ án bằng hệ thống thật có thể clone, chạy, kiểm thử và bảo vệ. Căn cứ công việc chi tiết nằm trong plan.md; không tăng scope vì có AI hỗ trợ viết code.
 
-### 5.1 Công việc và lịch (planner-service)
-- Công việc: tiêu đề, mô tả, dự án, ưu tiên, hạn, ước lượng thời gian, trạng thái, lặp lại.
-- Lịch: sự kiện theo ngày, chặn giờ cho công việc, phát hiện trùng giờ, hiện khoảng trống (đã có sẵn trên giao diện).
-- Dự án và nhãn để gom việc.
-- Pomodoro: ghi thời gian làm thật so với ước lượng.
-- Nhắc việc: thông báo trình duyệt (Web Push), làm sau MVP.
+- Identity: tài khoản, JWT, refresh rotation/revocation, authorization và ownership.
+- Planner: Task, Event, deadline/duration, owner, validation, version.
+- Fitness: Exercise catalog có nguồn, WorkoutSession và WorkoutSet, ghi dữ liệu thực tế và lịch sử.
+- Nutrition: Food, MealLog, NutritionProfile/Target, snapshot dữ liệu bữa đã ăn; PlannedMeal internal để WeekPlan không ghi actual giả.
+- WeekPlan: mock, export/import BYOAI, typed draft, accept/reject, transaction và chống trùng.
+- Engineering: migration/seed, Compose, OpenAPI design-first, Spectral/Redocly/Prism, pytest/Postman, API load/security/lifecycle/DX, release evidence.
 
-### 5.2 Học tập (planner-service)
-- Mục tiêu học: tên, hạn, số giờ mục tiêu mỗi tuần.
-- Phiên học: ghi thời gian, chủ đề, ghi chú ngắn. Biểu đồ giờ học theo tuần.
-- Ghi chú có thẻ và tìm kiếm toàn văn.
-- Thẻ ôn tập (flashcard) lặp lại ngắt quãng. LLM tạo thẻ từ ghi chú, người dùng duyệt trước khi lưu. Làm ở giai đoạn sau.
+**Đầu ra:** 5 UC hoàn chỉnh, ít nhất một luồng E2E thật, test negative/ownership, API contract đã duyệt, báo cáo hiệu năng và bảo mật. Mock Provider chỉ thay nguồn AI, không thay backend hoặc DB. Không gọi R0 hoàn thành nếu mới demo Prism.
 
-### 5.3 Thu chi (finance-service)
-- Tài khoản (tiền mặt, ngân hàng, ví), danh mục, giao dịch thu, chi, chuyển khoản.
-- Ngân sách tháng theo danh mục, cảnh báo khi vượt 80% và 100%.
-- Giao dịch định kỳ (tiền nhà, học phí).
-- Nhập CSV sao kê, loại bỏ trùng bằng khóa mờ (ngày, số tiền, mô tả).
-- Báo cáo tháng: tổng thu chi, theo danh mục, xu hướng 6 tháng.
-- LLM gợi ý danh mục cho giao dịch mới và tóm tắt chi tiêu tháng. Số liệu do code tính, LLM chỉ viết lời diễn giải.
+## 4. Giai đoạn 1 — Connected UP
 
-### 5.4 Tập luyện (fitness-service)
-- Giữ thư viện bài tập hiện có (nạp vào cơ sở dữ liệu, giữ nguyên credit và giấy phép từng nguồn).
-- Buổi tập: danh sách bài, hiệp, kg, số lần, RPE, ghi chú. **Lưu thật** thay vì dữ liệu mẫu.
-- Mẫu buổi tập (routine) và lịch tập trong tuần.
-- Lịch sử, kỷ lục cá nhân (1RM ước lượng), khối lượng theo nhóm cơ mỗi tuần.
-- Đo cân nặng và số đo cơ thể.
+**Mục đích:** làm các module hữu ích khi sử dụng riêng và cùng nhau, giảm ma sát tạo dữ liệu. Phát triển dần từ những gì đã có trong Course Core.
 
-### 5.5 Chế độ ăn (nutrition-service)
-- Cơ sở dữ liệu thực phẩm: nguồn mở có kiểm tra giấy phép (ví dụ USDA FoodData Central, Open Food Facts), thêm món Việt do nhóm tự nhập.
-- Hồ sơ: tuổi, giới, chiều cao, cân nặng, mức vận động, mục tiêu (giảm, giữ, tăng), dị ứng, món kiêng.
-- Mục tiêu dinh dưỡng: BMR theo Mifflin-St Jeor, TDEE, chia đạm, béo, tinh bột. **Tính bằng code**, có đơn vị và công thức rõ.
-- Nhật ký ăn: món, khẩu phần, bữa. Tổng kcal và macro theo ngày, so với mục tiêu.
-- Thực đơn tuần và danh sách đi chợ.
-- Nối với tập luyện: ngày tập nặng thì mục tiêu kcal và đạm điều chỉnh.
+| Hạng mục | Nâng cấp | Lý do |
+|---|---|---|
+| Identity/preferences | Timezone, availability, rest time, mục tiêu và ngân sách ăn tùy chọn | Lập lịch dựa trên giới hạn thật |
+| Planner | Event edit/delete, recurring weekly, time blocking, time budget | Tạo và sửa lịch đủ tiện dụng |
+| Fitness | WorkoutRoutine, RoutineExercise, planned session, previous sets, quick logging | Không phải nhập lại buổi tập thường xuyên |
+| Nutrition | MealTemplate, MealTemplateItem, PlannedMeal và favorite meals | Dùng lại bữa quen thuộc; phân biệt dự kiến/đã ăn |
+| Timeline | Aggregate theo thời gian, hiển thị source, fixed/flexible, missing coverage | Một timeline đọc dữ liệu nhiều domain mà không nhân bản |
+| UX | Today-first, Capture nhanh, preset tự chọn và chỉnh sửa | Nhận giá trị trước khi hoàn tất onboarding |
 
-## 6. Tích hợp LLM (ai-service)
+Lịch lặp bản đầu: một thứ mỗi request, tối đa 12 occurrence, giờ địa phương và timezone IANA; xử lý giờ DST không hợp lệ, không sửa cả chuỗi ngoài ý muốn. Chưa cần full recurrence engine. Routine/template chỉ có create/list/detail trong extension contract hiện tại; khả năng update/delete, sửa log sai, data deletion và xử lý lịch sử cần bổ sung trước pilot lâu dài. Khi chỉnh template, snapshot buổi/bữa đã duyệt không tự thay đổi.
 
-### 6.1 Nguyên tắc chung
-1. **Code tính số, LLM giải thích và đề xuất.** Kcal, macro, tổng chi, góc khớp đều do code tính. LLM không được tự bịa số.
-2. **Đầu ra có cấu trúc.** LLM trả JSON theo schema, server kiểm tra bằng schema, sai thì thử lại tối đa 2 lần rồi trả lỗi rõ ràng.
-3. **Chỉ đề xuất, không tự ghi.** Mọi thay đổi dữ liệu cần người dùng bấm xác nhận.
-4. **Quyền riêng tư.** Gửi tối thiểu dữ liệu cần thiết. Không gửi video. Không gửi tên, email. Người dùng bật hoặc tắt từng tính năng AI.
-5. **Chi phí và giới hạn.** Hạn mức mỗi người dùng mỗi ngày, ghi số token và chi phí mỗi lần gọi, cache kết quả giống nhau.
-6. **Khóa API chỉ nằm ở server.** Không bao giờ đưa khóa xuống trình duyệt.
-7. **Nhà cung cấp thay được.** Một lớp adapter, đổi mô hình bằng cấu hình. Đầu ra Claude được dùng làm mặc định, kiểm tra tên mô hình và giá hiện hành trước khi cố định.
+**Đầu ra:** người dùng có thể tạo/chỉnh dữ liệu cần cho lịch, nhìn các cam kết trên Today, ghi set/bữa thật, không bị mất dữ liệu sau reload. Có đường sửa dữ liệu sai và kiểm thử luồng thực tế. Thử onboarding với preset và nhập thủ công; đo thời gian tạo giá trị đầu tiên thay vì yêu cầu khai báo hết hồ sơ.
 
-### 6.2 Đánh giá video tập theo thời gian thực
-LLM **không nằm trong vòng lặp thời gian thực** vì độ trễ, chi phí và quyền riêng tư. Chia hai tầng:
+## 5. Giai đoạn 2 — Adaptive UP
 
-**Tầng 1, trong trình duyệt, theo từng khung hình (mục tiêu ≥ 15 khung/giây):**
-- Dùng bộ ước lượng tư thế chạy cục bộ (ví dụ MediaPipe Pose Landmarker bản web). Video không rời máy.
-- Tính góc khớp (gối, hông, khuỷu, lưng), đếm lần tập, đo thời gian đi xuống và đi lên.
-- Luật kiểm tra tư thế cho một nhóm nhỏ bài ban đầu (squat, hít đất, plank, bench, deadlift Romania). Lỗi hiện ngay trên màn hình, ví dụ "gối đổ vào trong", "lưng cong", "chưa xuống đủ sâu".
-- Chỉ bài nào có luật và có thể quay rõ toàn thân mới bật tính năng này. Bài khác hiện "chưa hỗ trợ".
+### 5.1 Rescue My Day
 
-**Tầng 2, sau mỗi hiệp, qua LLM:**
-- Client gửi **bản tóm tắt số liệu** của hiệp: bài, số lần, góc nhỏ nhất và lớn nhất mỗi lần, thời gian, danh sách lỗi đã phát hiện. Không gửi video.
-- LLM viết nhận xét ngắn và gợi ý cho hiệp sau (giảm tạ, chậm lại, sửa tư thế). Kết quả lưu kèm hiệp tập.
-- Tùy chọn sau này: người dùng chủ động gửi 1–3 ảnh chụp tư thế lỗi cho mô hình có khả năng nhìn ảnh, kèm cảnh báo rõ.
+Khi lịch học hoặc công việc thay đổi, UP xác định các hoạt động bị ảnh hưởng, sinh lựa chọn, xếp lịch toàn cục, kiểm tra hard constraints, chấm điểm và cho người dùng duyệt. Phạm vi sửa ban đầu là phần còn lại của hôm nay và ngày mai theo timezone địa phương; có thể đọc mục tiêu cả tuần nhưng không tự sửa ngoài horizon.
 
-Giới hạn cần nói thẳng với người dùng: đây là công cụ hỗ trợ, không thay huấn luyện viên. Góc quay, ánh sáng, quần áo rộng làm sai số liệu. Không đưa ra lời khuyên y tế khi người dùng báo đau.
+Golden demo: một Event học bù trùng buổi tập, có deadline bài tập và giờ nghỉ; so sánh phương án giữ routine với rút ngắn buổi tập và đổi bữa. Seed routine/template chỉ phục vụ demo kỹ thuật; bản dùng thật phải có input có thể chỉnh. Không có phương án thì hiển thị `no_solution` theo giới hạn tìm kiếm; nếu thiếu ràng buộc cần thiết thì `needs_context`. Không tự dời lịch khóa, bỏ buổi, thay bữa hay nới deadline.
 
-### 6.3 Cân đối dinh dưỡng và chế độ ăn
-- **Ghi món bằng lời**: "sáng nay ăn 2 trứng và bát phở bò". LLM tách thành món và khẩu phần ước lượng, server đối chiếu với cơ sở dữ liệu thực phẩm để lấy số liệu. Món không khớp thì hỏi lại người dùng, không tự đoán.
-- **Đánh giá ngày hoặc tuần**: code tính tổng, LLM nhận xét thiếu hoặc thừa gì và gợi ý món bù.
-- **Tạo thực đơn tuần**: đầu vào là mục tiêu kcal và macro, dị ứng, món kiêng, ngân sách, thời gian nấu, lịch tập. LLM chọn món từ danh sách thực phẩm có sẵn. Server kiểm tra tổng kcal và macro nằm trong biên cho phép (ví dụ ±5%), lệch thì yêu cầu LLM sửa.
-- **Rào chắn an toàn**: không đề xuất dưới mức kcal tối thiểu an toàn, không tư vấn cho trẻ em, người mang thai, người có bệnh lý. Mọi màn hình dinh dưỡng có dòng "không thay thế tư vấn của bác sĩ hoặc chuyên gia dinh dưỡng". Người dùng khai báo bệnh lý thì chỉ hiện chế độ theo dõi, không tạo thực đơn.
+### 5.2 Thuật toán điều phối
 
-### 6.4 Kịch bản tuần
-Luồng đầy đủ nhất của app, gom dữ liệu từ mọi service:
-1. Đầu vào: việc đến hạn, ưu tiên, lịch cố định, mục tiêu học tuần, lịch tập, mục tiêu dinh dưỡng, ngân sách còn lại, giờ ngủ.
-2. `ai-service` dựng ngữ cảnh gọn, gọi LLM, nhận **bản nháp** gồm: các khối giờ làm và học, buổi tập, bữa chính, giới hạn chi tiêu từng ngày.
-3. Server kiểm tra ràng buộc: không trùng giờ, không quá tải mỗi ngày, có nghỉ, đủ giờ ngủ.
-4. Client hiện bản nháp cạnh lịch hiện tại. Người dùng sửa, chọn từng mục hoặc nhận tất cả.
-5. Mục được nhận mới ghi vào planner, fitness, nutrition. Cuối tuần có báo cáo: kế hoạch so với thực tế.
+- Domain Variants: Planner mô tả task/duration/deadline; Fitness tạo biến thể full/short/move/skip hợp lệ; Nutrition lựa chọn meal dựa trên thành phần, thời lượng, giá ước tính và opt-in. Các domain không tự tranh slot.
+- Hybrid Repair: Full Greedy + Selective Repair, tối đa 3 hoạt động bị ảnh hưởng, 3 biến thể mỗi hoạt động, 54 lượt lập lịch. Validate toàn cục, loại trùng, xếp hạng theo `preserve_goals` hoặc `minimize_changes`. Giải thích thay đổi bằng thời lượng, số block, mục tiêu dự kiến thay vì điểm sức khỏe giả.
+- Proposal có typed actions, options bất biến, user chọn một option. ETag, context revision, per-user row lock, ACID và idempotency; không tự áp dụng từ AI.
+- Chỉ nâng số hoạt động/phạm vi thời gian sau khi test cho thấy có lợi ích. Xung đột dây chuyền, hard deadline và các khoảng rảnh phân mảnh là ca cần khảo sát thêm.
 
-## 7. Mô hình dữ liệu (bản phác)
+**Baseline thực nghiệm v0.4:** 17 unit tests pass, 61 tình huống giả lập; Hybrid và Full/Selective đều tìm 59/61. Oracle 240 case nhỏ, 190 có nghiệm trên lưới 5 phút, Hybrid tìm 187 và bỏ lỡ 3; không cam kết tối ưu. 6 test SQLite chứng minh protocol mẫu, chưa thay PG test. Kế hoạch tiếp theo là chuyển reference sang Core, kiểm domain thật, so sánh với oracle/fixtures lớn hơn và đo API p95.
 
-| Service | Bảng chính |
-| --- | --- |
-| identity | `users`, `refresh_tokens`, `user_settings` (múi giờ, bật tắt AI) |
-| planner | `projects`, `tasks`, `events`, `notes`, `note_tags`, `study_goals`, `study_sessions`, `flashcards` |
-| finance | `accounts`, `categories`, `transactions`, `budgets`, `recurring_rules` |
-| fitness | `exercises`, `routines`, `workout_sessions`, `workout_sets`, `body_metrics`, `set_feedback` |
-| nutrition | `foods`, `food_servings`, `nutrition_profiles`, `meal_logs`, `meal_log_items`, `meal_plans`, `meal_plan_items` |
-| ai | `ai_requests` (loại, token, chi phí, trạng thái), `ai_drafts` (đề xuất đã sinh, đã nhận hay chưa) |
+### 5.3 Weekly Review và vòng phản hồi
 
-Mọi bảng có `id`, `user_id`, `created_at`, `updated_at`, `version` (cho ETag). Xóa mềm cho công việc, ghi chú, giao dịch.
+Sau khi có plan/actual đúng nghĩa, tổng hợp mục tiêu tuần với dữ liệu thực tế. Phân biệt chưa ghi log với không thực hiện. Hiển thị các task đã hoàn thành, buổi tập dự kiến/đã tập, lượng dinh dưỡng đã ghi nhận và phần thiếu dữ liệu. Gợi ý điều chỉnh kế hoạch tiếp theo dựa trên số liệu đã xác nhận, không tự suy diễn hành vi hoặc hiệu quả sức khỏe từ số phút/volume. Lưu preferences và lịch sử chọn phương án bằng PostgreSQL; chưa cần mô hình học hành vi riêng.
 
-## 8. API (bản phác, tiền tố `/api/v1`)
+**Đầu ra:** chạy E2E trên DB thật, rollback/concurrency/idempotency pass; test no_solution, missing context, stale và expiry. Người dùng thử prototype/feature với tình huống thật và cho phản hồi về time-to-resolve, độ hữu ích và khả năng duy trì mục tiêu. Không xem số lượng proposal được sinh là thành công.
 
-| Nhóm | Ví dụ endpoint |
-| --- | --- |
-| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` |
-| Planner | `/tasks`, `/events`, `/projects`, `/notes`, `/study-goals`, `/study-sessions` |
-| Finance | `/accounts`, `/transactions`, `/categories`, `/budgets`, `GET /reports/monthly?month=2026-12` |
-| Fitness | `/exercises`, `/routines`, `/workout-sessions`, `/workout-sessions/{id}/sets`, `/body-metrics` |
-| Nutrition | `/foods`, `/meal-logs`, `/nutrition-profile`, `/meal-plans`, `POST /nutrition/targets:calculate` |
-| AI | `POST /ai/week-plans`, `POST /ai/meal-plans`, `POST /ai/meal-parse`, `POST /ai/set-feedback`, `POST /ai/finance-summary`, `POST /ai/drafts/{id}:accept` |
+## 6. Giai đoạn 3 — AI-native UP
 
-Hành động không thuần CRUD dùng hậu tố `:động_từ`. Mọi danh sách hỗ trợ `page`, `size`, `sort`, lọc theo trường. Mọi lỗi theo RFC 7807.
+### 6.1 AI Provider và Action Layer
 
-## 9. Lộ trình
+Giữ một contract intent thống nhất cho form thủ công, Mock Provider, provider thật và BYOAI export/import. Model dùng structured output để hiểu yêu cầu, làm rõ sở thích và giải thích kết quả; Core tính số liệu, kiểm quyền và thực hiện nghiệp vụ. Ưu tiên một provider chính thức, chỉ chọn sau khi xác nhận quyền API, chi phí, quota và chất lượng schema. Không yêu cầu tài khoản AI trả phí để dùng tracking hoặc Rescue rule-based.
 
-Mỗi giai đoạn kết thúc bằng một bản chạy được. Thời lượng là ước lượng cho nhóm nhỏ làm bán thời gian, điều chỉnh khi có số liệu thật.
+| Cách tích hợp | Vai trò | Điều kiện |
+|---|---|---|
+| Mock | Demo/test xác định, fixture có nhãn | Bắt buộc giữ |
+| Export/Import | Dự phòng dùng trợ lý tùy chọn | Xem trước dữ liệu xuất; JSON luôn validate |
+| Official Provider Adapter | Natural language intent và giải thích | Quyền API, timeout, ngân sách, secret quản lý server |
+| MCP | AI consumer độc lập khai thác Core | Client thật, scope, lỗi mạng xử lý đúng |
+| Local LLM | Tùy chọn nghiên cứu sau | Đo tài nguyên, độ trễ, tỷ lệ JSON hợp lệ |
 
-| Giai đoạn | Nội dung | Kết quả kiểm tra được | Ước lượng |
-| --- | --- | --- | --- |
-| 0. Nền tảng | Chốt hợp đồng OpenAPI cho identity và planner, dựng repo backend, Docker Compose, PostgreSQL, CI chạy pytest và Spectral | `docker compose up` chạy, `/ready` trả 200, CI xanh | 1 tuần |
-| 1. Đăng nhập và công việc | identity-service, planner (công việc, lịch), nối frontend, thay dữ liệu mẫu bằng API | Tải lại trang không mất việc, người dùng A không thấy dữ liệu của B | 2 tuần |
-| 2. Tập luyện thật | Nạp thư viện bài tập vào DB, lưu buổi tập, routine, lịch sử, kỷ lục | Ghi một buổi tập, xem lại ở thiết bị khác | 2 tuần |
-| 3. Thu chi | finance-service, ngân sách, báo cáo tháng, nhập CSV | Nhập 100 giao dịch, báo cáo khớp tổng tính tay | 2 tuần |
-| 4. Dinh dưỡng cơ bản | nutrition-service, cơ sở dữ liệu thực phẩm, mục tiêu, nhật ký ăn (chưa LLM) | Tổng kcal ngày khớp công thức, lọc dị ứng đúng | 2–3 tuần |
-| 5. Học tập và ghi chú | Mục tiêu học, phiên học, ghi chú có thẻ, tìm kiếm | Biểu đồ giờ học theo tuần đúng dữ liệu | 1–2 tuần |
-| 6. LLM lớp 1 | ai-service, adapter, kiểm tra schema, hạn mức. Ghi món bằng lời, tóm tắt chi tiêu, thực đơn tuần | Đầu ra qua kiểm tra schema, macro thực đơn lệch ≤ 5% | 2 tuần |
-| 7. Kịch bản tuần | Luồng 6.4 đầy đủ, màn hình bản nháp, nhận từng mục | Một tuần mẫu sinh ra không trùng giờ, người dùng nhận được từng phần | 2 tuần |
-| 8. Video tập | Pose trong trình duyệt, luật cho 3–5 bài, nhận xét LLM sau hiệp | Đếm lần đúng ≥ 90% trên bộ video thử, ≥ 15 khung/giây trên máy trung bình | 3–4 tuần |
-| 9. Hoàn thiện | Thử tải, rà soát bảo mật, sao lưu, Web Push, PWA, tài liệu | Báo cáo kiểm thử, danh sách lỗi mở, hướng dẫn triển khai | 2 tuần |
+Subscription ChatGPT/Gemini không mặc định bao gồm API credits. Không lấy cookie/token trình duyệt hay dùng API không chính thức. Không đưa key vào repo/frontend/log hoặc tự chuyển sang nhà cung cấp trả phí khi lỗi. Export tối thiểu dữ liệu, có consent và thông báo rõ phạm vi.
 
-Thứ tự trên đưa LLM sau khi dữ liệu thật đã có, vì LLM không có gì để phân tích nếu app chưa lưu dữ liệu. Nếu cần demo sớm một tính năng LLM, làm "ghi món bằng lời" hoặc "tóm tắt chi tiêu" trước, vì đơn giản và dễ kiểm.
+### 6.2 MCP
 
-## 10. Kế hoạch kiểm thử
+PoC local stdio trong tiến trình độc lập, gọi REST Core qua HTTP. Ba tool: `get_today_context`, `get_schedule_conflicts`, `create_rescue_proposal`; token chỉ `context:read` và `proposal:create`. Core chịu trách nhiệm authorize, không cấp quyền apply cho MCP. Test list/call thực tế, timeout, Core down, sai scope và khác owner. Khi ổn định mới nghiên cứu remote MCP với HTTPS, OAuth/authorization chính thức, token audience, scope/revocation, audit và consent. Không triển khai token passthrough hoặc public server thiếu auth.
 
-- **Hợp đồng**: Spectral lint cho OpenAPI, Newman chạy bộ Postman trong CI.
-- **Đơn vị và tích hợp**: pytest, mỗi test dùng DB riêng. Có test riêng cho công thức dinh dưỡng, tính ngân sách, kiểm tra ràng buộc lịch.
-- **Phân quyền**: bộ test bắt buộc "người dùng A đọc, sửa, xóa dữ liệu của B phải bị từ chối" cho mọi resource.
-- **LLM**: bộ ca thử cố định (golden set) cho từng prompt, kiểm tra theo schema và ràng buộc, không so khớp chữ. Chạy lại khi đổi prompt hoặc mô hình. Có nhà cung cấp giả (mock) để CI không tốn tiền.
-- **Video**: 20–30 clip thử gồm góc quay đúng và sai, đo độ chính xác đếm lần và phát hiện lỗi, ghi lại kết quả theo từng bài.
-- **Tải**: thử tải các endpoint danh sách và `ai-service` để kiểm tra hạn mức.
-- **Khả năng truy cập**: giữ chuẩn hiện có (focus, thông báo cho trình đọc màn hình, tương phản).
+Nếu người dùng muốn dùng AI trong UP mà không cần mở chatbot riêng, frontend có thể cung cấp giao diện intent/preview trên cùng action contract. Không cần thêm multi-agent chỉ để gọi ba domain. Một REST consumer độc lập là phương án dự phòng của đồ án, không được gọi là MCP đã triển khai.
 
-## 11. Bảo mật và quyền riêng tư
+**Đầu ra:** consumer gọi API thật, tạo proposal được và không thể apply, fallback hoạt động, độ trễ/chi phí có ghi nhận. Chỉ mở tích hợp mới nếu tăng giá trị hoặc giảm ma sát đủ rõ.
 
-- Mật khẩu băm bằng Argon2 hoặc bcrypt, JWT truy cập sống ngắn, refresh token xoay vòng và thu hồi được.
-- HTTPS bắt buộc, CORS chỉ cho domain của app, giới hạn tốc độ đăng nhập.
-- Kiểm tra đầu vào ở biên bằng Marshmallow, escape đầu ra ở frontend (đã có).
-- Dữ liệu sức khỏe và tài chính là dữ liệu nhạy cảm: mã hóa khi lưu ở mức đĩa, sao lưu mã hóa, cho phép xuất và xóa toàn bộ dữ liệu của người dùng.
-- Prompt injection: nội dung do người dùng nhập (ghi chú, mô tả giao dịch) đưa vào LLM luôn được đánh dấu là dữ liệu, đầu ra LLM không bao giờ được thực thi trực tiếp, chỉ qua kiểm tra schema rồi chờ người dùng xác nhận.
-- Nhật ký không ghi nội dung prompt chứa dữ liệu cá nhân ở môi trường chạy thật.
+## 7. Giai đoạn 4 — Product Pilot
 
-## 12. Rủi ro
+Đây là bước chuyển từ demo đồ án sang sản phẩm có người dùng thực tế. Ưu tiên chất lượng nhập liệu, trải nghiệm và dữ liệu trước khi mở rộng domain.
 
-| Rủi ro | Mức | Cách giảm |
-| --- | --- | --- |
-| Phạm vi quá rộng so với nhân lực | Cao | Làm theo giai đoạn, mỗi giai đoạn có bản chạy được, cắt giai đoạn 5 và 8 trước nếu trễ |
-| Nhận xét tư thế sai gây chấn thương | Cao | Luật bảo thủ, chỉ vài bài, cảnh báo giới hạn, không tư vấn khi có đau |
-| LLM đưa số dinh dưỡng sai | Cao | Số do code tính, LLM chỉ chọn món từ dữ liệu có sẵn, kiểm tra biên sau khi sinh |
-| Chi phí LLM vượt dự kiến | Trung bình | Hạn mức theo người dùng, cache, mô hình rẻ cho tác vụ đơn giản |
-| Giấy phép dữ liệu thực phẩm, bài tập, media | Trung bình | Ghi nguồn và giấy phép từng bộ (đã làm cho bài tập), kiểm tra trước khi nạp |
-| Tách service sớm làm chậm | Trung bình | Bắt đầu bằng modular monolith, tách khi có lý do đo được |
-| Hiệu năng pose trên máy yếu | Trung bình | Chọn mô hình nhẹ, hạ độ phân giải, có chế độ tắt phân tích |
+### 7.1 Trải nghiệm và khả năng dùng hằng ngày
 
-## 13. Câu hỏi cần nhóm chốt
+- Today: hiển thị việc quan trọng, xung đột và cam kết tiếp theo; không hiển thị số liệu vô nghĩa khi thiếu log.
+- Capture: nhập Task, set và meal nhanh, reuse template, correction và undo phù hợp; không thay đổi actual ngoài ý muốn.
+- Plan: tạo lịch ngày/tuần, import lịch một chiều hoặc file ICS có kiểm soát; chưa làm sync hai chiều khi chưa xử lý conflict, duplicate và quyền.
+- Rescue: xuất hiện theo nhu cầu hoặc cảnh báo xung đột, không tự chạy liên tục; người dùng chủ động yêu cầu và chọn phương án.
+- Review: đối chiếu thực tế và mục tiêu, giải thích dữ liệu thiếu. Responsive web/PWA trước; chỉ làm native khi có nhu cầu thiết bị cụ thể.
 
-1. Nhóm bao nhiêu người, thời hạn nộp môn là khi nào? Câu trả lời quyết định có làm cả 9 giai đoạn hay chỉ tới giai đoạn 4 và 7.
-2. Một người dùng hay nhiều người dùng? Nếu chỉ dùng cá nhân thì đăng nhập có thể giản lược, nhưng môn SOA đã học Auth nên nên giữ.
-3. Nhà cung cấp LLM và ngân sách mỗi tháng là bao nhiêu?
-4. Nơi triển khai: máy cá nhân, VPS hay dịch vụ đám mây? Frontend vẫn ở GitHub Pages hay chuyển cùng backend?
-5. Dữ liệu thực phẩm: dùng nguồn mở có sẵn hay nhóm tự nhập món Việt trước?
-6. Video tập: chấp nhận chỉ vài bài được hỗ trợ ở bản đầu không?
+### 7.2 Trust, dữ liệu và vận hành
+
+Thêm export dữ liệu, sửa/xóa bản ghi cá nhân, quản lý consent tích hợp, privacy, thu hồi quyền và kiểm tra bảo mật. Backup/restore, migration rollback, health/readiness, monitoring lỗi và chi phí. Đánh giá license nguồn Exercise/Food, media và template; seed có nguồn không đồng nghĩa được quyền phân phối mọi asset. Không đưa dữ liệu sức khỏe nhạy cảm thật vào pilot nếu chưa có quy trình bảo vệ phù hợp.
+
+### 7.3 Kiểm chứng thị trường
+
+Thử 8–12 người ở nhóm sinh viên vừa học vừa tập. Tập trung vào hành vi gần đây thay vì hỏi "bạn có thích ý tưởng không". Cho thực hiện cùng tình huống bằng phương pháp hiện tại và UP; ghi thời gian, lỗi, số bước, tỷ lệ chấp nhận, lý do từ chối và kết quả thực tế. Theo dõi việc quay lại sử dụng khi phát sinh tình huống mới; không chỉ đo số lần click Rescue.
+
+| Giả thuyết | Bằng chứng cần thu | Quyết định nếu không đạt |
+|---|---|---|
+| Người dùng thường gặp xung đột nhiều mục tiêu | Tình huống thật và tần suất tự báo cáo | Thu hẹp vào nhóm nhu cầu rõ hơn |
+| Rescue tiết kiệm công sức | So sánh task test với tự sửa lịch | Cải thiện UX hoặc bỏ bớt automation |
+| Người dùng chấp nhận nhập ngữ cảnh | Thời gian onboarding, abandonment, feedback | Giảm trường bắt buộc, import/preset có kiểm soát |
+| Điều phối đa domain có giá trị | So sánh Planner-only với Planner+Fitness/Nutrition | Không phát triển module không tạo thêm giá trị |
+| Có tiềm năng trả tiền | Phỏng vấn và thử giá minh bạch sau khi có giá trị | Không kết luận dựa trên tuổi hoặc nghề nghiệp |
+
+Chỉ sau khi kiểm chứng sử dụng lặp lại mới nghiên cứu phân khúc người đi làm trẻ, mô hình freemium hoặc subscription. Chưa chốt giá, doanh thu hay quy mô thị trường vì chưa có dữ liệu.
+
+## 8. Giai đoạn 5 — Mở rộng domain và R&D
+
+### 8.1 Study — Adaptive Learning Allocation
+
+Ban đầu học tập đã biểu diễn được bằng Task, deadline, Event. Chỉ tách Study khi cần quản lý môn/chủ đề, mức độ nắm vững và lịch ôn tập mà Planner không biểu diễn hợp lý.
+
+- StudySession, môn học, chủ đề, exam deadline, kết quả tự kiểm tra.
+- Retrieval practice và spaced repetition; đánh giá theo kết quả nhớ/hiểu, không chỉ số giờ.
+- Cung cấp workload/priority cho Orchestrator, điều chỉnh phiên ôn khi lịch thay đổi.
+- RAG chỉ khi cần truy vấn tài liệu/ghi chú phi cấu trúc; phải kiểm nguồn, quyền file và đánh giá câu trả lời. Không bắt buộc Vector DB cho dữ liệu có cấu trúc.
+
+**Điều kiện mở:** người dùng thật có nhu cầu lập lịch học theo tiến độ; có workflow và test riêng, không tạo module chỉ để quản lý thêm CRUD.
+
+### 8.2 Finance — Resource Budget Management
+
+Giai đoạn đầu dùng ngân sách ăn tự đặt trong preferences (ước tính, không phải giao dịch thật). Finance về sau cung cấp giới hạn tài chính cho Meal Alternatives và kế hoạch tuần.
+
+- Tài khoản/danh mục/giao dịch, ngân sách và mục tiêu tiết kiệm.
+- Phân biệt planned expense và actual transaction; không coi chi phí món ước tính là khoản tiền đã chi.
+- Cho phép người dùng nhập/điều chỉnh dữ liệu; kiểm định dạng tiền, quyền và lịch sử.
+- Chưa kết nối ngân hàng hoặc thanh toán trực tiếp. Những tích hợp đó cần đánh giá pháp lý, bảo mật và consent riêng.
+
+**Điều kiện mở:** chứng minh ngân sách là ràng buộc thường xuyên ảnh hưởng quyết định; nguồn dữ liệu chi phí đủ tin cậy.
+
+### 8.3 Advanced Scheduling — CP-SAT và thuật toán tối ưu
+
+Giữ Hybrid làm baseline. Chỉ nghiên cứu CP-SAT khi heuristic bỏ lỡ nghiệm hoặc không xử lý đủ số hoạt động/phạm vi thực tế. So sánh trên cùng constraints, input, time budget và metric: tỷ lệ tìm nghiệm, điểm mục tiêu, số thay đổi, runtime, explainability. Tách solver qua interface để consumer không phải đổi API. Không claim optimal nếu solver timeout hoặc chỉ tìm feasible solution. Nếu cải tiến không đáng kể, giữ phương án đơn giản hơn.
+
+### 8.4 Virtual Trainer — Computer Vision
+
+Hướng R&D của Fitness, không nằm trong deadline đồ án. Nguồn tham khảo trước đây: [Tri_Tue_Nhan_Tao](https://github.com/24021368-DucAnh/Tri_Tue_Nhan_Tao), commit `0d08d3d67bb5a3f88aafa9873782da517f103c7c`. Đã khảo sát mã trong các vòng trước; chưa chạy/đánh giá độ chính xác và chưa xác nhận đầy đủ license.
+
+- PoC cục bộ 1–2 bài (ví dụ squat, bicep curl); MediaPipe Pose landmarks → feature/góc khớp → rep counter/state machine → summary. SVM nếu dùng chỉ nhận diện bài tập, không mặc định chấm đúng/sai tư thế.
+- Đánh giá độc lập bằng clip và số rep gán nhãn, camera angle, pose confidence, missing landmarks, latency, điều kiện chạy trên thiết bị đích. Không nạp pickle không tin cậy; kiểm license mã, model, video và credit trước phân phối.
+- Camera chạy local khi khả thi; không gửi video lên LLM. Người dùng xác nhận set summary rồi mới gọi Fitness API. Không tuyên bố phòng ngừa chấn thương hoặc chẩn đoán dựa trên mô hình chưa kiểm chứng.
+- Nếu PoC đạt, nghiên cứu browser MediaPipe hoặc local runtime bridge; không mặc định Python/OpenCV desktop chạy trực tiếp trong web.
+
+## 9. Tiến hóa kiến trúc
+
+```text
+Web / PWA / external consumers
+          | REST / MCP Adapter
+          v
+UP Core (FastAPI modular monolith)
+  Identity | Planner | Fitness | Nutrition | Orchestrator
+             Shared service contracts + Unit of Work
+                          |
+                      PostgreSQL
+```
+
+FastAPI/PostgreSQL là hướng hiện tại, thay cho mô tả Flask/Blueprint ở roadmap cũ. Duy trì contract-first, module boundaries, schema validation, migration và test. MCP process độc lập là ranh giới mạng đầu tiên, không có quyền DB. Không thêm Kafka, Kubernetes, Vector DB hoặc nhiều agent nếu chưa có vấn đề cụ thể. Nếu một module có nhu cầu deploy/scale độc lập hoặc isolation rõ, mới xem xét tách service; khi tách DB cần nghiên cứu eventual consistency, Saga/compensation, idempotency và lỗi mạng thay vì giả định ACID liên service vẫn còn.
+
+Vận hành theo mức sử dụng: local Compose → staging → deployment có HTTPS, backup, monitoring, secrets và giới hạn chi phí. Chọn hạ tầng sau khi đo workload; không coi cloud service càng nhiều là kiến trúc càng tốt. Giữ quyền sở hữu kỹ thuật trong nhóm: mỗi module có owner, review chéo, test và tài liệu giúp người khác debug được.
+
+## 10. Tiêu chí quyết định đầu tư tiếp
+
+| Nhóm | Metric / bằng chứng |
+|---|---|
+| Product | Time to First Value, thời gian xử lý xung đột, tỷ lệ chọn và thực hiện proposal, repeat usage, feedback |
+| Algorithm | Số case có phương án, hard violations, goal penalty, block/shift, runtime, oracle gap |
+| API | p50/p95, throughput, error rate, security/ownership, atomic apply, retries |
+| Data | Không nhầm planned/actual, snapshot ổn định, missing/unknown rõ, correction/export/deletion |
+| AI | Structured output hợp lệ, fallback, scope, latency, chi phí/token, không tự apply |
+| Delivery | Effort thực tế, PR review, test report, người phụ trách hiểu và giải thích code |
+
+Sau mỗi giai đoạn: kiểm kết quả, ghi ADR khi đổi thiết kế, cập nhật backlog, ưu tiên xử lý blocker trước khi bổ sung feature. Không cần lặp review lý thuyết vô hạn. Chưa đặt deadline cho các giai đoạn sau môn học vì còn phụ thuộc thời gian, người dùng và bằng chứng. Tình trạng hiện tại là v0.4 review candidate: chưa có contract merge/lint đầy đủ, PostgreSQL integration, MCP/provider thật, UX pilot hay review bên ngoài. Đó là các bước phải kiểm chứng trước khi gọi UP là sản phẩm ổn định.

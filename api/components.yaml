@@ -89,6 +89,17 @@ parameters:
     schema:
       type: string
       example: '"3"'
+  IdempotencyKey:
+    name: Idempotency-Key
+    in: header
+    required: true
+    description: Khóa retry theo user + method/path/resource. Cùng key phải có body
+      và If-Match giống nhau; khác fingerprint trả 422. Thiếu key trả 400.
+    schema:
+      type: string
+      minLength: 1
+      maxLength: 128
+      example: week-plan-accept-demo-001
 headers:
   ETag:
     description: Phiên bản của tài nguyên, dùng cho `If-Match`.
@@ -184,3 +195,14 @@ responses:
           title: Quá nhiều yêu cầu
           status: 429
           detail: Thử lại sau 30 giây.
+  BadRequest:
+    description: Thiếu header Idempotency-Key bắt buộc.
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+        example:
+          type: https://up.example/problems/bad-request
+          title: Thiếu Idempotency-Key
+          status: 400
+          detail: Cần gửi header Idempotency-Key.

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: UP API
-  version: 1.0.0
+  version: 1.1.0-week13
   description: |
     API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.
 
@@ -17,6 +17,10 @@ info:
 
     Cấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,
     phần dùng chung trong `components.yaml`.
+
+    Bản làm việc Tuần 13: Course Core có 32 operation; runtime Tuần 13 có 29 operation.
+    Ba action WeekPlan accept/import/reject được đánh dấu planned và dành cho Tuần 14.
+    Số operation trong spec không chứng minh tiến độ runtime.
 servers:
   - url: http://127.0.0.1:4010
     description: Mock server (Prism, không có tiền tố /api/v1)
@@ -43,6 +47,8 @@ tags:
     description: Hồ sơ và mục tiêu dinh dưỡng
   - name: week-plans
     description: Kịch bản tuần do BYOAI hoặc Mock Provider đề xuất, người dùng xác nhận
+  - name: planned-meals
+    description: Bữa ăn dự kiến; tách biệt nhật ký đã ăn
 security:
   - bearerAuth: []
 paths:
@@ -87,6 +93,16 @@ paths:
     $ref: './paths/nutrition-plans.yaml#/~1week-plans~1%7Bid%7D'
   /week-plans/{id}:accept:
     $ref: './paths/nutrition-plans.yaml#/~1week-plans~1%7Bid%7D:accept'
+  "/events/{id}":
+    $ref: ./paths/auth-planner.yaml#/~1events~1%7Bid%7D
+  "/meal-logs/{id}":
+    $ref: ./paths/nutrition-plans.yaml#/~1meal-logs~1%7Bid%7D
+  "/planned-meals/{id}":
+    $ref: ./paths/nutrition-plans.yaml#/~1planned-meals~1%7Bid%7D
+  "/week-plans/{id}:import":
+    $ref: ./paths/nutrition-plans.yaml#/~1week-plans~1%7Bid%7D:import
+  "/week-plans/{id}:reject":
+    $ref: ./paths/nutrition-plans.yaml#/~1week-plans~1%7Bid%7D:reject
 components:
   securitySchemes:
     bearerAuth:

@@ -3,7 +3,20 @@
 Food:
   type: object
   description: Thực phẩm trong thư viện dinh dưỡng (chỉ đọc).
-  required: [id, name, servingSize, servingUnit, caloriesKcal, proteinG, carbsG, fatG, allergens, source]
+  required:
+    [
+      id,
+      name,
+      servingSize,
+      servingUnit,
+      caloriesKcal,
+      proteinG,
+      carbsG,
+      fatG,
+      allergens,
+      source,
+      allergenDataKnown
+    ]
   properties:
     id:
       type: string
@@ -48,6 +61,11 @@ Food:
       type: string
       description: Nguồn dữ liệu thực phẩm.
       example: USDA FoodData Central
+    allergenDataKnown:
+      type: boolean
+      description: true nếu nguồn đã xác nhận dữ liệu allergen; allergens=[] và false
+        nghĩa là chưa biết, không khẳng định không dị ứng.
+      example: true
 FoodList:
   allOf:
     - $ref: '../components.yaml#/schemas/PageMeta'
@@ -60,8 +78,12 @@ FoodList:
             $ref: '#/Food'
 MealLogItem:
   type: object
-  description: Một món ăn kèm số khẩu phần trong bữa ăn. Số kcal và macro do server tính từ `Food`.
-  required: [id, foodId, foodName, servings, caloriesKcal, proteinG, carbsG, fatG]
+  description: "Snapshot món đã ăn tại thời điểm ghi: tên, khẩu phần chuẩn, kcal
+    và macro. Lịch sử tính từ snapshot, không truy lại Food hiện tại. DB giữ
+    kcal chưa làm tròn; response item half-up integer, tổng bữa cộng raw rồi
+    half-up một lần."
+  required:
+    [id, foodId, foodName, servings, caloriesKcal, proteinG, carbsG, fatG]
   properties:
     id:
       type: string
@@ -86,6 +108,9 @@ MealLogItem:
       minimum: 0
       readOnly: true
       example: 248
+      description: Kcal item được half-up để hiển thị theo baseline integer; DB giữ
+        snapshot chưa làm tròn. Tổng bữa lấy tổng raw snapshot rồi half-up một
+        lần, có thể lệch tổng các số item hiển thị.
     proteinG:
       type: number
       minimum: 0
@@ -101,6 +126,17 @@ MealLogItem:
       minimum: 0
       readOnly: true
       example: 5.4
+    servingSize:
+      type: number
+      minimum: 1
+      readOnly: true
+      description: Snapshot cỡ khẩu phần chuẩn.
+      example: 100
+    servingUnit:
+      type: string
+      readOnly: true
+      description: Snapshot đơn vị khẩu phần.
+      example: g
 MealLogItemInput:
   type: object
   required: [foodId, servings]
@@ -157,7 +193,8 @@ MealLog:
       type: integer
       minimum: 0
       readOnly: true
-      description: Trường tính ra từ tổng các món trong bữa, không lưu cố định.
+      description: Tính từ tổng kcal snapshot chưa làm tròn của các món rồi half-up
+        một lần; không cộng số item đã làm tròn. Không lưu cột tổng.
       example: 568
     totalProteinG:
       type: number
@@ -184,6 +221,18 @@ MealLog:
       format: date-time
       readOnly: true
       example: '2026-11-25T05:35:00Z'
+    plannedMealId:
+      type: string
+      format: uuid
+      nullable: true
+      description: Optional liên kết PlannedMeal của cùng user. Một PlannedMeal chỉ
+        được ghi MealLog một lần; log và chuyển planned → logged cùng
+        transaction.
+    version:
+      type: integer
+      minimum: 1
+      readOnly: true
+      description: Phiên bản log, tương ứng ETag.
 MealLogCreate:
   type: object
   required: [mealType, loggedAt, items]
@@ -207,6 +256,13 @@ MealLogCreate:
       maxItems: 30
       items:
         $ref: '#/MealLogItemInput'
+    plannedMealId:
+      type: string
+      format: uuid
+      nullable: true
+      description: Optional liên kết PlannedMeal của cùng user. Một PlannedMeal chỉ
+        được ghi MealLog một lần; log và chuyển planned → logged cùng
+        transaction.
 MealLogList:
   allOf:
     - $ref: '../components.yaml#/schemas/PageMeta'
@@ -330,9 +386,11 @@ NutritionProfileInput:
       example: [no_pork]
 NutritionTarget:
   type: object
-  description: |
-    Resource ảo (không có bảng riêng trong DB). Được tính trực tiếp bằng code
-    từ `NutritionProfile` theo công thức Mifflin-St Jeor mỗi lần gọi.
+  description: Resource tính toán, không có bảng DB. BMR theo Mifflin-St Jeor; TDEE dùng hệ
+    số demo 1.2/1.375/1.55/1.725/1.9. Goal +/-300 kcal, target tối thiểu 1200;
+    protein min(2g/kg,40% kcal /4), fat 30% kcal /9, carbs phần kcal còn lại /4.
+    Half-up từng kết quả. Các chính sách target/macro là heuristic demo, không
+    phải khuyến cáo cá nhân.
   required:
     - bmrKcal
     - tdeeKcal
@@ -346,34 +404,35 @@ NutritionTarget:
   properties:
     bmrKcal:
       type: integer
-      minimum: 800
+      minimum: 0
       description: Năng lượng chuyển hóa cơ bản (BMR) tính theo Mifflin-St Jeor.
-      example: 1659
+      example: 1655
     tdeeKcal:
       type: integer
-      minimum: 1000
+      minimum: 0
       description: Tổng năng lượng tiêu hao mỗi ngày (TDEE = BMR * hệ số vận động).
-      example: 2571
+      example: 2565
     targetCaloriesKcal:
       type: integer
       minimum: 1200
-      description: Mục tiêu kcal hằng ngày theo `goal` (không bao giờ dưới ngưỡng an toàn).
-      example: 2571
+      description: "Mục tiêu demo: TDEE +/-300 kcal theo lose/maintain/gain, sàn 1200 kcal.
+        Đây là chính sách demo, không phải ngưỡng an toàn lâm sàng."
+      example: 2565
     proteinG:
       type: integer
-      minimum: 40
+      minimum: 0
       description: Lượng đạm mục tiêu mỗi ngày (g).
       example: 136
     carbsG:
       type: integer
-      minimum: 50
+      minimum: 0
       description: Lượng tinh bột mục tiêu mỗi ngày (g).
-      example: 330
+      example: 313
     fatG:
       type: integer
-      minimum: 30
+      minimum: 0
       description: Lượng chất béo mục tiêu mỗi ngày (g).
-      example: 78
+      example: 86
     formula:
       type: string
       example: Mifflin-St Jeor (1990)
@@ -384,3 +443,62 @@ NutritionTarget:
       type: string
       format: date-time
       example: '2026-11-25T06:00:00Z'
+PlannedMeal:
+  type: object
+  description: Bữa dự kiến thuộc Nutrition, chưa phải thực phẩm đã ăn. Week13 tạo
+    qua internal service và đọc detail; accept nối vào Tuần14.
+  required:
+    - id
+    - title
+    - mealType
+    - scheduledAt
+    - status
+    - items
+    - version
+    - createdAt
+    - updatedAt
+    - estimatedDurationMinutes
+  properties:
+    id:
+      type: string
+      format: uuid
+      readOnly: true
+    title:
+      type: string
+    mealType:
+      type: string
+      enum:
+        - breakfast
+        - lunch
+        - dinner
+        - snack
+    scheduledAt:
+      type: string
+      format: date-time
+    status:
+      type: string
+      enum:
+        - planned
+        - logged
+        - skipped
+    items:
+      type: array
+      minItems: 1
+      items:
+        $ref: "#/MealLogItemInput"
+    version:
+      type: integer
+      minimum: 1
+      readOnly: true
+    createdAt:
+      type: string
+      format: date-time
+      readOnly: true
+    updatedAt:
+      type: string
+      format: date-time
+      readOnly: true
+    estimatedDurationMinutes:
+      type: integer
+      minimum: 1
+      description: Thời lượng dự kiến của bữa, không phải thời gian thực ăn.

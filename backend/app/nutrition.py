@@ -1,0 +1,414 @@
+from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Literal
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Header, Query, Response
+from pydantic import AwareDatetime, Field
+from sqlalchemy import cast, func, select
+from sqlalchemy.dialects.postgresql import JSONB
+
+from .common import (
+    APIModel,
+    DB,
+    Problem,
+    aware,
+    bump_context,
+    check_version,
+    etag,
+    lock_context,
+    owned,
+    page_query,
+    touch,
+)
+from .identity import Current
+from .models import Food, MealLog, MealLogItem, NutritionProfile, PlannedMeal, now
+
+router = APIRouter(tags=["nutrition"])
+MealType = Literal["breakfast", "lunch", "dinner", "snack"]
+Activity = Literal["sedentary", "light", "moderate", "active", "very_active"]
+
+
+class FoodOut(APIModel):
+    id: UUID
+    name: str
+    serving_size: float
+    serving_unit: str
+    calories_kcal: int
+    protein_g: float
+    carbs_g: float
+    fat_g: float
+    allergens: list[str]
+    allergen_data_known: bool
+    source: str
+
+
+class FoodList(APIModel):
+    items: list[FoodOut]
+    page: int
+    size: int
+    total: int
+
+
+class MealItemInput(APIModel):
+    food_id: UUID
+    servings: Decimal = Field(ge=Decimal("0.1"), le=50)
+
+
+class FoodPortionOut(APIModel):
+    food_id: UUID
+    servings: float = Field(ge=0.1, le=50)
+
+
+class MealCreate(APIModel):
+    meal_type: MealType
+    logged_at: AwareDatetime
+    note: str | None = Field(default=None, max_length=500)
+    planned_meal_id: UUID | None = None
+    items: list[MealItemInput] = Field(min_length=1, max_length=30)
+
+
+class MealItemOut(APIModel):
+    id: UUID
+    food_id: UUID
+    food_name: str
+    serving_size: float
+    serving_unit: str
+    servings: float
+    calories_kcal: int
+    protein_g: float
+    carbs_g: float
+    fat_g: float
+
+
+class MealOut(APIModel):
+    id: UUID
+    meal_type: MealType
+    logged_at: datetime
+    note: str | None
+    planned_meal_id: UUID | None
+    items: list[MealItemOut]
+    total_calories_kcal: int
+    total_protein_g: float
+    total_carbs_g: float
+    total_fat_g: float
+    version: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class MealList(APIModel):
+    items: list[MealOut]
+    page: int
+    size: int
+    total: int
+
+
+class ProfileInput(APIModel):
+    age: int = Field(ge=18, le=100)
+    sex: Literal["male", "female"]
+    height_cm: Decimal = Field(ge=100, le=250)
+    weight_kg: Decimal = Field(ge=30, le=300)
+    activity_level: Activity
+    goal: Literal["lose", "maintain", "gain"]
+    allergies: list[str] = Field(default_factory=list, max_length=100)
+    dietary_restrictions: list[str] = Field(default_factory=list, max_length=100)
+
+
+class ProfileOut(ProfileInput):
+    allergies: list[str] = Field(...)
+    dietary_restrictions: list[str] = Field(...)
+    height_cm: float = Field(ge=100, le=250)
+    weight_kg: float = Field(ge=30, le=300)
+    version: int
+    updated_at: datetime
+
+
+class TargetOut(APIModel):
+    bmr_kcal: int
+    tdee_kcal: int
+    target_calories_kcal: int
+    protein_g: int
+    carbs_g: int
+    fat_g: int
+    formula: str
+    disclaimer: str
+    calculated_at: datetime
+
+
+class PlannedMealOut(APIModel):
+    id: UUID
+    title: str
+    meal_type: MealType
+    status: Literal["planned", "logged", "skipped"]
+    scheduled_at: datetime
+    estimated_duration_minutes: int
+    items: list[FoodPortionOut]
+    version: int
+    created_at: datetime
+    updated_at: datetime
+
+
+def round_kcal(value):
+    return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def nutrition_targets(profile):
+    """Exact Mifflin BMR; demo activity/goal/macro policy, not clinical advice."""
+    factors = {
+        "sedentary": "1.2",
+        "light": "1.375",
+        "moderate": "1.55",
+        "active": "1.725",
+        "very_active": "1.9",
+    }
+    bmr = 10 * profile.weight_kg + Decimal("6.25") * profile.height_cm - 5 * profile.age
+    bmr += 5 if profile.sex == "male" else -161
+    tdee = bmr * Decimal(factors[profile.activity_level])
+    calories = max(
+        Decimal(1200), tdee + {"lose": -300, "maintain": 0, "gain": 300}[profile.goal]
+    )
+    protein = min(2 * profile.weight_kg, calories * Decimal("0.4") / 4)
+    fat = calories * Decimal("0.3") / 9
+    carbs = (calories - protein * 4 - fat * 9) / 4
+    return TargetOut(
+        bmr_kcal=round_kcal(bmr),
+        tdee_kcal=round_kcal(tdee),
+        target_calories_kcal=round_kcal(calories),
+        protein_g=round_kcal(protein),
+        fat_g=round_kcal(fat),
+        carbs_g=round_kcal(carbs),
+        formula="Mifflin-St Jeor (1990)",
+        disclaimer="Ước tính tham khảo; hệ số vận động, +/-300 kcal và tỷ lệ macro là chính sách demo, không thay thế tư vấn dinh dưỡng.",
+        calculated_at=now(),
+    )
+
+
+def meal_output(db, meal):
+    items = db.scalars(
+        select(MealLogItem)
+        .where(MealLogItem.meal_log_id == meal.id)
+        .order_by(MealLogItem.created_at, MealLogItem.id)
+    ).all()
+    return MealOut(
+        id=meal.id,
+        meal_type=meal.meal_type,
+        logged_at=meal.logged_at,
+        note=meal.note,
+        planned_meal_id=meal.planned_meal_id,
+        version=meal.version,
+        created_at=meal.created_at,
+        updated_at=meal.updated_at,
+        items=[
+            MealItemOut(
+                id=i.id,
+                food_id=i.food_id,
+                food_name=i.food_name,
+                serving_size=i.serving_size,
+                serving_unit=i.serving_unit,
+                servings=i.servings,
+                calories_kcal=round_kcal(i.calories_kcal),
+                protein_g=i.protein_g,
+                carbs_g=i.carbs_g,
+                fat_g=i.fat_g,
+            )
+            for i in items
+        ],
+        total_calories_kcal=round_kcal(
+            sum((i.calories_kcal for i in items), Decimal(0))
+        ),
+        total_protein_g=sum((i.protein_g for i in items), Decimal(0)),
+        total_carbs_g=sum((i.carbs_g for i in items), Decimal(0)),
+        total_fat_g=sum((i.fat_g for i in items), Decimal(0)),
+    )
+
+
+@router.get("/foods", response_model=FoodList)
+def list_foods(
+    db: DB,
+    user: Current,
+    page: int = 1,
+    size: int = 20,
+    sort: Literal["name", "-name"] = "name",
+    q: str | None = Query(None, max_length=100),
+    exclude_allergen: str | None = Query(
+        None, alias="excludeAllergen", min_length=1, max_length=100
+    ),
+):
+    page, size = page_query(page, size)
+    query = select(Food)
+    if q:
+        query = query.where(Food.name.ilike(f"%{q}%"))
+    if exclude_allergen:
+        # Unknown allergen data cannot prove that an automatic selection is safe.
+        query = query.where(
+            Food.allergen_data_known.is_(True),
+            ~cast(Food.allergens, JSONB).contains([exclude_allergen.strip().lower()]),
+        )
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+    order = Food.name.desc() if sort.startswith("-") else Food.name.asc()
+    foods = db.scalars(
+        query.order_by(order, Food.id).offset((page - 1) * size).limit(size)
+    ).all()
+    return FoodList(items=foods, page=page, size=size, total=total)
+
+
+@router.get("/meal-logs", response_model=MealList)
+def list_meals(
+    db: DB,
+    user: Current,
+    page: int = 1,
+    size: int = 20,
+    sort: Literal["loggedAt", "-loggedAt", "createdAt", "-createdAt"] = "-loggedAt",
+    local_date: date | None = Query(None, alias="date"),
+    meal_type: MealType | None = Query(None, alias="mealType"),
+):
+    page, size = page_query(page, size)
+    query = select(MealLog).where(MealLog.user_id == user.id)
+    if local_date:
+        zone = ZoneInfo(user.timezone)
+        start = datetime.combine(local_date, time.min, zone)
+        end = datetime.combine(local_date + timedelta(days=1), time.min, zone)
+        query = query.where(
+            MealLog.logged_at >= start.astimezone(timezone.utc),
+            MealLog.logged_at < end.astimezone(timezone.utc),
+        )
+    if meal_type:
+        query = query.where(MealLog.meal_type == meal_type)
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+    column = MealLog.logged_at if sort.lstrip("-") == "loggedAt" else MealLog.created_at
+    query = query.order_by(
+        column.desc() if sort.startswith("-") else column.asc(), MealLog.id
+    )
+    meals = db.scalars(query.offset((page - 1) * size).limit(size)).all()
+    return MealList(
+        items=[meal_output(db, m) for m in meals], page=page, size=size, total=total
+    )
+
+
+@router.post("/meal-logs", response_model=MealOut, status_code=201)
+def create_meal(body: MealCreate, db: DB, user: Current, response: Response):
+    context = lock_context(db, user.id)
+    planned = None
+    if body.planned_meal_id:
+        planned = owned(db, PlannedMeal, body.planned_meal_id, user.id, lock=True)
+        if planned.status != "planned":
+            raise Problem(409, "Bữa dự kiến đã được ghi hoặc bỏ qua.")
+    foods = {
+        f.id: f
+        for f in db.scalars(
+            select(Food).where(Food.id.in_([i.food_id for i in body.items]))
+        )
+    }
+    if any(i.food_id not in foods for i in body.items):
+        raise Problem(422, "foodId không tồn tại trong thư viện.")
+    meal = MealLog(
+        user_id=user.id,
+        meal_type=body.meal_type,
+        logged_at=aware(body.logged_at),
+        note=body.note,
+        planned_meal_id=body.planned_meal_id,
+    )
+    db.add(meal)
+    db.flush()
+    for item in body.items:
+        food = foods[item.food_id]
+        db.add(
+            MealLogItem(
+                meal_log_id=meal.id,
+                food_id=food.id,
+                food_name=food.name,
+                serving_size=food.serving_size,
+                serving_unit=food.serving_unit,
+                servings=item.servings,
+                calories_kcal=Decimal(food.calories_kcal) * item.servings,
+                protein_g=food.protein_g * item.servings,
+                carbs_g=food.carbs_g * item.servings,
+                fat_g=food.fat_g * item.servings,
+            )
+        )
+    if planned:
+        planned.status = "logged"
+        touch(planned)
+    bump_context(context)
+    db.flush()
+    response.headers["Location"] = f"/api/v1/meal-logs/{meal.id}"
+    etag(response, meal)
+    return meal_output(db, meal)
+
+
+@router.get("/meal-logs/{id}", response_model=MealOut)
+def get_meal(id: UUID, db: DB, user: Current, response: Response):
+    meal = owned(db, MealLog, id, user.id)
+    etag(response, meal)
+    return meal_output(db, meal)
+
+
+@router.get("/planned-meals/{id}", response_model=PlannedMealOut)
+def get_planned_meal(id: UUID, db: DB, user: Current, response: Response):
+    meal = owned(db, PlannedMeal, id, user.id)
+    etag(response, meal)
+    return PlannedMealOut(
+        id=meal.id,
+        title=meal.title,
+        status=meal.status,
+        scheduled_at=meal.scheduled_at,
+        estimated_duration_minutes=meal.estimated_duration_minutes,
+        meal_type=meal.snapshot["mealType"],
+        items=meal.snapshot["items"],
+        version=meal.version,
+        created_at=meal.created_at,
+        updated_at=meal.updated_at,
+    )
+
+
+@router.get("/nutrition-profile", response_model=ProfileOut)
+def get_profile(db: DB, user: Current, response: Response):
+    profile = db.scalar(
+        select(NutritionProfile).where(NutritionProfile.user_id == user.id)
+    )
+    if profile is None:
+        raise Problem(404, "Chưa có hồ sơ dinh dưỡng.")
+    etag(response, profile)
+    return profile
+
+
+@router.put("/nutrition-profile", response_model=ProfileOut)
+def put_profile(
+    body: ProfileInput,
+    db: DB,
+    user: Current,
+    response: Response,
+    if_match: str | None = Header(None, alias="If-Match"),
+):
+    context = lock_context(db, user.id)
+    profile = db.scalar(
+        select(NutritionProfile)
+        .where(NutritionProfile.user_id == user.id)
+        .with_for_update()
+    )
+    if profile:
+        check_version(profile, if_match)
+        for key, value in body.model_dump().items():
+            setattr(profile, key, value)
+        touch(profile)
+    else:
+        if if_match is not None:
+            raise Problem(412, "Hồ sơ chưa tồn tại nên không có phiên bản khớp.")
+        profile = NutritionProfile(user_id=user.id, **body.model_dump())
+        db.add(profile)
+    bump_context(context)
+    db.flush()
+    etag(response, profile)
+    return profile
+
+
+@router.get("/nutrition-profile/targets", response_model=TargetOut)
+def get_targets(db: DB, user: Current):
+    profile = db.scalar(
+        select(NutritionProfile).where(NutritionProfile.user_id == user.id)
+    )
+    if profile is None:
+        raise Problem(404, "Cần tạo hồ sơ dinh dưỡng trước khi tính mục tiêu.")
+    return nutrition_targets(profile)

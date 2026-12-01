@@ -1,0 +1,4 @@
+Docker Compose PostgreSQL + API restart
+Before restart: created task in PostgreSQL.
+After restart: GET task returned HTTP 200 with identical JSON.
+The access token remained valid with the same persisted refresh family.

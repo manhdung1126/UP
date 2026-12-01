@@ -147,13 +147,12 @@
     tags: [workout-sessions]
     operationId: createWorkoutSession
     summary: Tạo buổi tập
-    description: >
-      Tạo buổi tập đã bắt đầu.
-      Server lấy chủ sở hữu từ JWT,
-      đặt source=manual, sets=[], version=1.
-      endedAt không được trước startedAt.
-      Chưa hỗ trợ Idempotency-Key, không tự retry khi mất response;
-      cần kiểm tra lịch sử trước.
+    description: "Tạo buổi manual đã bắt đầu, owner lấy từ JWT, sets=[], version=1. Bỏ
+      endedAt hoặc gửi null: status=in_progress. Gửi endedAt >= startedAt:
+      status=completed. Không hỗ trợ tạo planned bằng endpoint này; Week13 có
+      internal service tạo planned snapshot, action accept Week14 mới nối vào
+      service. Chưa hỗ trợ Idempotency-Key; kiểm lịch sử trước khi retry tạo
+      mới."
 
     requestBody:
       required: true
@@ -238,11 +237,13 @@
       - workout-sessions
     operationId: updateWorkoutSession
     summary: Sửa thông tin buổi tập
-    description: >-
-      PATCH từng trường, bắt buộc If-Match. Có thể đặt startedAt để bắt đầu buổi dự kiến từ UC5. Không
-      ghi sets/userId/version từ body. Kiểm endedAt >= startedAt trên dữ liệu sau cập nhật; còn hiệp đã
-      ghi thì không xóa startedAt. Kiểm phiên bản và ghi phải là một thao tác nguyên tử; thành công tăng
-      version. Retry cùng ETag cũ trả 412.
+    description: PATCH từng trường với If-Match. planned → in_progress cần startedAt;
+      in_progress → completed cần endedAt >= startedAt; planned → skipped không
+      có actuals. Có thể gửi startedAt/endedAt theo baseline và server suy ra
+      trạng thái tương ứng. Không mở lại completed/skipped. Trạng thái sai trả
+      409, timestamp không nhất quán trả 422. Không ghi
+      sets/userId/source/snapshot/version từ body. Check version và ghi cùng
+      transaction, tăng version; retry ETag cũ trả 412.
     parameters:
       - $ref: ../components.yaml#/parameters/IfMatch
     requestBody:
@@ -280,6 +281,8 @@
         $ref: ../components.yaml#/responses/ValidationError
       '428':
         $ref: ../components.yaml#/responses/PreconditionRequired
+      "409":
+        $ref: ../components.yaml#/responses/Conflict
 /workout-sessions/{id}/sets:
   parameters:
     - name: id
@@ -294,12 +297,12 @@
       - workout-sessions
     operationId: addWorkoutSet
     summary: Thêm một hiệp thực hiện thật
-    description: >-
-      If-Match tham chiếu ETag của WorkoutSession. Server kiểm chủ sở hữu của session trước khi ghi;
-      không lấy userId từ body. Buổi chưa có startedAt trả 422, cần PATCH bắt đầu trước. exerciseId phải
-      trỏ bài thư viện hợp lệ. Transaction kiểm version, cấp setNumber duy nhất theo session, thêm hiệp
-      và tăng version/updatedAt của session. Retry cùng ETag cũ trả 412, không tạo trùng. Bodyweight dùng
-      weightKg=0.
+    description: "If-Match là ETag của buổi cha. Owner lấy từ JWT và session. Chỉ ghi set
+      khi status=in_progress và có startedAt; planned/completed/skipped trả 409.
+      exerciseId phải là UUID catalog hợp lệ (422 nếu không có). Trong cùng
+      transaction: khóa context trước session, kiểm version, cấp setNumber
+      unique, ghi set thật, tăng version/updatedAt và context revision. Retry
+      ETag cũ trả 412, không tạo trùng; bodyweight dùng weightKg=0."
     parameters:
       - $ref: ../components.yaml#/parameters/IfMatch
     requestBody:
@@ -337,3 +340,5 @@
         $ref: ../components.yaml#/responses/ValidationError
       '428':
         $ref: ../components.yaml#/responses/PreconditionRequired
+      "409":
+        $ref: ../components.yaml#/responses/Conflict
