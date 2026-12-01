@@ -1,0 +1,31 @@
+name: up-week13
+services:
+  db:
+    image: postgres:17.7-alpine
+    environment:
+      POSTGRES_DB: up
+      POSTGRES_USER: up
+      POSTGRES_PASSWORD: ${UP_DB_PASSWORD:?Set UP_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${UP_DB_PORT:-55432}:5432"
+    volumes:
+      - up_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U up -d up"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      UP_DATABASE_URL: postgresql+psycopg://up:${UP_DB_PASSWORD}@db:5432/up
+      UP_JWT_SECRET: ${UP_JWT_SECRET:?Set UP_JWT_SECRET in .env}
+    ports:
+      - "127.0.0.1:${UP_API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  up_data:

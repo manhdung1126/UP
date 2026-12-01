@@ -1,0 +1,385 @@
+from copy import deepcopy
+from datetime import datetime
+from decimal import Decimal
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Query, Request, Response
+from pydantic import AwareDatetime, Field, model_validator
+from sqlalchemy import func, select
+
+from .common import (
+    APIModel,
+    DB,
+    Problem,
+    bump_context,
+    check_version,
+    etag,
+    lock_context,
+    owned,
+    page_query,
+    touch,
+)
+from .identity import Current
+from .models import Exercise, WorkoutSession, WorkoutSet
+
+router = APIRouter(tags=["fitness"])
+
+
+class ExerciseOut(APIModel):
+    id: UUID
+    source_id: str
+    name: str
+    primary_muscles: list[str]
+    equipment: str | None
+    instructions: list[str]
+    source: str
+
+
+class ExerciseList(APIModel):
+    items: list[ExerciseOut]
+    page: int
+    size: int
+    total: int
+
+
+class SetCreate(APIModel):
+    exercise_id: UUID
+    reps: int = Field(ge=1, strict=True)
+    weight_kg: Decimal = Field(ge=0)
+    rpe: Decimal | None = Field(default=None, ge=1, le=10)
+
+
+class SetOut(APIModel):
+    id: UUID
+    session_id: UUID
+    exercise_id: UUID
+    set_number: int
+    reps: int
+    weight_kg: float
+    rpe: float | None
+    created_at: datetime
+
+
+class SessionCreate(APIModel):
+    title: str = Field(min_length=1, max_length=120)
+    started_at: AwareDatetime
+    ended_at: AwareDatetime | None = None
+    note: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def time_range(self):
+        if self.ended_at and self.ended_at < self.started_at:
+            raise ValueError("endedAt phải sau hoặc bằng startedAt.")
+        return self
+
+
+class SessionPatch(APIModel):
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    started_at: AwareDatetime | None = None
+    ended_at: AwareDatetime | None = None
+    note: str | None = Field(default=None, max_length=1000)
+    status: Literal["in_progress", "completed", "skipped"] | None = None
+
+    @model_validator(mode="after")
+    def required_fields(self):
+        if not self.model_fields_set:
+            raise ValueError("Cần ít nhất một trường cập nhật.")
+        if any(
+            getattr(self, f) is None
+            for f in self.model_fields_set & {"title", "started_at", "status"}
+        ):
+            raise ValueError("Trường này không nhận null.")
+        return self
+
+
+class PlannedWorkoutExercise(APIModel):
+    exercise_id: UUID
+    sets: int = Field(ge=1, strict=True)
+    reps: int = Field(ge=1, strict=True)
+    weight_kg: float | None = Field(default=None, ge=0)
+
+
+class PlannedWorkoutContent(APIModel):
+    exercises: list[PlannedWorkoutExercise] = Field(min_length=1)
+
+
+class SessionOut(APIModel):
+    id: UUID
+    title: str
+    status: Literal["planned", "in_progress", "completed", "skipped"]
+    started_at: datetime | None
+    scheduled_at: datetime | None
+    estimated_duration_minutes: int | None
+    planned_content: PlannedWorkoutContent | None
+    ended_at: datetime | None
+    note: str | None
+    source: Literal["manual", "week-plan"]
+    sets: list[SetOut]
+    total_volume_kg: float
+    version: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class SessionList(APIModel):
+    items: list[SessionOut]
+    page: int
+    size: int
+    total: int
+
+
+def session_result(db, session):
+    sets = db.scalars(
+        select(WorkoutSet)
+        .where(WorkoutSet.session_id == session.id)
+        .order_by(WorkoutSet.set_number)
+    ).all()
+    result = {
+        key: getattr(session, key)
+        for key in SessionOut.model_fields
+        if key not in {"sets", "total_volume_kg"}
+    }
+    result["sets"] = sets
+    result["total_volume_kg"] = sum(
+        (item.reps * item.weight_kg for item in sets), Decimal(0)
+    )
+    return result
+
+
+def create_planned_session(db, user_id, title, scheduled_at, duration, content):
+    """Caller holds the user's context lock and owns the surrounding transaction."""
+    if duration <= 0 or not content.get("exercises"):
+        raise Problem(422, "Buổi dự kiến cần thời lượng và ít nhất một bài tập.")
+    for item in content["exercises"]:
+        if db.get(Exercise, UUID(str(item["exerciseId"]))) is None:
+            raise Problem(422, "Bài tập dự kiến không tồn tại.")
+        if item.get("sets", 0) < 1 or item.get("reps", 0) < 1:
+            raise Problem(422, "Số hiệp và reps dự kiến phải dương.")
+    session = WorkoutSession(
+        user_id=user_id,
+        title=title,
+        status="planned",
+        source="week-plan",
+        scheduled_at=scheduled_at,
+        estimated_duration_minutes=duration,
+        planned_content=deepcopy(content),
+        started_at=None,
+        ended_at=None,
+    )
+    db.add(session)
+    db.flush()
+    return session
+
+
+@router.get("/exercises", response_model=ExerciseList)
+def list_exercises(
+    db: DB,
+    user: Current,
+    page: int = 1,
+    size: int = 20,
+    sort: Literal["name", "-name"] = "name",
+    q: str | None = Query(None, min_length=1, max_length=120),
+    muscle: str | None = Query(None, min_length=1),
+    equipment: str | None = Query(None, min_length=1),
+):
+    page, size = page_query(page, size)
+    query = select(Exercise)
+    if q:
+        query = query.where(Exercise.name.icontains(q, autoescape=True))
+    if equipment:
+        query = query.where(Exercise.equipment == equipment)
+    # The small read-only seed catalogue is filtered by its JSON list before pagination.
+    items = db.scalars(
+        query.order_by(
+            Exercise.name.desc() if sort == "-name" else Exercise.name, Exercise.id
+        )
+    ).all()
+    if muscle:
+        items = [item for item in items if muscle in item.primary_muscles]
+    return {
+        "items": items[(page - 1) * size : page * size],
+        "page": page,
+        "size": size,
+        "total": len(items),
+    }
+
+
+@router.get("/exercises/{id}", response_model=ExerciseOut)
+def get_exercise(id: UUID, db: DB, user: Current):
+    exercise = db.get(Exercise, id)
+    if exercise is None:
+        raise Problem(404, "Không tìm thấy bài tập.")
+    return exercise
+
+
+@router.get("/workout-sessions", response_model=SessionList)
+def list_sessions(
+    db: DB,
+    user: Current,
+    page: int = 1,
+    size: int = 20,
+    sort: Literal["createdAt", "-createdAt"] = "-createdAt",
+    from_: AwareDatetime | None = Query(None, alias="from"),
+    to: AwareDatetime | None = None,
+):
+    page, size = page_query(page, size)
+    if from_ and to and from_ >= to:
+        raise Problem(422, "from phải trước to.")
+    query = select(WorkoutSession).where(WorkoutSession.user_id == user.id)
+    timestamp = func.coalesce(WorkoutSession.started_at, WorkoutSession.scheduled_at)
+    if from_:
+        query = query.where(timestamp >= from_)
+    if to:
+        query = query.where(timestamp < to)
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+    column = (
+        WorkoutSession.created_at.desc()
+        if sort.startswith("-")
+        else WorkoutSession.created_at
+    )
+    sessions = db.scalars(
+        query.order_by(column, WorkoutSession.id).offset((page - 1) * size).limit(size)
+    ).all()
+    return {
+        "items": [session_result(db, s) for s in sessions],
+        "page": page,
+        "size": size,
+        "total": total,
+    }
+
+
+@router.post("/workout-sessions", response_model=SessionOut, status_code=201)
+def create_session(body: SessionCreate, response: Response, db: DB, user: Current):
+    context = lock_context(db, user.id)
+    session = WorkoutSession(
+        user_id=user.id,
+        status="completed" if body.ended_at else "in_progress",
+        source="manual",
+        **body.model_dump(),
+    )
+    db.add(session)
+    bump_context(context)
+    db.flush()
+    response.headers["Location"] = f"/api/v1/workout-sessions/{session.id}"
+    etag(response, session)
+    return session_result(db, session)
+
+
+@router.get("/workout-sessions/{id}", response_model=SessionOut)
+def get_session(id: UUID, response: Response, db: DB, user: Current):
+    session = owned(db, WorkoutSession, id, user.id)
+    etag(response, session)
+    return session_result(db, session)
+
+
+@router.patch(
+    "/workout-sessions/{id}",
+    response_model=SessionOut,
+    openapi_extra={
+        "parameters": [
+            {
+                "name": "If-Match",
+                "in": "header",
+                "required": True,
+                "schema": {"type": "string"},
+            }
+        ]
+    },
+)
+def patch_session(
+    id: UUID,
+    body: SessionPatch,
+    request: Request,
+    response: Response,
+    db: DB,
+    user: Current,
+):
+    context = lock_context(db, user.id)
+    session = owned(db, WorkoutSession, id, user.id, True)
+    check_version(session, request.headers.get("If-Match"))
+    values = body.model_dump(exclude_unset=True)
+    requested = values.get("status", session.status)
+    if session.status in {"completed", "skipped"} and requested != session.status:
+        raise Problem(409, "Buổi tập đã kết thúc hoặc bỏ qua.")
+    started = values.get("started_at", session.started_at)
+    ended = values.get("ended_at", session.ended_at)
+    if session.status == "planned" and (ended is not None or requested == "completed"):
+        raise Problem(409, "Cần bắt đầu buổi dự kiến trước khi hoàn thành.")
+    if requested == "skipped":
+        if session.status != "planned":
+            raise Problem(409, "Chỉ được bỏ qua buổi chưa bắt đầu.")
+        if started or ended:
+            raise Problem(422, "Buổi bỏ qua không chứa thời gian thực tế.")
+    else:
+        if session.status == "skipped" and (started or ended):
+            raise Problem(409, "Buổi tập đã bỏ qua.")
+        if session.status == "completed" and ended is None:
+            raise Problem(409, "Buổi tập đã hoàn thành.")
+        if started is None:
+            if ended or requested in {"in_progress", "completed"}:
+                raise Problem(422, "Cần startedAt trước khi tập.")
+            requested = "planned"
+        elif ended is not None:
+            if ended < started:
+                raise Problem(422, "endedAt phải sau hoặc bằng startedAt.")
+            requested = "completed"
+        else:
+            if values.get("status") == "completed":
+                raise Problem(422, "Cần endedAt để hoàn thành buổi tập.")
+            requested = "in_progress"
+        if "status" in values and values["status"] != requested:
+            raise Problem(422, "Trạng thái và thời gian không nhất quán.")
+    for key, value in values.items():
+        setattr(session, key, value)
+    session.status = requested
+    touch(session)
+    bump_context(context)
+    db.flush()
+    etag(response, session)
+    return session_result(db, session)
+
+
+@router.post(
+    "/workout-sessions/{id}/sets",
+    response_model=SetOut,
+    status_code=201,
+    openapi_extra={
+        "parameters": [
+            {
+                "name": "If-Match",
+                "in": "header",
+                "required": True,
+                "schema": {"type": "string"},
+            }
+        ]
+    },
+)
+def add_set(
+    id: UUID,
+    body: SetCreate,
+    request: Request,
+    response: Response,
+    db: DB,
+    user: Current,
+):
+    context = lock_context(db, user.id)
+    session = owned(db, WorkoutSession, id, user.id, True)
+    check_version(session, request.headers.get("If-Match"))
+    if session.status != "in_progress":
+        raise Problem(409, "Chỉ được ghi hiệp khi buổi tập đang diễn ra.")
+    if db.get(Exercise, body.exercise_id) is None:
+        raise Problem(422, "Bài tập không tồn tại.")
+    last = (
+        db.scalar(
+            select(func.max(WorkoutSet.set_number)).where(WorkoutSet.session_id == id)
+        )
+        or 0
+    )
+    workout_set = WorkoutSet(session_id=id, set_number=last + 1, **body.model_dump())
+    db.add(workout_set)
+    touch(session)
+    bump_context(context)
+    db.flush()
+    etag(response, session)
+    return workout_set

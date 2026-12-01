@@ -1,47 +1,59 @@
+---
+title: UP Week 13 — solid lines current scope; dashed lines Week14 planned acceptance
+---
 flowchart TB
   U["User<br/>/users/me"]
 
-  subgraph P["Planner"]
-    T["Task<br/>/tasks"]
-    E["Event<br/>/events"]
+  subgraph P["Planner — owns Task/Event schedule"]
+    T["Task<br/>/tasks, /tasks/{id}"]
+    E["Event<br/>/events, /events/{id}"]
+    E -->|"optional taskId, same owner"| T
   end
 
-  subgraph F["Fitness"]
-    WS["WorkoutSession<br/>/workout-sessions"]
-    WSET["WorkoutSet<br/>/workout-sessions/{id}/sets"]
-    EX["Exercise<br/>/exercises"]
-    WS -->|"chứa 0..n hiệp thực hiện"| WSET
-    WSET -->|"tham chiếu exerciseId"| EX
+  subgraph F["Fitness — owns workout schedule and content"]
+    WS["WorkoutSession<br/>/workout-sessions, /{id}<br/>planned / in_progress / completed / skipped"]
+    WSET["WorkoutSet — actuals only<br/>/workout-sessions/{id}/sets"]
+    EX["Exercise — catalog<br/>/exercises, /exercises/{id}"]
+    WS -->|"0..n actual sets, volume computed"| WSET
+    WSET -->|"exerciseId UUID"| EX
   end
 
-  subgraph N["Nutrition"]
-    ML["MealLog<br/>/meal-logs"]
-    MLI["MealLogItem<br/>items[] trong MealLog"]
-    FOOD["Food<br/>/foods"]
+  subgraph N["Nutrition — owns planned meals and actual logs"]
+    PM["PlannedMeal<br/>GET /planned-meals/{id}<br/>internal create Week13"]
+    ML["MealLog<br/>/meal-logs, /meal-logs/{id}"]
+    MLI["MealLogItem<br/>items[] snapshot"]
+    FOOD["Food — catalog<br/>/foods<br/>allergenDataKnown"]
     NP["NutritionProfile<br/>/nutrition-profile"]
-    NT["NutritionTarget<br/>/nutrition-profile/targets"]
-    ML -->|"chứa 1..n món"| MLI
-    MLI -->|"tham chiếu foodId"| FOOD
-    NP -->|"code tính mục tiêu"| NT
+    NT["NutritionTarget — computed<br/>/nutrition-profile/targets"]
+    PM -->|"optional same-owner unique plannedMealId"| ML
+    ML -->|"1..n items, totals computed"| MLI
+    MLI -->|"foodId + immutable snapshot"| FOOD
+    NP -->|"code computes"| NT
   end
 
-  subgraph A["Weekly Planner / BYOAI"]
-    WP["WeekPlan<br/>/week-plans"]
-    WPI["WeekPlanItem<br/>items[] trong WeekPlan"]
-    WP -->|"chứa 0..n mục"| WPI
+  subgraph A["Orchestration — persisted drafts Week13"]
+    WP["WeekPlan<br/>POST /week-plans, GET /{id}<br/>mock draft / BYOAI awaiting-input"]
+    WPI["WeekPlanItem<br/>items[] oneOf task / workout / meal"]
+    ACCEPT["Week14 planned actions<br/>:accept / :import / :reject"]
+    WP -->|"0..n typed items + contextRevision"| WPI
+    WP -.-> ACCEPT
   end
 
-  U -->|"sở hữu"| T
-  U -->|"sở hữu"| E
-  U -->|"sở hữu"| WS
-  U -->|"sở hữu"| ML
-  U -->|"0..1 hồ sơ"| NP
-  U -->|"yêu cầu"| WP
-  WPI -.->|"chỉ sau xác nhận"| T
-  WPI -.->|"chỉ sau xác nhận"| WS
-  WPI -.->|"chỉ sau xác nhận"| ML
+  U -->|"owns"| T
+  U -->|"owns"| E
+  U -->|"owns"| WS
+  U -->|"owns"| PM
+  U -->|"owns"| ML
+  U -->|"0..1 profile"| NP
+  U -->|"requests"| WP
+  ACCEPT -.->|"task: create or reference + Event"| T
+  ACCEPT -.->|"task schedule only"| E
+  ACCEPT -.->|"planned snapshot, no sets"| WS
+  ACCEPT -.->|"planned only, no MealLog"| PM
 
   classDef common fill:#f1f5f9,stroke:#475569,color:#0f172a
   classDef calculated fill:#fef3c7,stroke:#b45309,color:#78350f
+  classDef planned fill:#f8fafc,stroke:#64748b,stroke-dasharray:5 5,color:#475569
   class EX,FOOD common
   class NT calculated
+  class ACCEPT planned

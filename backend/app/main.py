@@ -1,0 +1,219 @@
+import json
+import os
+import time
+import logging
+from collections import defaultdict, deque
+from threading import Lock
+from uuid import uuid4
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.openapi.utils import get_openapi
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import sessionmaker
+from starlette.exceptions import HTTPException
+
+from . import fitness, identity, nutrition, planner, plans
+from .common import Problem, problem_response
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def create_app(database_url=None, jwt_secret=None):
+    database_url = database_url or os.environ.get("UP_DATABASE_URL")
+    jwt_secret = jwt_secret or os.environ.get("UP_JWT_SECRET", "")
+    if not database_url or not database_url.startswith("postgresql+psycopg://"):
+        raise RuntimeError("Set UP_DATABASE_URL to a PostgreSQL psycopg URL.")
+    if len(jwt_secret) < 32:
+        raise RuntimeError("UP_JWT_SECRET must contain at least 32 characters.")
+    app = FastAPI(title="UP API", version="1.1.0-week13", docs_url=None, redoc_url=None)
+    app.state.engine = create_engine(database_url, pool_pre_ping=True)
+    app.state.sessions = sessionmaker(app.state.engine, expire_on_commit=False)
+    app.state.jwt_secret = jwt_secret
+    app.state.dummy_password = identity.password_hash("invalid-password-placeholder")
+
+    # Per-process limiter for the single-worker Compose demo.
+    buckets = defaultdict(deque)
+    bucket_lock = Lock()
+
+    @app.middleware("http")
+    async def request_metadata(request, call_next):
+        start = time.monotonic()
+        request_id = str(uuid4())
+        limited = request.method == "POST" and request.url.path in {
+            "/api/v1/auth/login",
+            "/api/v1/auth/register",
+            "/api/v1/week-plans",
+        }
+        if limited:
+            key = (request.client.host, request.url.path)
+            with bucket_lock:
+                bucket = buckets[key]
+                while bucket and bucket[0] < start - 60:
+                    bucket.popleft()
+                rejected = len(bucket) >= 30
+                if not rejected:
+                    bucket.append(start)
+            if rejected:
+                result = problem_response(
+                    429, "Vui lòng thử lại sau một phút.", request.url.path
+                )
+                result.headers["Retry-After"] = "60"
+                result.headers["X-Request-ID"] = request_id
+                return result
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request_id
+        logging.getLogger("up.requests").info(
+            "%s %s %s %.1fms %s",
+            request.method,
+            request.url.path,
+            response.status_code,
+            (time.monotonic() - start) * 1000,
+            request_id,
+        )
+        return response
+
+    @app.exception_handler(Problem)
+    def problem(request: Request, error: Problem):
+        return problem_response(
+            error.status, error.detail, request.url.path, error.errors
+        )
+
+    @app.exception_handler(RequestValidationError)
+    def validation(request: Request, error: RequestValidationError):
+        errors = [
+            {
+                "field": ".".join(str(v) for v in item["loc"] if v != "body"),
+                "message": item["msg"],
+            }
+            for item in error.errors()
+        ]
+        return problem_response(422, "Dữ liệu không hợp lệ.", request.url.path, errors)
+
+    @app.exception_handler(IntegrityError)
+    def integrity(request: Request, error: IntegrityError):
+        return problem_response(
+            409, "Dữ liệu bị trùng hoặc không còn hợp lệ.", request.url.path
+        )
+
+    @app.exception_handler(Exception)
+    def internal_error(request: Request, error: Exception):
+        return problem_response(500, "Không thể hoàn tất yêu cầu.", request.url.path)
+
+    @app.exception_handler(HTTPException)
+    def http_error(request: Request, error: HTTPException):
+        return problem_response(error.status_code, str(error.detail), request.url.path)
+
+    for module in (identity, planner, fitness, nutrition, plans):
+        app.include_router(module.router, prefix="/api/v1")
+
+    @app.get("/healthz", include_in_schema=False)
+    def health():
+        return {"status": "ok"}
+
+    @app.get("/ready", include_in_schema=False)
+    def ready():
+        try:
+            with app.state.engine.connect() as connection:
+                connection.execute(text("SELECT 1 FROM users LIMIT 1"))
+        except Exception:
+            return problem_response(503, "Database chưa sẵn sàng.", "/ready")
+        return {"status": "ready"}
+
+    @app.get("/", include_in_schema=False)
+    def frontend():
+        return FileResponse(ROOT / "frontend/index.html")
+
+    @app.get("/app.js", include_in_schema=False)
+    def frontend_script():
+        return FileResponse(ROOT / "frontend/app.js", media_type="text/javascript")
+
+    @app.get("/styles.css", include_in_schema=False)
+    def frontend_style():
+        return FileResponse(ROOT / "frontend/styles.css", media_type="text/css")
+
+    app.mount(
+        "/api-assets",
+        StaticFiles(directory=ROOT / "api/vendor/swagger-ui"),
+        name="swagger-assets",
+    )
+
+    @app.get("/docs", include_in_schema=False)
+    def swagger():
+        return get_swagger_ui_html(
+            openapi_url="/openapi.json",
+            title="UP API",
+            swagger_js_url="/api-assets/swagger-ui-bundle.js",
+            swagger_css_url="/api-assets/swagger-ui.css",
+            swagger_favicon_url="data:,",
+            swagger_ui_parameters={"persistAuthorization": False, "validatorUrl": None},
+        )
+
+    def openapi():
+        if app.openapi_schema:
+            return app.openapi_schema
+        schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
+        contract = json.loads((ROOT / "api/openapi.bundle.json").read_text())
+        schema.setdefault("components", {}).setdefault("securitySchemes", {})[
+            "bearerAuth"
+        ] = {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}
+        schema["components"]["schemas"]["Problem"] = {
+            "type": "object",
+            "required": ["type", "title", "status"],
+            "properties": {
+                "type": {"type": "string"},
+                "title": {"type": "string"},
+                "status": {"type": "integer"},
+                "detail": {"type": "string"},
+                "instance": {"type": "string"},
+                "errors": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "field": {"type": "string"},
+                            "message": {"type": "string"},
+                        },
+                        "required": ["field", "message"],
+                    },
+                },
+            },
+        }
+        for route, operations in schema["paths"].items():
+            relative = route.removeprefix("/api/v1")
+            for method, operation in operations.items():
+                source = contract["paths"].get(relative, {}).get(method, {})
+                if source.get("operationId"):
+                    operation["operationId"] = source["operationId"]
+                if not relative.startswith("/auth/"):
+                    operation["security"] = [{"bearerAuth": []}]
+                for status in [
+                    "400",
+                    "401",
+                    "403",
+                    "404",
+                    "409",
+                    "412",
+                    "422",
+                    "428",
+                    "429",
+                ]:
+                    if status in source.get("responses", {}) or status == "422":
+                        operation["responses"][status] = {
+                            "description": "Problem Details",
+                            "content": {
+                                "application/problem+json": {
+                                    "schema": {"$ref": "#/components/schemas/Problem"}
+                                }
+                            },
+                        }
+        app.openapi_schema = schema
+        return schema
+
+    app.openapi = openapi
+    return app

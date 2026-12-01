@@ -1,33 +1,61 @@
+---
+title: UP Week 13 — 15 implementation entities; future 22-entity target is in plan.md
+---
 erDiagram
+  USER ||--o{ REFRESH_TOKEN : authenticates
+  USER ||--|| PLANNING_CONTEXT : versions
   USER ||--o{ TASK : owns
   USER ||--o{ EVENT : owns
+  TASK o|--o{ EVENT : schedules
   USER ||--o{ WORKOUT_SESSION : owns
+  WORKOUT_SESSION ||--o{ WORKOUT_SET : records_actuals
+  EXERCISE ||--o{ WORKOUT_SET : references
+  USER ||--o{ PLANNED_MEAL : owns
   USER ||--o{ MEAL_LOG : owns
+  PLANNED_MEAL o|--o| MEAL_LOG : realized_by
+  MEAL_LOG ||--|{ MEAL_LOG_ITEM : snapshots
+  FOOD ||--o{ MEAL_LOG_ITEM : references
   USER ||--o| NUTRITION_PROFILE : has
   USER ||--o{ WEEK_PLAN : requests
-  WORKOUT_SESSION ||--o{ WORKOUT_SET : contains
-  EXERCISE ||--o{ WORKOUT_SET : references
-  MEAL_LOG ||--|{ MEAL_LOG_ITEM : contains
-  FOOD ||--o{ MEAL_LOG_ITEM : references
-  WEEK_PLAN ||--o{ WEEK_PLAN_ITEM : contains
+  WEEK_PLAN ||--o{ WEEK_PLAN_ITEM : proposes
 
   USER {
     uuid id PK
     string email UK
+    string display_name
     string password_hash
+    string timezone
+  }
+  REFRESH_TOKEN {
+    uuid id PK
+    uuid user_id FK
+    uuid family_id
+    string token_hash UK
+    timestamp expires_at
+    timestamp used_at
+    timestamp revoked_at
+  }
+  PLANNING_CONTEXT {
+    uuid user_id PK,FK
+    int revision
   }
   TASK {
     uuid id PK
     uuid user_id FK
     string title
     string status
+    string priority
     timestamp due_at
+    int estimate_minutes
+    timestamp deleted_at
     int version
   }
   EVENT {
     uuid id PK
     uuid user_id FK
+    uuid task_id FK
     string title
+    string category
     timestamp start_at
     timestamp end_at
     int version
@@ -38,12 +66,17 @@ erDiagram
     string name
     string equipment
     json primary_muscles
+    json instructions
+    string source
   }
   WORKOUT_SESSION {
     uuid id PK
     uuid user_id FK
     string title
+    string status
     timestamp scheduled_at
+    int estimated_duration_minutes
+    json planned_content
     timestamp started_at
     timestamp ended_at
     string source
@@ -63,29 +96,57 @@ erDiagram
     string name
     decimal serving_size
     string serving_unit
-    decimal calories_kcal
+    int calories_kcal
     decimal protein_g
     decimal carbs_g
     decimal fat_g
+    json allergens
+    boolean allergen_data_known
+    string source
+  }
+  PLANNED_MEAL {
+    uuid id PK
+    uuid user_id FK
+    string title
+    string status
+    timestamp scheduled_at
+    int estimated_duration_minutes
+    json snapshot
+    int version
   }
   MEAL_LOG {
     uuid id PK
     uuid user_id FK
+    uuid planned_meal_id FK,UK
     string meal_type
     timestamp logged_at
+    string note
     int version
   }
   MEAL_LOG_ITEM {
     uuid id PK
     uuid meal_log_id FK
     uuid food_id FK
+    string food_name
+    decimal serving_size
+    string serving_unit
     decimal servings
+    decimal calories_kcal
+    decimal protein_g
+    decimal carbs_g
+    decimal fat_g
   }
   NUTRITION_PROFILE {
     uuid id PK
     uuid user_id FK,UK
+    int age
+    string sex
     decimal weight_kg
     decimal height_cm
+    string activity_level
+    string goal
+    json allergies
+    json dietary_restrictions
     int version
   }
   WEEK_PLAN {
@@ -94,12 +155,20 @@ erDiagram
     date week_start
     string status
     string source
+    json goals
+    int context_revision
+    string export_prompt
+    string rationale
     int version
   }
   WEEK_PLAN_ITEM {
     uuid id PK
     uuid week_plan_id FK
+    date day_date
+    timestamp start_at
+    timestamp end_at
     string kind
+    string title
     json payload
     boolean accepted
   }

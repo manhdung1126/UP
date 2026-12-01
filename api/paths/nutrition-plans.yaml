@@ -19,7 +19,8 @@
           example: ức gà
       - name: excludeAllergen
         in: query
-        description: Loại trừ thực phẩm chứa chất gây dị ứng này.
+        description: Loại trừ thực phẩm có allergen này. Khi phải tránh dị ứng, dữ liệu
+          allergen chưa biết cũng bị loại; không coi unknown là an toàn.
         schema:
           type: string
           example: peanut
@@ -42,6 +43,7 @@
                   fatG: 3.6
                   allergens: []
                   source: USDA FoodData Central
+                  allergenDataKnown: true
                 - id: 1a2b3c4d-1111-4a2b-8c3d-000000000102
                   name: Cơm trắng
                   servingSize: 150
@@ -52,6 +54,7 @@
                   fatG: 0.4
                   allergens: []
                   source: UP Vietnam Food Table
+                  allergenDataKnown: true
               page: 1
               size: 20
               total: 2
@@ -121,7 +124,12 @@
     tags: [meal-logs]
     operationId: createMealLog
     summary: Ghi bữa ăn mới
-    description: Ghi nhật ký bữa ăn kèm danh sách món và số khẩu phần. Tổng kcal và macro do code trên backend tự tính.
+    description: "Ghi bữa thực ăn theo foodId/servings. Server lưu snapshot tên,
+      khẩu phần và kcal/macro; tổng do code tính, không dùng LLM. plannedMealId
+      tùy chọn phải cùng owner, planned và chưa log. Trong một transaction: lock
+      context trước, ghi log/items, chuyển planned → logged nếu có, bump
+      revision. Không tự lấy món dự kiến làm món thực ăn nếu người dùng chưa xác
+      nhận."
     requestBody:
       required: true
       content:
@@ -137,6 +145,8 @@
             schema:
               type: string
               example: /api/v1/meal-logs/5e6f7a8b-3333-4c5d-8e6f-000000000301
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
         content:
           application/json:
             schema:
@@ -145,6 +155,10 @@
         $ref: '../components.yaml#/responses/Unauthorized'
       '422':
         $ref: '../components.yaml#/responses/ValidationError'
+      "404":
+        $ref: ../components.yaml#/responses/NotFound
+      "409":
+        $ref: ../components.yaml#/responses/Conflict
 /nutrition-profile:
   get:
     tags: [nutrition]
@@ -202,6 +216,8 @@
         $ref: '../components.yaml#/responses/PreconditionFailed'
       '422':
         $ref: '../components.yaml#/responses/ValidationError'
+      "428":
+        $ref: ../components.yaml#/responses/PreconditionRequired
 /nutrition-profile/targets:
   get:
     tags: [nutrition]
@@ -226,13 +242,12 @@
     tags: [week-plans]
     operationId: createWeekPlan
     summary: Yêu cầu tạo bản nháp kịch bản tuần (BYOAI / Mock)
-    description: |
-      Luồng demo trọng tâm (UC5). Backend gom ngữ cảnh việc, tập, ăn qua hợp đồng nghiệp vụ
-      rồi khởi tạo yêu cầu bản nháp kịch bản tuần theo hướng BYOAI (Mock Provider cho demo/test
-      không cần API key, hoặc chế độ xuất prompt / nhập JSON từ trợ lý AI của người dùng).
-      Trả `202 Accepted` kèm ID theo dõi trạng thái (`pending` khi đang xử lý bất đồng bộ;
-      chưa thể `:accept` khi đang `pending`). Áp dụng giới hạn tốc độ `429` + `Retry-After`
-      để bảo vệ tài nguyên kể cả khi không dùng API trả phí.
+    description: Tạo và lưu bản nháp đồng bộ. mode=mock trả 201 với status=draft và
+      source=mock; mode=byoai-export trả 201 với status=awaiting-input cùng
+      exportPrompt đã giảm dữ liệu cá nhân. Mock tham chiếu UUID có thật trong
+      seed, có đúng ba item task/workout/meal và startAt/endAt rõ ràng; không
+      tạo actuals hay cam kết domain. GET chỉ đọc bản đã lưu, không sinh kế
+      hoạch. Nhập/nhận/từ chối dành cho Tuần14.
     requestBody:
       required: true
       content:
@@ -249,44 +264,45 @@
               maxStudyHoursPerDay: 4
               notes: Tối thứ Tư và thứ Sáu rảnh sau 18:00
     responses:
-      '202':
-        description: Đã tiếp nhận yêu cầu tạo kịch bản tuần, trả về ID theo dõi trạng thái.
-        headers:
-          Location:
-            description: Đường dẫn để tra cứu trạng thái, nội dung bản nháp hoặc prompt xuất BYOAI.
-            schema:
-              type: string
-              example: /api/v1/week-plans/c4b0e8a2-6f1d-4d9c-9a12-8e7b5c3d1f00
-          ETag:
-            $ref: '../components.yaml#/headers/ETag'
-        content:
-          application/json:
-            schema:
-              $ref: '../schemas/plans.yaml#/WeekPlan'
-            example:
-              id: c4b0e8a2-6f1d-4d9c-9a12-8e7b5c3d1f00
-              weekStart: '2026-12-07'
-              status: pending
-              source: mock
-              goals:
-                focus: Hoàn thành bài tập lớn SOA và duy trì 3 buổi tập sức mạnh
-                workoutDaysPerWeek: 3
-                dailyCalorieTargetKcal: 2500
-                maxStudyHoursPerDay: 4
-                notes: Tối thứ Tư và thứ Sáu rảnh sau 18:00
-              exportPrompt: null
-              rationale: '[MOCK] Yêu cầu đang được xử lý. Gọi GET /week-plans/{id} để lấy bản nháp draft.'
-              failureReason: null
-              items: []
-              version: 1
-              createdAt: '2026-11-25T07:00:00Z'
-              updatedAt: '2026-11-25T07:00:00Z'
       '401':
         $ref: '../components.yaml#/responses/Unauthorized'
       '422':
         $ref: '../components.yaml#/responses/ValidationError'
       '429':
         $ref: '../components.yaml#/responses/TooManyRequests'
+      "201":
+        description: Đã tạo và lưu bản nháp đồng bộ; mode mock có draft, BYOAI export có
+          awaiting-input.
+        headers:
+          Location:
+            description: Đường dẫn để tra cứu trạng thái, nội dung bản nháp hoặc prompt xuất
+              BYOAI.
+            schema:
+              type: string
+              example: /api/v1/week-plans/c4b0e8a2-6f1d-4d9c-9a12-8e7b5c3d1f00
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plans.yaml#/WeekPlan
+            example:
+              id: c4b0e8a2-6f1d-4d9c-9a12-8e7b5c3d1f00
+              weekStart: 2026-12-07
+              status: awaiting-input
+              source: byoai-import
+              goals:
+                focus: Hoàn thành SOA và duy trì tập luyện
+                workoutDaysPerWeek: 3
+              exportPrompt: Chỉ trả JSON task/workout/meal theo schema, dùng UUID catalog được
+                cấp.
+              rationale: null
+              failureReason: null
+              items: []
+              contextRevision: 0
+              version: 1
+              createdAt: 2026-12-01T07:00:00Z
+              updatedAt: 2026-12-01T07:00:00Z
 /week-plans/{id}:
   parameters:
     - name: id
@@ -300,11 +316,9 @@
     tags: [week-plans]
     operationId: getWeekPlan
     summary: Xem trạng thái, bản nháp hoặc nội dung xuất prompt BYOAI
-    description: |
-      Trả chi tiết kịch bản tuần kèm `ETag`. Ở chế độ Mock Provider, trả bản nháp cố định
-      `status: "draft"` gắn nhãn `source: "mock"`. Ở chế độ BYOAI xuất/nhập, trả `status: "awaiting-input"`
-      kèm `exportPrompt` đã giảm dữ liệu cá nhân để người dùng đưa sang trợ lý AI của mình.
-      Nếu xử lý lỗi sẽ trả `status: "failed"` kèm `failureReason`.
+    description: Đọc đúng draft/prompt đã lưu của user hiện tại, trả ETag. Mock giữ
+      nhãn source=mock; BYOAI export awaiting-input chưa được import. GET không
+      sinh item, đổi timestamp hoặc chuyển trạng thái.
     responses:
       '200':
         description: Trạng thái và nội dung bản nháp kịch bản tuần.
@@ -327,7 +341,7 @@
                 maxStudyHoursPerDay: 4
                 notes: Tối thứ Tư và thứ Sáu rảnh sau 18:00
               exportPrompt: null
-              rationale: '[MOCK] Xếp khối việc khó vào buổi sáng, 3 buổi tập vào chiều T2-T4-T6 và tăng đạm vào ngày tập.'
+              rationale: '[MOCK] Bản nháp minh họa ba mục: công việc, buổi tập và bữa ăn; không phải lịch tuần đầy đủ.'
               failureReason: null
               items:
                 - id: 91a0b2c3-1111-4e5f-8a9b-111111110001
@@ -353,10 +367,11 @@
                     exercises:
                       - exerciseId: 5af44b30-3f2e-4c55-86d1-64df1c89bc01
                         sets: 3
-                        targetReps: 10
+                        reps: 10
                       - exerciseId: 5af44b30-3f2e-4c55-86d1-64df1c89bc02
                         sets: 3
-                        targetReps: 12
+                        reps: 12
+                    estimatedDurationMinutes: 60
                 - id: 91a0b2c3-1111-4e5f-8a9b-111111110003
                   dayDate: '2026-12-07'
                   startAt: '2026-12-07T05:30:00Z'
@@ -374,7 +389,8 @@
                         servings: 2.0
               version: 1
               createdAt: '2026-11-25T07:00:00Z'
-              updatedAt: '2026-11-25T07:00:05Z'
+              updatedAt: 2026-11-25T07:00:00Z
+              contextRevision: 0
       '401':
         $ref: '../components.yaml#/responses/Unauthorized'
       '404':
@@ -392,20 +408,19 @@
     tags: [week-plans]
     operationId: acceptWeekPlan
     summary: Nhận bản nháp kịch bản tuần đã kiểm tra
-    description: |
-      Xác nhận toàn bộ hoặc một phần các mục (`itemIds`) trong bản nháp ở trạng thái `draft`.
-      Backend kiểm lại quyền sở hữu, phiên bản (`If-Match` -> `412`), trạng thái (`409` nếu đang `pending`,
-      `awaiting-input`, `failed` hoặc đã nhận), và ràng buộc theo dữ liệu hiện tại (`422` nếu trùng giờ).
-      Sau đó gọi hàm dịch vụ của `planner`, `fitness`, `nutrition` trong một transaction PostgreSQL.
-      Mỗi mục chỉ nhận một lần; gọi lại (retry) không tạo bản ghi trùng lặp.
+    description: Course Core Tuần14, chưa được triển khai ở Tuần13.
+      draft/partially_accepted với If-Match + Idempotency-Key. Nhận tất cả mục
+      chưa nhận hoặc danh sách itemIds unique, không trộn acceptAll=true và
+      itemIds. Lock PlanningContext trước plan/resource; kiểm
+      owner/version/revision và toàn bộ tổ hợp được chọn. Task mới → Task +
+      Event, taskId cũ → Event; workout → planned WorkoutSession + snapshot;
+      meal → PlannedMeal. Không tạo WorkoutSet/MealLog giả. Ghi refs, trạng
+      thái, version, revision và replay response trong cùng UoW. Retry exact trả
+      kết quả cũ; key đổi body/If-Match trả 422; stale context/state trả 409.
+      Partial accept cập nhật revision của plan để có thể nhận tiếp.
     parameters:
-      - name: If-Match
-        in: header
-        required: false
-        description: Giá trị `ETag` của bản nháp để đảm bảo người dùng xác nhận đúng phiên bản đã xem.
-        schema:
-          type: string
-          example: '"1"'
+      - $ref: ../components.yaml#/parameters/IfMatch
+      - $ref: ../components.yaml#/parameters/IdempotencyKey
     requestBody:
       required: true
       content:
@@ -414,10 +429,6 @@
             $ref: '../schemas/plans.yaml#/WeekPlanAcceptRequest'
           example:
             acceptAll: true
-            itemIds:
-              - 91a0b2c3-1111-4e5f-8a9b-111111110001
-              - 91a0b2c3-1111-4e5f-8a9b-111111110002
-              - 91a0b2c3-1111-4e5f-8a9b-111111110003
     responses:
       '200':
         description: Đã nhận bản nháp và tạo các bản ghi nghiệp vụ tương ứng trong transaction.
@@ -441,8 +452,15 @@
                 - itemId: 91a0b2c3-1111-4e5f-8a9b-111111110003
                   kind: meal
                   resourceId: 5e6f7a8b-3333-4c5d-8e6f-000000000301
-                  resourceUri: /api/v1/meal-logs/5e6f7a8b-3333-4c5d-8e6f-000000000301
+                  resourceUri: /api/v1/planned-meals/5e6f7a8b-3333-4c5d-8e6f-000000000301
+                - itemId: 91a0b2c3-1111-4e5f-8a9b-111111110001
+                  kind: task
+                  resourceId: 9d2e7a14-5b8c-4e21-b3f0-1c4a8e7d5f33
+                  resourceUri: /api/v1/events/9d2e7a14-5b8c-4e21-b3f0-1c4a8e7d5f33
               updatedAt: '2026-11-25T07:05:00Z'
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
       '401':
         $ref: '../components.yaml#/responses/Unauthorized'
       '404':
@@ -466,3 +484,170 @@
               errors:
                 - field: itemIds[1]
                   message: Khung giờ 2026-12-07T11:00:00Z–12:00:00Z đã có sự kiện khác.
+      "400":
+        $ref: ../components.yaml#/responses/BadRequest
+      "428":
+        $ref: ../components.yaml#/responses/PreconditionRequired
+    x-implementation-status: planned
+    x-delivery-week: 14
+"/meal-logs/{id}":
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: UUID của tài nguyên; tài nguyên không tồn tại hoặc khác chủ sở hữu
+        trả 404.
+      schema:
+        type: string
+        format: uuid
+  get:
+    tags:
+      - meal-logs
+    operationId: getMealLog
+    summary: Chi tiết bữa ăn đã ghi
+    description: Chỉ đọc tài nguyên thuộc người dùng hiện tại; không thay đổi trạng
+      thái khi GET.
+    responses:
+      "200":
+        description: Chi tiết bữa ăn đã ghi
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/nutrition.yaml#/MealLog
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+      "401":
+        $ref: ../components.yaml#/responses/Unauthorized
+      "404":
+        $ref: ../components.yaml#/responses/NotFound
+      "422":
+        $ref: ../components.yaml#/responses/ValidationError
+"/planned-meals/{id}":
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: UUID của tài nguyên; tài nguyên không tồn tại hoặc khác chủ sở hữu
+        trả 404.
+      schema:
+        type: string
+        format: uuid
+  get:
+    tags:
+      - planned-meals
+    operationId: getPlannedMeal
+    summary: Chi tiết bữa ăn dự kiến
+    description: Chỉ đọc tài nguyên thuộc người dùng hiện tại; không thay đổi trạng
+      thái khi GET.
+    responses:
+      "200":
+        description: Chi tiết bữa ăn dự kiến
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/nutrition.yaml#/PlannedMeal
+      "401":
+        $ref: ../components.yaml#/responses/Unauthorized
+      "404":
+        $ref: ../components.yaml#/responses/NotFound
+      "422":
+        $ref: ../components.yaml#/responses/ValidationError
+"/week-plans/{id}:import":
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: UUID của tài nguyên; tài nguyên không tồn tại hoặc khác chủ sở hữu
+        trả 404.
+      schema:
+        type: string
+        format: uuid
+  post:
+    tags:
+      - week-plans
+    operationId: importWeekPlan
+    summary: Nhập JSON vào draft BYOAI (Tuần14)
+    description: Chỉ awaiting-input. Validate typed items, khoảng thời gian,
+      contextRevision, UUID catalog/private ownership và ràng buộc. Server cấp
+      item IDs, accepted=false, chuyển draft và tăng version cùng giao dịch.
+      Không tạo cam kết domain hoặc actuals; lỗi rollback toàn bộ.
+    x-implementation-status: planned
+    x-delivery-week: 14
+    parameters:
+      - $ref: ../components.yaml#/parameters/IfMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/plans.yaml#/WeekPlanImportRequest
+    responses:
+      "200":
+        description: WeekPlan sau thao tác.
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plans.yaml#/WeekPlan
+      "401":
+        $ref: ../components.yaml#/responses/Unauthorized
+      "404":
+        $ref: ../components.yaml#/responses/NotFound
+      "409":
+        $ref: ../components.yaml#/responses/Conflict
+      "412":
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      "422":
+        $ref: ../components.yaml#/responses/ValidationError
+      "428":
+        $ref: ../components.yaml#/responses/PreconditionRequired
+"/week-plans/{id}:reject":
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: UUID của tài nguyên; tài nguyên không tồn tại hoặc khác chủ sở hữu
+        trả 404.
+      schema:
+        type: string
+        format: uuid
+  post:
+    tags:
+      - week-plans
+    operationId: rejectWeekPlan
+    summary: Từ chối phần chưa nhận của draft (Tuần14)
+    description: Chỉ awaiting-input/draft/partially_accepted. If-Match bắt buộc.
+      Đánh dấu rejected và tăng version; không undo tài nguyên từ item đã nhận.
+      Không chấp nhận plan đã nhận hết hoặc đã rejected.
+    x-implementation-status: planned
+    x-delivery-week: 14
+    parameters:
+      - $ref: ../components.yaml#/parameters/IfMatch
+    responses:
+      "200":
+        description: WeekPlan sau thao tác.
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plans.yaml#/WeekPlan
+      "401":
+        $ref: ../components.yaml#/responses/Unauthorized
+      "404":
+        $ref: ../components.yaml#/responses/NotFound
+      "409":
+        $ref: ../components.yaml#/responses/Conflict
+      "412":
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      "422":
+        $ref: ../components.yaml#/responses/ValidationError
+      "428":
+        $ref: ../components.yaml#/responses/PreconditionRequired

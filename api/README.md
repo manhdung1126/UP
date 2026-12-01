@@ -1,114 +1,89 @@
-# UP API
+# UP API — hợp đồng Course Core và Tuần 13
 
-API được thiết kế theo phương pháp Design-first với OpenAPI 3.0.3.
+Hợp đồng OpenAPI 3.0.3 modular có **32 operation Course Core**. Phạm vi runtime Tuần 13 là **29 operation** dưới `/api/v1`; WeekPlan `:accept`, `:import`, `:reject` mang `x-implementation-status: planned` và `x-delivery-week: 14`. Swagger hiển thị cả ba action để review, không có nghĩa backend Tuần 13 đã triển khai chúng.
 
-## 1. Công cụ sử dụng
+[Thiết kế Tuần 13](../design/design.md) giải thích resource ownership, snapshot và transaction; [ADR-001](../design/ADR-001-week13.md) ghi các quyết định Proposed đang chờ review nhóm/giảng viên. Hướng dẫn khởi động backend và DB nằm trong [README gốc](../README.md).
 
-- OpenAPI: thiết kế API.
-- Spectral: kiểm tra OpenAPI Specification.
-- Redocly: gộp các file OpenAPI.
-- Swagger UI: hiển thị tài liệu API.
-- Prism: mô phỏng API.
+## 1. Cấu trúc
 
-## 2. Cấu trúc thư mục
+- `openapi.yaml`: root refs, server và security.
+- `components.yaml`: Problem Details, pagination, ETag/If-Match và lỗi dùng chung.
+- `paths/`: identity/planner, fitness, nutrition/plans; giữ operationId baseline.
+- `schemas/`: schema theo domain; WeekPlan dùng oneOf trên toàn item theo kind.
+- `examples/`: fixture Fitness; ví dụ Nutrition/WeekPlan đặt cạnh operation.
+- `openapi.bundle.json`: bản sinh cho Swagger; tạo lại khi sửa hợp đồng.
+- `vendor/swagger-ui/`: Swagger UI 5.32.0, Apache-2.0.
+- `verify-fitness.py`: 21 case Prism của bằng chứng Week12, không phải test backend stateful.
 
-```
-api/
-├── openapi.yaml
-├── components.yaml
-├── paths/
-├── schemas/
-├── examples/
-├── vendor/
-├── index.html
-├── swagger-init.js
-├── openapi.bundle.json
-└── verify-fitness.py
-```
+## 2. Những thay đổi so với Week12
 
-## 3. Kiểm tra OpenAPI
+| Nội dung | Hợp đồng Tuần 13 |
+| --- | --- |
+| 27 operation baseline | Giữ method/path và operationId, cập nhật schema/semantics cần thiết |
+| 5 operation Core bổ sung | GET Event detail, GET MealLog detail, GET PlannedMeal detail, POST WeekPlan import/reject |
+| POST WeekPlan | 201 đồng bộ sau khi lưu; mock=draft, BYOAI export=awaiting-input; GET chỉ đọc |
+| WorkoutSession | Thêm status, estimatedDurationMinutes, plannedContent; manual POST vẫn cần startedAt, có thể có endedAt |
+| Add WorkoutSet | Chỉ in_progress; planned/completed/skipped trả 409; giữ 401/404/412/422/428 |
+| MealLog | Optional plannedMealId; snapshot tên/khẩu phần/kcal/macro, không sửa lịch sử theo Food mới |
+| Kcal | Item integer half-up; tổng bữa cộng raw snapshot rồi half-up một lần, có thể lệch tổng item hiển thị |
+| Food | allergenDataKnown phân biệt không có allergen với chưa biết |
+| WeekPlan accept (Tuần14) | Required If-Match + Idempotency-Key; task tạo Task/Event, workout planned session, meal PlannedMeal; không tạo actuals |
 
-Chạy tại thư mục gốc của repository:
+32 operation là toàn Course Core; Tuần 13 không cung cấp accept/import/reject, Timeline/Rescue, routine/template, API planned-create công khai, MCP hoặc provider thật. BYOAI mới có export prompt, bước import được dành cho Tuần 14.
 
-```
+## 3. Kiểm cấu trúc hợp đồng
+
+Chạy từ thư mục gốc repository:
+
+```sh
 npx --yes @stoplight/spectral-cli@6.17.1 lint api/openapi.yaml --fail-severity=error
+npx --yes @redocly/cli@1.34.5 lint api/openapi.yaml
 ```
 
-## 4. Tạo OpenAPI Bundle
+Lint chỉ kiểm cấu trúc/schema/examples trong phạm vi rule được bật. Kết quả lint không chứng minh auth, owner, lưu DB, revision, transaction hoặc concurrency đã đúng.
 
-```
+## 4. Tạo bundle
+
+```sh
 npx --yes @redocly/cli@1.34.5 bundle api/openapi.yaml --output api/openapi.bundle.json --ext json
 ```
 
-Cần tạo lại bundle mỗi khi thay đổi OpenAPI Specification.
+Giữ file modular là nguồn chỉnh sửa. Không chỉnh trực tiếp bundle hoặc ghi đè root bằng một delta riêng.
 
-## 5. Chạy Swagger UI
+## 5. Mở Swagger UI
 
-```
-python3 -m http.server 4175 --bind 127.0.0.1
-```
+Sau khi chạy Compose, mở [Swagger API thật](http://127.0.0.1:8000/docs). Trang này dùng tài nguyên Swagger đã lưu trong repo, hiển thị 29 operation runtime và gọi API cùng origin. Đăng nhập rồi nhập access token vào Authorize.
 
-Truy cập: [http://127.0.0.1:4175/api/](http://127.0.0.1:4175/api/)
+Bản `api/index.html` dùng bundle đầy đủ 32 operation để review hợp đồng và demo Prism. Chạy HTTP server cục bộ từ gốc repo để xem tại `/api/`. Ba action có nhãn planned dành cho Tuần 14.
 
-Swagger UI 5.32.0 được lưu trong `vendor/swagger-ui/` và sử dụng giấy phép Apache-2.0.
+## 6. Prism và bằng chứng lịch sử Week12
 
-## 6. Chạy Prism Mock Server
-
-Mở terminal khác và chạy:
-
-```
+```sh
 npx --yes @stoplight/prism-cli@5.16.0 mock api/openapi.yaml --host 127.0.0.1 --port 4010
 ```
 
-Trong Swagger UI:
+Chọn server `http://127.0.0.1:4010` trong Swagger, Authorize bằng `mock-token`. Prism không có tiền tố `/api/v1` và chỉ trả fixture theo spec, không ghi DB hay thực thi lifecycle. Vì thế Prism vẫn có thể mô phỏng action planned trong khi backend chưa có route.
 
-1. Chọn server `http://127.0.0.1:4010`.
-2. Chọn Authorize và nhập `mock-token`.
-3. Chọn API cần kiểm tra.
-4. Chọn Try it out và Execute.
+Khi Prism đang chạy:
 
-## 7. Demo Fitness API
-
-| Method | Endpoint                      | Status |
-| ------ | ----------------------------- | ------ |
-| GET    | `/exercises`                  | 200    |
-| POST   | `/workout-sessions`           | 201    |
-| POST   | `/workout-sessions/{id}/sets` | 201    |
-| GET    | `/workout-sessions/{id}`      | 200    |
-| PATCH  | `/workout-sessions/{id}`      | 200    |
-
-Exercise ID mẫu:
-
-```
-5af44b30-3f2e-4c55-86d1-64df1c89bc01
-```
-
-WorkoutSession ID mẫu:
-
-```
-8c2e5d63-1d4f-4a4c-9b67-3e6e0b4f7c21
-```
-
-Khi thêm hiệp tập, gửi header `If-Match: "1"`.
-
-Khi cập nhật buổi tập theo dữ liệu mẫu, gửi header `If-Match: "2"`.
-
-## 8. Kiểm thử Fitness API
-
-Khởi động Prism trước khi chạy:
-
-```
+```sh
 python3 api/verify-fitness.py
 ```
 
-Bộ kiểm thử gồm 21 test cases:
+Script được giữ để tái hiện 21 case thiết kế/mock Week12: 7 operation thành công, 11 case validation/auth mô phỏng, 3 lỗi 404/412/428 ép bằng Prefer. Kết quả phải ghi từ lần chạy thực tế; không chuyển kết quả cũ thành bằng chứng Tuần 13 hoặc PostgreSQL.
 
-- 7 ca kiểm tra operation thành công.
-- 11 ca kiểm tra validation và authorization mô phỏng.
-- 3 ca kiểm tra response lỗi 404, 412 và 428 bằng header Prefer.
+## 7. Kiểm backend Tuần 13
 
-## 9. Lưu ý
+Sau khi tạo môi trường Python và DB theo README gốc, dùng môi trường `.venv-up` của dự án để chạy test backend; không cài thư viện bằng Python hệ thống. Bộ test runtime cần tách khỏi script Prism và đối chiếu response với hợp đồng viết tay, gồm camelCase, Problem Details, mã HTTP, ETag/Location và security.
 
-Prism trả về dữ liệu mẫu từ OpenAPI và không lưu dữ liệu vào database.
+Kiểm cấu trúc runtime so với bundle, không cần kết nối DB:
 
-Token mock-token chỉ dùng để kiểm thử. Việc xác thực JWT, kiểm tra quyền sở hữu, transaction và ETag thực tế sẽ được triển khai trong backend.
+```sh
+.venv-up/bin/python backend/check_contract.py
+```
+
+Lệnh kiểm 29 route runtime/32 operation hợp đồng, ba action planned, operationId, tên trường/required/type/nullable của JSON, parameter đã khai báo và Problem handler. If-Match được mô tả trong schema và thực thi bằng helper, các ca 428/412 được kiểm trên PostgreSQL. Đây không phải schema equivalence đầy đủ: chưa so min/max/maxLength/pattern, email/password format annotation hoặc chứng minh validator nghiệp vụ; các điều kiện đó cần test request/response với DB thật.
+
+Luồng Fitness nhỏ để demo: login → POST session → POST set với If-Match → GET detail kiểm volume → thử ETag cũ nhận 412. Mọi ID lấy từ API/seed thực, không giả định UUID fixture đang tồn tại. Chỉ in_progress được thêm set; PATCH endedAt kết thúc buổi rồi thử thêm set phải nhận 409.
+
+Dữ liệu phải còn sau khi khởi động lại app; A không đọc/ghi dữ liệu B; context revision tăng cùng transaction. Kiểm đồng thời và rollback với PostgreSQL là bằng chứng riêng. Chỉ ghi đã pass khi có output/môi trường thực tế tương ứng.

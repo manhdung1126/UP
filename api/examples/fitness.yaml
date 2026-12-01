@@ -49,6 +49,9 @@ WorkoutSession:
     version: 2
     createdAt: '2026-11-25T11:00:00Z'
     updatedAt: '2026-11-25T11:05:00Z'
+    status: in_progress
+    estimatedDurationMinutes: null
+    plannedContent: null
 WorkoutSessionCreated:
   summary: Buổi tập mới
   value:
@@ -64,6 +67,9 @@ WorkoutSessionCreated:
     version: 1
     createdAt: '2026-11-25T11:00:00Z'
     updatedAt: '2026-11-25T11:00:00Z'
+    status: in_progress
+    estimatedDurationMinutes: null
+    plannedContent: null
 WorkoutSessionUpdated:
   summary: Buổi tập sau khi cập nhật
   value:
@@ -87,6 +93,9 @@ WorkoutSessionUpdated:
     version: 3
     createdAt: '2026-11-25T11:00:00Z'
     updatedAt: '2026-11-25T11:10:00Z'
+    status: in_progress
+    estimatedDurationMinutes: null
+    plannedContent: null
 WorkoutSessionList:
   summary: Danh sách buổi tập mẫu
   value:
@@ -111,6 +120,9 @@ WorkoutSessionList:
         version: 2
         createdAt: '2026-11-25T11:00:00Z'
         updatedAt: '2026-11-25T11:05:00Z'
+        status: in_progress
+        estimatedDurationMinutes: null
+        plannedContent: null
     page: 1
     size: 20
     total: 1

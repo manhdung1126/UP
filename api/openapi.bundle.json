@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "UP API",
-    "version": "1.0.0",
-    "description": "API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.\n\nQuy ước chung (xem `docs` của dự án):\n- Lỗi dùng RFC 7807 (`application/problem+json`).\n- Danh sách dùng `page`, `size`, `sort`; trả `items`, `page`, `size`, `total`.\n- Cập nhật dùng `ETag` ở GET và `If-Match` ở PATCH/PUT.\n- Xác thực bằng JWT Bearer. Tài nguyên của người khác trả 404.\n- Phiên bản nằm trong đường dẫn (`/api/v1`).\n\nHợp đồng viết tay là nguồn sự thật; OpenAPI do FastAPI sinh phải được đối chiếu\n(lỗi RFC 7807, alias camelCase, mã HTTP, ETag, security).\n\nCấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,\nphần dùng chung trong `components.yaml`.\n"
+    "version": "1.1.0-week13",
+    "description": "API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.\n\nQuy ước chung (xem `docs` của dự án):\n- Lỗi dùng RFC 7807 (`application/problem+json`).\n- Danh sách dùng `page`, `size`, `sort`; trả `items`, `page`, `size`, `total`.\n- Cập nhật dùng `ETag` ở GET và `If-Match` ở PATCH/PUT.\n- Xác thực bằng JWT Bearer. Tài nguyên của người khác trả 404.\n- Phiên bản nằm trong đường dẫn (`/api/v1`).\n\nHợp đồng viết tay là nguồn sự thật; OpenAPI do FastAPI sinh phải được đối chiếu\n(lỗi RFC 7807, alias camelCase, mã HTTP, ETag, security).\n\nCấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,\nphần dùng chung trong `components.yaml`.\n\nBản làm việc Tuần 13: Course Core có 32 operation; runtime Tuần 13 có 29 operation.\nBa action WeekPlan accept/import/reject được đánh dấu planned và dành cho Tuần 14.\nSố operation trong spec không chứng minh tiến độ runtime.\n"
   },
   "servers": [
     {
@@ -60,6 +60,10 @@
     {
       "name": "week-plans",
       "description": "Kịch bản tuần do BYOAI hoặc Mock Provider đề xuất, người dùng xác nhận"
+    },
+    {
+      "name": "planned-meals",
+      "description": "Bữa ăn dự kiến; tách biệt nhật ký đã ăn"
     }
   ],
   "paths": {
@@ -455,7 +459,12 @@
         ],
         "operationId": "deleteTask",
         "summary": "Xóa công việc",
-        "description": "Xóa mềm. Trả 204 và không có nội dung.",
+        "description": "Xóa mềm Task, tách taskId khỏi Event liên kết trong cùng transaction và giữ Event độc lập. Không tự xóa lịch. Bump PlanningContext.revision cùng giao dịch. If-Match bắt buộc; cũ trả 412, thiếu trả 428. Trả 204 không có nội dung.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
         "responses": {
           "204": {
             "description": "Đã xóa."
@@ -465,6 +474,12 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
           }
         }
       }
@@ -476,7 +491,7 @@
         ],
         "operationId": "listEvents",
         "summary": "Danh sách sự kiện",
-        "description": "Sự kiện của người dùng hiện tại, lọc theo ngày hoặc khoảng ngày.",
+        "description": "Sự kiện của user hiện tại. date lọc theo ngày địa phương; from/to lọc khoảng giao nhau [from,to), kết hợp bằng giao các điều kiện. from >= to trả 422.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Page"
@@ -485,7 +500,21 @@
             "$ref": "#/components/parameters/Size"
           },
           {
-            "$ref": "#/components/parameters/Sort"
+            "name": "sort",
+            "in": "query",
+            "description": "Sắp xếp theo startAt, createdAt hoặc title; tie-break id tăng dần.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "startAt",
+                "-startAt",
+                "createdAt",
+                "-createdAt",
+                "title",
+                "-title"
+              ],
+              "default": "startAt"
+            }
           },
           {
             "name": "date",
@@ -495,6 +524,24 @@
               "type": "string",
               "format": "date",
               "example": "2026-11-26"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Lọc Event có endAt sau cận này (khoảng giao nhau, cận dưới không gồm).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Lọc Event có startAt trước cận này (cận trên không gồm); from phải trước to.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
             }
           }
         ],
@@ -523,7 +570,7 @@
         ],
         "operationId": "createEvent",
         "summary": "Tạo sự kiện",
-        "description": "Tạo sự kiện mới. `endAt` phải sau `startAt`, nếu không trả 422.",
+        "description": "Tạo sự kiện riêng của user. endAt phải sau startAt (422). taskId tùy chọn phải thuộc cùng user (404 nếu không tìm thấy hoặc khác chủ). Manual overlap được lưu; UI cảnh báo thay vì tự sửa lịch. Event chỉ là lịch Planner, không thay cho lịch của Fitness/Nutrition.",
         "requestBody": {
           "required": true,
           "content": {
@@ -544,6 +591,9 @@
                   "type": "string",
                   "example": "/api/v1/events/9d2e7a14-5b8c-4e21-b3f0-1c4a8e7d5f33"
                 }
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
               }
             },
             "content": {
@@ -556,6 +606,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
@@ -770,7 +823,7 @@
         ],
         "operationId": "createWorkoutSession",
         "summary": "Tạo buổi tập",
-        "description": "Tạo buổi tập đã bắt đầu. Server lấy chủ sở hữu từ JWT, đặt source=manual, sets=[], version=1. endedAt không được trước startedAt. Chưa hỗ trợ Idempotency-Key, không tự retry khi mất response; cần kiểm tra lịch sử trước.\n",
+        "description": "Tạo buổi manual đã bắt đầu, owner lấy từ JWT, sets=[], version=1. Bỏ endedAt hoặc gửi null: status=in_progress. Gửi endedAt >= startedAt: status=completed. Không hỗ trợ tạo planned bằng endpoint này; Week13 có internal service tạo planned snapshot, action accept Week14 mới nối vào service. Chưa hỗ trợ Idempotency-Key; kiểm lịch sử trước khi retry tạo mới.",
         "requestBody": {
           "required": true,
           "content": {
@@ -889,7 +942,7 @@
         ],
         "operationId": "updateWorkoutSession",
         "summary": "Sửa thông tin buổi tập",
-        "description": "PATCH từng trường, bắt buộc If-Match. Có thể đặt startedAt để bắt đầu buổi dự kiến từ UC5. Không ghi sets/userId/version từ body. Kiểm endedAt >= startedAt trên dữ liệu sau cập nhật; còn hiệp đã ghi thì không xóa startedAt. Kiểm phiên bản và ghi phải là một thao tác nguyên tử; thành công tăng version. Retry cùng ETag cũ trả 412.",
+        "description": "PATCH từng trường với If-Match. planned → in_progress cần startedAt; in_progress → completed cần endedAt >= startedAt; planned → skipped không có actuals. Có thể gửi startedAt/endedAt theo baseline và server suy ra trạng thái tương ứng. Không mở lại completed/skipped. Trạng thái sai trả 409, timestamp không nhất quán trả 422. Không ghi sets/userId/source/snapshot/version từ body. Check version và ghi cùng transaction, tăng version; retry ETag cũ trả 412.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -941,6 +994,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
           "412": {
             "$ref": "#/components/responses/PreconditionFailed"
           },
@@ -972,7 +1028,7 @@
         ],
         "operationId": "addWorkoutSet",
         "summary": "Thêm một hiệp thực hiện thật",
-        "description": "If-Match tham chiếu ETag của WorkoutSession. Server kiểm chủ sở hữu của session trước khi ghi; không lấy userId từ body. Buổi chưa có startedAt trả 422, cần PATCH bắt đầu trước. exerciseId phải trỏ bài thư viện hợp lệ. Transaction kiểm version, cấp setNumber duy nhất theo session, thêm hiệp và tăng version/updatedAt của session. Retry cùng ETag cũ trả 412, không tạo trùng. Bodyweight dùng weightKg=0.",
+        "description": "If-Match là ETag của buổi cha. Owner lấy từ JWT và session. Chỉ ghi set khi status=in_progress và có startedAt; planned/completed/skipped trả 409. exerciseId phải là UUID catalog hợp lệ (422 nếu không có). Trong cùng transaction: khóa context trước session, kiểm version, cấp setNumber unique, ghi set thật, tăng version/updatedAt và context revision. Retry ETag cũ trả 412, không tạo trùng; bodyweight dùng weightKg=0.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -1024,6 +1080,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
           "412": {
             "$ref": "#/components/responses/PreconditionFailed"
           },
@@ -1067,7 +1126,7 @@
           {
             "name": "excludeAllergen",
             "in": "query",
-            "description": "Loại trừ thực phẩm chứa chất gây dị ứng này.",
+            "description": "Loại trừ thực phẩm có allergen này. Khi phải tránh dị ứng, dữ liệu allergen chưa biết cũng bị loại; không coi unknown là an toàn.",
             "schema": {
               "type": "string",
               "example": "peanut"
@@ -1094,7 +1153,8 @@
                       "carbsG": 0,
                       "fatG": 3.6,
                       "allergens": [],
-                      "source": "USDA FoodData Central"
+                      "source": "USDA FoodData Central",
+                      "allergenDataKnown": true
                     },
                     {
                       "id": "1a2b3c4d-1111-4a2b-8c3d-000000000102",
@@ -1106,7 +1166,8 @@
                       "carbsG": 42,
                       "fatG": 0.4,
                       "allergens": [],
-                      "source": "UP Vietnam Food Table"
+                      "source": "UP Vietnam Food Table",
+                      "allergenDataKnown": true
                     }
                   ],
                   "page": 1,
@@ -1224,7 +1285,7 @@
         ],
         "operationId": "createMealLog",
         "summary": "Ghi bữa ăn mới",
-        "description": "Ghi nhật ký bữa ăn kèm danh sách món và số khẩu phần. Tổng kcal và macro do code trên backend tự tính.",
+        "description": "Ghi bữa thực ăn theo foodId/servings. Server lưu snapshot tên, khẩu phần và kcal/macro; tổng do code tính, không dùng LLM. plannedMealId tùy chọn phải cùng owner, planned và chưa log. Trong một transaction: lock context trước, ghi log/items, chuyển planned → logged nếu có, bump revision. Không tự lấy món dự kiến làm món thực ăn nếu người dùng chưa xác nhận.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1245,6 +1306,9 @@
                   "type": "string",
                   "example": "/api/v1/meal-logs/5e6f7a8b-3333-4c5d-8e6f-000000000301"
                 }
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
               }
             },
             "content": {
@@ -1257,6 +1321,12 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
@@ -1349,6 +1419,9 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
           }
         }
       }
@@ -1388,7 +1461,7 @@
         ],
         "operationId": "createWeekPlan",
         "summary": "Yêu cầu tạo bản nháp kịch bản tuần (BYOAI / Mock)",
-        "description": "Luồng demo trọng tâm (UC5). Backend gom ngữ cảnh việc, tập, ăn qua hợp đồng nghiệp vụ\nrồi khởi tạo yêu cầu bản nháp kịch bản tuần theo hướng BYOAI (Mock Provider cho demo/test\nkhông cần API key, hoặc chế độ xuất prompt / nhập JSON từ trợ lý AI của người dùng).\nTrả `202 Accepted` kèm ID theo dõi trạng thái (`pending` khi đang xử lý bất đồng bộ;\nchưa thể `:accept` khi đang `pending`). Áp dụng giới hạn tốc độ `429` + `Retry-After`\nđể bảo vệ tài nguyên kể cả khi không dùng API trả phí.\n",
+        "description": "Tạo và lưu bản nháp đồng bộ. mode=mock trả 201 với status=draft và source=mock; mode=byoai-export trả 201 với status=awaiting-input cùng exportPrompt đã giảm dữ liệu cá nhân. Mock tham chiếu UUID có thật trong seed, có đúng ba item task/workout/meal và startAt/endAt rõ ràng; không tạo actuals hay cam kết domain. GET chỉ đọc bản đã lưu, không sinh kế hoạch. Nhập/nhận/từ chối dành cho Tuần14.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1411,8 +1484,8 @@
           }
         },
         "responses": {
-          "202": {
-            "description": "Đã tiếp nhận yêu cầu tạo kịch bản tuần, trả về ID theo dõi trạng thái.",
+          "201": {
+            "description": "Đã tạo và lưu bản nháp đồng bộ; mode mock có draft, BYOAI export có awaiting-input.",
             "headers": {
               "Location": {
                 "description": "Đường dẫn để tra cứu trạng thái, nội dung bản nháp hoặc prompt xuất BYOAI.",
@@ -1433,22 +1506,20 @@
                 "example": {
                   "id": "c4b0e8a2-6f1d-4d9c-9a12-8e7b5c3d1f00",
                   "weekStart": "2026-12-07",
-                  "status": "pending",
-                  "source": "mock",
+                  "status": "awaiting-input",
+                  "source": "byoai-import",
                   "goals": {
-                    "focus": "Hoàn thành bài tập lớn SOA và duy trì 3 buổi tập sức mạnh",
-                    "workoutDaysPerWeek": 3,
-                    "dailyCalorieTargetKcal": 2500,
-                    "maxStudyHoursPerDay": 4,
-                    "notes": "Tối thứ Tư và thứ Sáu rảnh sau 18:00"
+                    "focus": "Hoàn thành SOA và duy trì tập luyện",
+                    "workoutDaysPerWeek": 3
                   },
-                  "exportPrompt": null,
-                  "rationale": "[MOCK] Yêu cầu đang được xử lý. Gọi GET /week-plans/{id} để lấy bản nháp draft.",
+                  "exportPrompt": "Chỉ trả JSON task/workout/meal theo schema, dùng UUID catalog được cấp.",
+                  "rationale": null,
                   "failureReason": null,
                   "items": [],
+                  "contextRevision": 0,
                   "version": 1,
-                  "createdAt": "2026-11-25T07:00:00Z",
-                  "updatedAt": "2026-11-25T07:00:00Z"
+                  "createdAt": "2026-12-01T07:00:00Z",
+                  "updatedAt": "2026-12-01T07:00:00Z"
                 }
               }
             }
@@ -1484,7 +1555,7 @@
         ],
         "operationId": "getWeekPlan",
         "summary": "Xem trạng thái, bản nháp hoặc nội dung xuất prompt BYOAI",
-        "description": "Trả chi tiết kịch bản tuần kèm `ETag`. Ở chế độ Mock Provider, trả bản nháp cố định\n`status: \"draft\"` gắn nhãn `source: \"mock\"`. Ở chế độ BYOAI xuất/nhập, trả `status: \"awaiting-input\"`\nkèm `exportPrompt` đã giảm dữ liệu cá nhân để người dùng đưa sang trợ lý AI của mình.\nNếu xử lý lỗi sẽ trả `status: \"failed\"` kèm `failureReason`.\n",
+        "description": "Đọc đúng draft/prompt đã lưu của user hiện tại, trả ETag. Mock giữ nhãn source=mock; BYOAI export awaiting-input chưa được import. GET không sinh item, đổi timestamp hoặc chuyển trạng thái.",
         "responses": {
           "200": {
             "description": "Trạng thái và nội dung bản nháp kịch bản tuần.",
@@ -1511,7 +1582,7 @@
                     "notes": "Tối thứ Tư và thứ Sáu rảnh sau 18:00"
                   },
                   "exportPrompt": null,
-                  "rationale": "[MOCK] Xếp khối việc khó vào buổi sáng, 3 buổi tập vào chiều T2-T4-T6 và tăng đạm vào ngày tập.",
+                  "rationale": "[MOCK] Bản nháp minh họa ba mục: công việc, buổi tập và bữa ăn; không phải lịch tuần đầy đủ.",
                   "failureReason": null,
                   "items": [
                     {
@@ -1542,14 +1613,15 @@
                           {
                             "exerciseId": "5af44b30-3f2e-4c55-86d1-64df1c89bc01",
                             "sets": 3,
-                            "targetReps": 10
+                            "reps": 10
                           },
                           {
                             "exerciseId": "5af44b30-3f2e-4c55-86d1-64df1c89bc02",
                             "sets": 3,
-                            "targetReps": 12
+                            "reps": 12
                           }
-                        ]
+                        ],
+                        "estimatedDurationMinutes": 60
                       }
                     },
                     {
@@ -1578,7 +1650,8 @@
                   ],
                   "version": 1,
                   "createdAt": "2026-11-25T07:00:00Z",
-                  "updatedAt": "2026-11-25T07:00:05Z"
+                  "updatedAt": "2026-11-25T07:00:00Z",
+                  "contextRevision": 0
                 }
               }
             }
@@ -1611,17 +1684,13 @@
         ],
         "operationId": "acceptWeekPlan",
         "summary": "Nhận bản nháp kịch bản tuần đã kiểm tra",
-        "description": "Xác nhận toàn bộ hoặc một phần các mục (`itemIds`) trong bản nháp ở trạng thái `draft`.\nBackend kiểm lại quyền sở hữu, phiên bản (`If-Match` -> `412`), trạng thái (`409` nếu đang `pending`,\n`awaiting-input`, `failed` hoặc đã nhận), và ràng buộc theo dữ liệu hiện tại (`422` nếu trùng giờ).\nSau đó gọi hàm dịch vụ của `planner`, `fitness`, `nutrition` trong một transaction PostgreSQL.\nMỗi mục chỉ nhận một lần; gọi lại (retry) không tạo bản ghi trùng lặp.\n",
+        "description": "Course Core Tuần14, chưa được triển khai ở Tuần13. draft/partially_accepted với If-Match + Idempotency-Key. Nhận tất cả mục chưa nhận hoặc danh sách itemIds unique, không trộn acceptAll=true và itemIds. Lock PlanningContext trước plan/resource; kiểm owner/version/revision và toàn bộ tổ hợp được chọn. Task mới → Task + Event, taskId cũ → Event; workout → planned WorkoutSession + snapshot; meal → PlannedMeal. Không tạo WorkoutSet/MealLog giả. Ghi refs, trạng thái, version, revision và replay response trong cùng UoW. Retry exact trả kết quả cũ; key đổi body/If-Match trả 422; stale context/state trả 409. Partial accept cập nhật revision của plan để có thể nhận tiếp.",
         "parameters": [
           {
-            "name": "If-Match",
-            "in": "header",
-            "required": false,
-            "description": "Giá trị `ETag` của bản nháp để đảm bảo người dùng xác nhận đúng phiên bản đã xem.",
-            "schema": {
-              "type": "string",
-              "example": "\"1\""
-            }
+            "$ref": "#/components/parameters/IfMatch"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
         "requestBody": {
@@ -1632,12 +1701,7 @@
                 "$ref": "#/components/schemas/WeekPlanAcceptRequest"
               },
               "example": {
-                "acceptAll": true,
-                "itemIds": [
-                  "91a0b2c3-1111-4e5f-8a9b-111111110001",
-                  "91a0b2c3-1111-4e5f-8a9b-111111110002",
-                  "91a0b2c3-1111-4e5f-8a9b-111111110003"
-                ]
+                "acceptAll": true
               }
             }
           }
@@ -1671,13 +1735,27 @@
                       "itemId": "91a0b2c3-1111-4e5f-8a9b-111111110003",
                       "kind": "meal",
                       "resourceId": "5e6f7a8b-3333-4c5d-8e6f-000000000301",
-                      "resourceUri": "/api/v1/meal-logs/5e6f7a8b-3333-4c5d-8e6f-000000000301"
+                      "resourceUri": "/api/v1/planned-meals/5e6f7a8b-3333-4c5d-8e6f-000000000301"
+                    },
+                    {
+                      "itemId": "91a0b2c3-1111-4e5f-8a9b-111111110001",
+                      "kind": "task",
+                      "resourceId": "9d2e7a14-5b8c-4e21-b3f0-1c4a8e7d5f33",
+                      "resourceUri": "/api/v1/events/9d2e7a14-5b8c-4e21-b3f0-1c4a8e7d5f33"
                     }
                   ],
                   "updatedAt": "2026-11-25T07:05:00Z"
                 }
               }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -1713,6 +1791,293 @@
                 }
               }
             }
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        },
+        "x-implementation-status": "planned",
+        "x-delivery-week": 14
+      }
+    },
+    "/events/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "UUID của tài nguyên; tài nguyên không tồn tại hoặc khác chủ sở hữu trả 404.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "operationId": "getEvent",
+        "summary": "Chi tiết sự kiện",
+        "description": "Chỉ đọc tài nguyên thuộc người dùng hiện tại; không thay đổi trạng thái khi GET.",
+        "responses": {
+          "200": {
+            "description": "Chi tiết sự kiện",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/meal-logs/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "UUID của tài nguyên; tài nguyên không tồn tại hoặc khác chủ sở hữu trả 404.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "meal-logs"
+        ],
+        "operationId": "getMealLog",
+        "summary": "Chi tiết bữa ăn đã ghi",
+        "description": "Chỉ đọc tài nguyên thuộc người dùng hiện tại; không thay đổi trạng thái khi GET.",
+        "responses": {
+          "200": {
+            "description": "Chi tiết bữa ăn đã ghi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealLog"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/planned-meals/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "UUID của tài nguyên; tài nguyên không tồn tại hoặc khác chủ sở hữu trả 404.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "planned-meals"
+        ],
+        "operationId": "getPlannedMeal",
+        "summary": "Chi tiết bữa ăn dự kiến",
+        "description": "Chỉ đọc tài nguyên thuộc người dùng hiện tại; không thay đổi trạng thái khi GET.",
+        "responses": {
+          "200": {
+            "description": "Chi tiết bữa ăn dự kiến",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannedMeal"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/week-plans/{id}:import": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "UUID của tài nguyên; tài nguyên không tồn tại hoặc khác chủ sở hữu trả 404.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "week-plans"
+        ],
+        "operationId": "importWeekPlan",
+        "summary": "Nhập JSON vào draft BYOAI (Tuần14)",
+        "description": "Chỉ awaiting-input. Validate typed items, khoảng thời gian, contextRevision, UUID catalog/private ownership và ràng buộc. Server cấp item IDs, accepted=false, chuyển draft và tăng version cùng giao dịch. Không tạo cam kết domain hoặc actuals; lỗi rollback toàn bộ.",
+        "x-implementation-status": "planned",
+        "x-delivery-week": 14,
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekPlanImportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "WeekPlan sau thao tác.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        }
+      }
+    },
+    "/week-plans/{id}:reject": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "UUID của tài nguyên; tài nguyên không tồn tại hoặc khác chủ sở hữu trả 404.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "week-plans"
+        ],
+        "operationId": "rejectWeekPlan",
+        "summary": "Từ chối phần chưa nhận của draft (Tuần14)",
+        "description": "Chỉ awaiting-input/draft/partially_accepted. If-Match bắt buộc. Đánh dấu rejected và tăng version; không undo tài nguyên từ item đã nhận. Không chấp nhận plan đã nhận hết hoặc đã rejected.",
+        "x-implementation-status": "planned",
+        "x-delivery-week": 14,
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "WeekPlan sau thao tác.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
           }
         }
       }
@@ -2371,9 +2736,37 @@
           }
         }
       },
+      "PlannedWorkoutExercise": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "exerciseId",
+          "sets",
+          "reps"
+        ],
+        "properties": {
+          "exerciseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sets": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reps": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "weightKg": {
+            "type": "number",
+            "minimum": 0,
+            "nullable": true
+          }
+        }
+      },
       "WorkoutSession": {
         "type": "object",
-        "description": "Một buổi thuộc người dùng hiện tại. Buổi dự kiến từ UC5 có scheduledAt, startedAt=null và sets rỗng. PATCH startedAt khi bắt đầu thực tế.",
+        "description": "Buổi tập thuộc user. planned có scheduledAt, estimatedDurationMinutes, plannedContent snapshot; startedAt/endedAt null và sets rỗng. Dữ liệu dự kiến không được tính vào actual volume. Buổi manual có startedAt; endedAt được gửi khi ghi buổi đã hoàn thành.",
         "required": [
           "id",
           "title",
@@ -2385,7 +2778,10 @@
           "totalVolumeKg",
           "version",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "status",
+          "estimatedDurationMinutes",
+          "plannedContent"
         ],
         "properties": {
           "id": {
@@ -2452,6 +2848,41 @@
             "type": "string",
             "format": "date-time",
             "readOnly": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "in_progress",
+              "completed",
+              "skipped"
+            ],
+            "description": "planned → in_progress → completed hoặc planned → skipped. Manual POST suy ra in_progress khi endedAt null, completed khi có endedAt hợp lệ."
+          },
+          "estimatedDurationMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true,
+            "readOnly": true,
+            "description": "Thời lượng dự kiến; cùng scheduledAt xác định scheduled end, không phải thời gian thực tập."
+          },
+          "plannedContent": {
+            "type": "object",
+            "nullable": true,
+            "readOnly": true,
+            "description": "Snapshot bất biến của nội dung dự kiến; null ở buổi manual. Không sinh WorkoutSet từ snapshot.",
+            "required": [
+              "exercises"
+            ],
+            "properties": {
+              "exercises": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/components/schemas/PlannedWorkoutExercise"
+                }
+              }
+            }
           }
         }
       },
@@ -2515,7 +2946,7 @@
         "type": "object",
         "additionalProperties": false,
         "minProperties": 1,
-        "description": "Chỉ trường gửi lên được đổi. Không ghi đè sets hoặc quyền sở hữu. Backend kiểm endedAt >= startedAt.",
+        "description": "Chỉ sửa trường được gửi. Không ghi sets, source, scheduledAt, snapshot, version hoặc userId từ body. planned → in_progress → completed; planned → skipped. PATCH startedAt cho buổi planned có thể suy ra in_progress; PATCH endedAt cho buổi in_progress có thể suy ra completed. Trạng thái và timestamp sau cập nhật phải nhất quán; chuyển trạng thái sai trả 409, dữ liệu thời gian sai trả 422.",
         "properties": {
           "title": {
             "type": "string",
@@ -2536,6 +2967,15 @@
             "type": "string",
             "nullable": true,
             "maxLength": 1000
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "completed",
+              "skipped"
+            ],
+            "description": "Trạng thái đích. in_progress cần startedAt; completed cần startedAt và endedAt >= startedAt; skipped chỉ từ planned, không có actual timestamp/sets. Không mở lại buổi đã completed/skipped."
           }
         }
       },
@@ -2584,7 +3024,8 @@
           "carbsG",
           "fatG",
           "allergens",
-          "source"
+          "source",
+          "allergenDataKnown"
         ],
         "properties": {
           "id": {
@@ -2640,6 +3081,11 @@
             "type": "string",
             "description": "Nguồn dữ liệu thực phẩm.",
             "example": "USDA FoodData Central"
+          },
+          "allergenDataKnown": {
+            "type": "boolean",
+            "description": "true nếu nguồn đã xác nhận dữ liệu allergen; allergens=[] và false nghĩa là chưa biết, không khẳng định không dị ứng.",
+            "example": true
           }
         }
       },
@@ -2666,7 +3112,7 @@
       },
       "MealLogItem": {
         "type": "object",
-        "description": "Một món ăn kèm số khẩu phần trong bữa ăn. Số kcal và macro do server tính từ `Food`.",
+        "description": "Snapshot món đã ăn tại thời điểm ghi: tên, khẩu phần chuẩn, kcal và macro. Lịch sử tính từ snapshot, không truy lại Food hiện tại. DB giữ kcal chưa làm tròn; response item half-up integer, tổng bữa cộng raw rồi half-up một lần.",
         "required": [
           "id",
           "foodId",
@@ -2704,7 +3150,8 @@
             "type": "integer",
             "minimum": 0,
             "readOnly": true,
-            "example": 248
+            "example": 248,
+            "description": "Kcal item được half-up để hiển thị theo baseline integer; DB giữ snapshot chưa làm tròn. Tổng bữa lấy tổng raw snapshot rồi half-up một lần, có thể lệch tổng các số item hiển thị."
           },
           "proteinG": {
             "type": "number",
@@ -2723,6 +3170,19 @@
             "minimum": 0,
             "readOnly": true,
             "example": 5.4
+          },
+          "servingSize": {
+            "type": "number",
+            "minimum": 1,
+            "readOnly": true,
+            "description": "Snapshot cỡ khẩu phần chuẩn.",
+            "example": 100
+          },
+          "servingUnit": {
+            "type": "string",
+            "readOnly": true,
+            "description": "Snapshot đơn vị khẩu phần.",
+            "example": "g"
           }
         }
       },
@@ -2780,7 +3240,7 @@
             "type": "integer",
             "minimum": 0,
             "readOnly": true,
-            "description": "Trường tính ra từ tổng các món trong bữa, không lưu cố định.",
+            "description": "Tính từ tổng kcal snapshot chưa làm tròn của các món rồi half-up một lần; không cộng số item đã làm tròn. Không lưu cột tổng.",
             "example": 568
           },
           "totalProteinG": {
@@ -2812,6 +3272,18 @@
             "format": "date-time",
             "readOnly": true,
             "example": "2026-11-25T05:35:00Z"
+          },
+          "plannedMealId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Optional liên kết PlannedMeal của cùng user. Một PlannedMeal chỉ được ghi MealLog một lần; log và chuyển planned → logged cùng transaction."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "readOnly": true,
+            "description": "Phiên bản log, tương ứng ETag."
           }
         }
       },
@@ -2893,6 +3365,12 @@
             "items": {
               "$ref": "#/components/schemas/MealLogItemInput"
             }
+          },
+          "plannedMealId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Optional liên kết PlannedMeal của cùng user. Một PlannedMeal chỉ được ghi MealLog một lần; log và chuyển planned → logged cùng transaction."
           }
         }
       },
@@ -3079,7 +3557,7 @@
       },
       "NutritionTarget": {
         "type": "object",
-        "description": "Resource ảo (không có bảng riêng trong DB). Được tính trực tiếp bằng code\ntừ `NutritionProfile` theo công thức Mifflin-St Jeor mỗi lần gọi.\n",
+        "description": "Resource tính toán, không có bảng DB. BMR theo Mifflin-St Jeor; TDEE dùng hệ số demo 1.2/1.375/1.55/1.725/1.9. Goal +/-300 kcal, target tối thiểu 1200; protein min(2g/kg,40% kcal /4), fat 30% kcal /9, carbs phần kcal còn lại /4. Half-up từng kết quả. Các chính sách target/macro là heuristic demo, không phải khuyến cáo cá nhân.",
         "required": [
           "bmrKcal",
           "tdeeKcal",
@@ -3094,39 +3572,39 @@
         "properties": {
           "bmrKcal": {
             "type": "integer",
-            "minimum": 800,
+            "minimum": 0,
             "description": "Năng lượng chuyển hóa cơ bản (BMR) tính theo Mifflin-St Jeor.",
-            "example": 1659
+            "example": 1655
           },
           "tdeeKcal": {
             "type": "integer",
-            "minimum": 1000,
+            "minimum": 0,
             "description": "Tổng năng lượng tiêu hao mỗi ngày (TDEE = BMR * hệ số vận động).",
-            "example": 2571
+            "example": 2565
           },
           "targetCaloriesKcal": {
             "type": "integer",
             "minimum": 1200,
-            "description": "Mục tiêu kcal hằng ngày theo `goal` (không bao giờ dưới ngưỡng an toàn).",
-            "example": 2571
+            "description": "Mục tiêu demo: TDEE +/-300 kcal theo lose/maintain/gain, sàn 1200 kcal. Đây là chính sách demo, không phải ngưỡng an toàn lâm sàng.",
+            "example": 2565
           },
           "proteinG": {
             "type": "integer",
-            "minimum": 40,
+            "minimum": 0,
             "description": "Lượng đạm mục tiêu mỗi ngày (g).",
             "example": 136
           },
           "carbsG": {
             "type": "integer",
-            "minimum": 50,
+            "minimum": 0,
             "description": "Lượng tinh bột mục tiêu mỗi ngày (g).",
-            "example": 330
+            "example": 313
           },
           "fatG": {
             "type": "integer",
-            "minimum": 30,
+            "minimum": 0,
             "description": "Lượng chất béo mục tiêu mỗi ngày (g).",
-            "example": 78
+            "example": 86
           },
           "formula": {
             "type": "string",
@@ -3145,7 +3623,7 @@
       },
       "WeekPlanGoals": {
         "type": "object",
-        "description": "Mục tiêu và ràng buộc người dùng truyền vào để tạo kịch bản tuần.",
+        "additionalProperties": false,
         "required": [
           "focus",
           "workoutDaysPerWeek"
@@ -3155,41 +3633,37 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 300,
-            "description": "Mục tiêu ưu tiên nhất trong tuần.",
-            "example": "Hoàn thành bài tập lớn SOA và duy trì 3 buổi tập sức mạnh"
+            "example": "Hoàn thành SOA và duy trì tập luyện"
           },
           "workoutDaysPerWeek": {
             "type": "integer",
             "minimum": 0,
             "maximum": 7,
-            "default": 3,
-            "example": 3
+            "default": 3
           },
           "dailyCalorieTargetKcal": {
             "type": "integer",
             "minimum": 1200,
             "maximum": 6000,
             "nullable": true,
-            "description": "Nếu bỏ trống, backend tự lấy `targetCaloriesKcal` từ `/nutrition-profile/targets` (do code tính).",
-            "example": 2500
+            "description": "Nếu thiếu, dùng NutritionTarget tính bằng code khi có profile."
           },
           "maxStudyHoursPerDay": {
             "type": "number",
             "minimum": 0,
             "maximum": 14,
-            "default": 4,
-            "example": 4
+            "default": 4
           },
           "notes": {
             "type": "string",
             "nullable": true,
-            "maxLength": 500,
-            "example": "Tối thứ Tư và thứ Sáu rảnh sau 18:00"
+            "maxLength": 500
           }
         }
       },
       "WeekPlanCreate": {
         "type": "object",
+        "additionalProperties": false,
         "required": [
           "weekStart",
           "goals"
@@ -3198,7 +3672,7 @@
           "weekStart": {
             "type": "string",
             "format": "date",
-            "description": "Ngày Thứ Hai đầu tuần (ISO 8601, YYYY-MM-DD).",
+            "description": "Ngày thứ Hai đầu tuần; server kiểm điều kiện này.",
             "example": "2026-12-07"
           },
           "mode": {
@@ -3208,48 +3682,237 @@
               "byoai-export"
             ],
             "default": "mock",
-            "description": "Chế độ tạo bản nháp BYOAI:\n- `mock`: dùng Mock Provider trả bản nháp mẫu cố định (bắt buộc cho demo/test, không cần API key).\n- `byoai-export`: tạo bản ghi ở trạng thái `awaiting-input` kèm prompt/ngữ cảnh đã tối giản dữ liệu cá nhân để người dùng đưa sang trợ lý AI của mình rồi nhập JSON lại.\n",
-            "example": "mock"
+            "description": "mock lưu đồng bộ draft có nhãn mock và UUID catalog hợp lệ. byoai-export lưu awaiting-input kèm prompt đã giảm dữ liệu cá nhân. Cả hai trả 201, không có job pending giả và không sinh cam kết domain."
           },
           "goals": {
             "$ref": "#/components/schemas/WeekPlanGoals"
           }
         }
       },
-      "WeekPlanItem": {
+      "WeekPlanItemBase": {
         "type": "object",
-        "description": "Một mục đề xuất trong kịch bản tuần. Trong DB lưu tại `WEEK_PLAN_ITEM`\nvới cột `kind` và `payload` JSON; chỉ khi `:accept` (trong transaction) mới tách ra bảng thật\n(`TASK`, `WORKOUT_SESSION`, `MEAL_LOG`). Mỗi mục chỉ được nhận một lần (idempotent).\n",
         "required": [
-          "id",
           "dayDate",
+          "startAt",
+          "endAt",
           "kind",
           "title",
-          "accepted",
           "payload"
         ],
         "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "readOnly": true,
-            "example": "91a0b2c3-1111-4e5f-8a9b-111111110001"
-          },
           "dayDate": {
             "type": "string",
             "format": "date",
-            "example": "2026-12-07"
+            "description": "Ngày địa phương của item trong tuần được yêu cầu."
           },
           "startAt": {
             "type": "string",
             "format": "date-time",
-            "nullable": true,
-            "example": "2026-12-07T02:00:00Z"
+            "description": "Thời điểm UTC có timezone, bắt buộc rõ ràng; không nhận null."
           },
           "endAt": {
             "type": "string",
             "format": "date-time",
+            "description": "Phải sau startAt; server kiểm khoảng thời gian và ràng buộc domain."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "summary": {
+            "type": "string",
             "nullable": true,
-            "example": "2026-12-07T04:00:00Z"
+            "maxLength": 1000
+          }
+        }
+      },
+      "TaskPlanPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "priority",
+          "estimateMinutes"
+        ],
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "estimateMinutes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "taskId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Nếu có, tham chiếu Task còn tồn tại thuộc cùng user; accept chỉ tạo Event liên kết."
+          }
+        }
+      },
+      "TaskWeekPlanItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WeekPlanItemBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "payload"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "task"
+                ]
+              },
+              "payload": {
+                "$ref": "#/components/schemas/TaskPlanPayload"
+              }
+            }
+          }
+        ]
+      },
+      "WorkoutPlanPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "estimatedDurationMinutes",
+          "exercises"
+        ],
+        "properties": {
+          "estimatedDurationMinutes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "exercises": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/PlannedWorkoutExercise"
+            }
+          }
+        }
+      },
+      "WorkoutWeekPlanItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WeekPlanItemBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "payload"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "workout"
+                ]
+              },
+              "payload": {
+                "$ref": "#/components/schemas/WorkoutPlanPayload"
+              }
+            }
+          }
+        ]
+      },
+      "MealPlanPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mealType",
+          "items"
+        ],
+        "properties": {
+          "mealType": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 30,
+            "items": {
+              "$ref": "#/components/schemas/MealLogItemInput"
+            }
+          }
+        }
+      },
+      "MealWeekPlanItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WeekPlanItemBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "payload"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "meal"
+                ]
+              },
+              "payload": {
+                "$ref": "#/components/schemas/MealPlanPayload"
+              }
+            }
+          }
+        ]
+      },
+      "WeekPlanProposalItem": {
+        "description": "oneOf áp dụng cho cả item, ràng buộc kind đi cùng đúng payload. UUID tham chiếu phải tồn tại trong catalog hoặc thuộc cùng user. Dữ liệu AI nhập vào chỉ là đề xuất đã kiểm, không phải lệnh ghi DB.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TaskWeekPlanItem"
+          },
+          {
+            "$ref": "#/components/schemas/WorkoutWeekPlanItem"
+          },
+          {
+            "$ref": "#/components/schemas/MealWeekPlanItem"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "task": "#/components/schemas/TaskWeekPlanItem",
+            "workout": "#/components/schemas/WorkoutWeekPlanItem",
+            "meal": "#/components/schemas/MealWeekPlanItem"
+          }
+        }
+      },
+      "CreatedResourceRef": {
+        "type": "object",
+        "description": "Một item có thể tạo nhiều ref: task mới tạo Task + Event, task có sẵn chỉ Event; workout tạo planned session; meal tạo PlannedMeal. Không liên kết tới actuals giả.",
+        "required": [
+          "itemId",
+          "kind",
+          "resourceId",
+          "resourceUri"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
           },
           "kind": {
             "type": "string",
@@ -3257,38 +3920,54 @@
               "task",
               "workout",
               "meal"
-            ],
-            "description": "Loại mục đề xuất.",
-            "example": "task"
+            ]
           },
-          "title": {
+          "resourceId": {
             "type": "string",
-            "example": "Hoàn thành kiểm thử hợp đồng OpenAPI"
+            "format": "uuid"
           },
-          "summary": {
+          "resourceUri": {
             "type": "string",
-            "nullable": true,
-            "example": "Ưu tiên cao · 120 phút tập trung buổi sáng"
-          },
-          "accepted": {
-            "type": "boolean",
-            "description": "Đã được người dùng xác nhận chuyển thành bản ghi thật hay chưa (mỗi mục chỉ nhận 1 lần).",
-            "example": false
-          },
-          "payload": {
-            "type": "object",
-            "description": "Dữ liệu chi tiết theo schema Pydantic của từng `kind` để tạo bản ghi thật khi `:accept`.\nVới `kind: workout`, `exercises[].exerciseId` là UUID của Exercise (`GET /exercises`), không phải\n`sourceId` dạng slug của prototype. Backend kiểm UUID tồn tại trước khi `:accept`.\n",
-            "additionalProperties": true,
-            "example": {
-              "priority": "high",
-              "estimateMinutes": 120
-            }
+            "description": "URI đọc resource đã tạo, gồm /events, /tasks, /workout-sessions hoặc /planned-meals."
           }
         }
       },
+      "WeekPlanItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WeekPlanProposalItem"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "accepted"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "readOnly": true
+              },
+              "accepted": {
+                "type": "boolean",
+                "readOnly": true,
+                "description": "Mỗi item chỉ được nhận một lần, thay đổi cùng transaction tạo resource refs."
+              },
+              "createdResources": {
+                "type": "array",
+                "readOnly": true,
+                "items": {
+                  "$ref": "#/components/schemas/CreatedResourceRef"
+                }
+              }
+            }
+          }
+        ]
+      },
       "WeekPlan": {
         "type": "object",
-        "description": "Bản nháp kịch bản tuần hợp nhất công việc, buổi tập và bữa ăn.\nHỗ trợ vòng đời bất đồng bộ và BYOAI: `pending` -> `awaiting-input` / `draft` -> `accepted` / `partially_accepted` / `rejected` (hoặc `failed` nếu xử lý lỗi).\n",
+        "description": "Draft đã lưu. Week13 chỉ tạo/đọc draft mock hoặc awaiting-input BYOAI; GET không sinh kế hoạch, đổi state hay version. Vòng đời Course Core Tuần14: awaiting-input → draft → accepted/partially_accepted/rejected. Chỉ accept mới tạo Task/Event, planned WorkoutSession và PlannedMeal; không tạo WorkoutSet hoặc MealLog giả.",
         "required": [
           "id",
           "weekStart",
@@ -3296,6 +3975,7 @@
           "source",
           "goals",
           "items",
+          "contextRevision",
           "version",
           "createdAt",
           "updatedAt"
@@ -3304,27 +3984,22 @@
           "id": {
             "type": "string",
             "format": "uuid",
-            "readOnly": true,
-            "example": "c4b0e8a2-6f1d-4d9c-9a12-8e7b5c3d1f00"
+            "readOnly": true
           },
           "weekStart": {
             "type": "string",
-            "format": "date",
-            "example": "2026-12-07"
+            "format": "date"
           },
           "status": {
             "type": "string",
             "enum": [
-              "pending",
               "awaiting-input",
               "draft",
               "accepted",
               "partially_accepted",
-              "rejected",
-              "failed"
+              "rejected"
             ],
-            "description": "Trạng thái bản nháp:\n- `pending`: đã tiếp nhận yêu cầu (202), đang xử lý, chưa thể nhận (`:accept` trả 409).\n- `awaiting-input`: chế độ BYOAI xuất/nhập đang chờ người dùng nhập JSON từ trợ lý AI cá nhân.\n- `draft`: bản nháp đã qua kiểm tra Pydantic và ràng buộc, sẵn sàng để người dùng duyệt và `:accept`.\n- `accepted` / `partially_accepted`: đã nhận toàn bộ hoặc một phần bản nháp vào bảng nghiệp vụ thật.\n- `rejected`: người dùng từ chối bản nháp.\n- `failed`: xử lý thất bại (kèm `failureReason`), cho phép người dùng thử lại, không treo ở `pending`.\n",
-            "example": "draft"
+            "description": "pending/failed của thiết kế bất đồng bộ Week12 không được phát sinh trong luồng đồng bộ này."
           },
           "source": {
             "type": "string",
@@ -3335,8 +4010,7 @@
               "local-llm"
             ],
             "readOnly": true,
-            "description": "Nguồn sinh bản nháp (bắt buộc gắn nhãn rõ khi dùng `mock`).",
-            "example": "mock"
+            "description": "Week13 chỉ dùng mock hoặc byoai-import; nhãn sau dùng cho export đang chờ nhập."
           },
           "goals": {
             "$ref": "#/components/schemas/WeekPlanGoals"
@@ -3345,21 +4019,17 @@
             "type": "string",
             "nullable": true,
             "readOnly": true,
-            "description": "Prompt và ngữ cảnh đã tối giản dữ liệu cá nhân (không chứa tên thật, email)\ndùng ở chế độ BYOAI xuất/nhập (`awaiting-input`) để người dùng dán sang trợ lý AI của mình.\n",
-            "example": null
+            "description": "Prompt tối giản dữ liệu cá nhân cho awaiting-input; không chứa email/tên thật/token."
           },
           "rationale": {
             "type": "string",
-            "nullable": true,
-            "description": "Giải thích ngắn gọn về cách phân bổ lịch làm việc, tập luyện và dinh dưỡng.",
-            "example": "[MOCK] Xếp khối việc khó vào buổi sáng, 3 buổi tập vào chiều T2-T4-T6 và tăng đạm vào ngày tập."
+            "nullable": true
           },
           "failureReason": {
             "type": "string",
             "nullable": true,
             "readOnly": true,
-            "description": "Lý do lỗi khi `status` là `failed` để người dùng hoặc hệ thống xử lý/thử lại.",
-            "example": null
+            "description": "Giữ field baseline tương thích; null trong luồng đồng bộ Week13."
           },
           "items": {
             "type": "array",
@@ -3367,88 +4037,78 @@
               "$ref": "#/components/schemas/WeekPlanItem"
             }
           },
+          "contextRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "readOnly": true,
+            "description": "Revision của context khi đọc snapshot tạo draft; khác version của chính plan."
+          },
           "version": {
             "type": "integer",
+            "minimum": 1,
             "readOnly": true,
-            "description": "Phiên bản bản nháp, tương ứng header `ETag`.",
-            "example": 1
+            "description": "Phiên bản bản nháp, tương ứng ETag."
           },
           "createdAt": {
             "type": "string",
             "format": "date-time",
-            "readOnly": true,
-            "example": "2026-11-25T07:00:00Z"
+            "readOnly": true
           },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
-            "readOnly": true,
-            "example": "2026-11-25T07:00:00Z"
+            "readOnly": true
           }
         }
       },
       "WeekPlanAcceptRequest": {
-        "type": "object",
-        "description": "Yêu cầu xác nhận bản nháp kịch bản tuần. Nếu `acceptAll: true` (mặc định),\nhệ thống nhận toàn bộ `items` chưa được nhận. Nếu `acceptAll: false`, chỉ nhận các mục trong `itemIds`.\n",
-        "properties": {
-          "acceptAll": {
-            "type": "boolean",
-            "default": true,
-            "example": true
-          },
-          "itemIds": {
-            "type": "array",
-            "description": "Danh sách ID các mục trong `items` muốn nhận (khi `acceptAll` là `false`).",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "example": [
-              "91a0b2c3-1111-4e5f-8a9b-111111110001",
-              "91a0b2c3-1111-4e5f-8a9b-111111110002",
-              "91a0b2c3-1111-4e5f-8a9b-111111110003"
-            ]
-          }
-        }
-      },
-      "CreatedResourceRef": {
-        "type": "object",
-        "description": "Liên kết giữa mục trong bản nháp và bản ghi thật vừa được tạo trong transaction sau khi `:accept`.",
-        "required": [
-          "itemId",
-          "kind",
-          "resourceId",
-          "resourceUri"
-        ],
-        "properties": {
-          "itemId": {
-            "type": "string",
-            "format": "uuid",
-            "example": "91a0b2c3-1111-4e5f-8a9b-111111110001"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "task",
-              "workout",
-              "meal"
+        "description": "Chọn một trong hai dạng: acceptAll=true không có itemIds, hoặc acceptAll=false với danh sách itemIds không rỗng và unique. Server kiểm toàn bộ tổ hợp mục được chọn; lỗi không nhận dở request.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "acceptAll"
             ],
-            "example": "task"
+            "properties": {
+              "acceptAll": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              }
+            }
           },
-          "resourceId": {
-            "type": "string",
-            "format": "uuid",
-            "example": "7b1f4c52-0c3e-4f3b-8a56-2f5d9a3e6b10"
-          },
-          "resourceUri": {
-            "type": "string",
-            "example": "/api/v1/tasks/7b1f4c52-0c3e-4f3b-8a56-2f5d9a3e6b10"
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "acceptAll",
+              "itemIds"
+            ],
+            "properties": {
+              "acceptAll": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
+              "itemIds": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
           }
-        }
+        ]
       },
       "WeekPlanAcceptResponse": {
         "type": "object",
-        "description": "Kết quả sau khi nhận bản nháp và sinh các bản ghi thật ở planner, fitness, nutrition (chống trùng lặp khi retry).",
+        "description": "Kết quả nhận atomic; exact replay trả cùng response mà không tạo resource trùng.",
         "required": [
           "planId",
           "status",
@@ -3459,21 +4119,18 @@
         "properties": {
           "planId": {
             "type": "string",
-            "format": "uuid",
-            "example": "c4b0e8a2-6f1d-4d9c-9a12-8e7b5c3d1f00"
+            "format": "uuid"
           },
           "status": {
             "type": "string",
             "enum": [
               "accepted",
               "partially_accepted"
-            ],
-            "example": "accepted"
+            ]
           },
           "acceptedCount": {
             "type": "integer",
-            "minimum": 1,
-            "example": 3
+            "minimum": 1
           },
           "createdResources": {
             "type": "array",
@@ -3483,8 +4140,102 @@
           },
           "updatedAt": {
             "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PlannedMeal": {
+        "type": "object",
+        "description": "Bữa dự kiến thuộc Nutrition, chưa phải thực phẩm đã ăn. Week13 tạo qua internal service và đọc detail; accept nối vào Tuần14.",
+        "required": [
+          "id",
+          "title",
+          "mealType",
+          "scheduledAt",
+          "status",
+          "items",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "estimatedDurationMinutes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "readOnly": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "mealType": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "logged",
+              "skipped"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/MealLogItemInput"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "readOnly": true
+          },
+          "createdAt": {
+            "type": "string",
             "format": "date-time",
-            "example": "2026-11-25T07:05:00Z"
+            "readOnly": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "estimatedDurationMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Thời lượng dự kiến của bữa, không phải thời gian thực ăn."
+          }
+        }
+      },
+      "WeekPlanImportRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "rationale": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/WeekPlanProposalItem"
+            }
           }
         }
       }
@@ -3612,6 +4363,22 @@
             }
           }
         }
+      },
+      "BadRequest": {
+        "description": "Thiếu header Idempotency-Key bắt buộc.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "https://up.example/problems/bad-request",
+              "title": "Thiếu Idempotency-Key",
+              "status": 400,
+              "detail": "Cần gửi header Idempotency-Key."
+            }
+          }
+        }
       }
     },
     "headers": {
@@ -3669,6 +4436,18 @@
         "schema": {
           "type": "string",
           "example": "\"3\""
+        }
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "Khóa retry theo user + method/path/resource. Cùng key phải có body và If-Match giống nhau; khác fingerprint trả 422. Thiếu key trả 400.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "example": "week-plan-accept-demo-001"
         }
       }
     },
@@ -3739,7 +4518,10 @@
               "totalVolumeKg": 500,
               "version": 2,
               "createdAt": "2026-11-25T11:00:00Z",
-              "updatedAt": "2026-11-25T11:05:00Z"
+              "updatedAt": "2026-11-25T11:05:00Z",
+              "status": "in_progress",
+              "estimatedDurationMinutes": null,
+              "plannedContent": null
             }
           ],
           "page": 1,
@@ -3768,7 +4550,10 @@
           "totalVolumeKg": 0,
           "version": 1,
           "createdAt": "2026-11-25T11:00:00Z",
-          "updatedAt": "2026-11-25T11:00:00Z"
+          "updatedAt": "2026-11-25T11:00:00Z",
+          "status": "in_progress",
+          "estimatedDurationMinutes": null,
+          "plannedContent": null
         }
       },
       "WorkoutSession": {
@@ -3796,7 +4581,10 @@
           "totalVolumeKg": 500,
           "version": 2,
           "createdAt": "2026-11-25T11:00:00Z",
-          "updatedAt": "2026-11-25T11:05:00Z"
+          "updatedAt": "2026-11-25T11:05:00Z",
+          "status": "in_progress",
+          "estimatedDurationMinutes": null,
+          "plannedContent": null
         }
       },
       "WorkoutSessionPatch": {
@@ -3829,7 +4617,10 @@
           "totalVolumeKg": 500,
           "version": 3,
           "createdAt": "2026-11-25T11:00:00Z",
-          "updatedAt": "2026-11-25T11:10:00Z"
+          "updatedAt": "2026-11-25T11:10:00Z",
+          "status": "in_progress",
+          "estimatedDurationMinutes": null,
+          "plannedContent": null
         }
       },
       "WorkoutSetCreate": {

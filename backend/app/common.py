@@ -1,0 +1,117 @@
+from datetime import timezone
+from typing import Annotated
+
+from fastapi import Depends, Request, Response
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
+from pydantic.alias_generators import to_camel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .models import PlanningContext, now
+
+
+class APIModel(BaseModel):
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        from_attributes=True,
+        extra="forbid",
+        allow_inf_nan=False,
+    )
+
+
+class Problem(Exception):
+    def __init__(self, status, detail, errors=None):
+        self.status = status
+        self.detail = detail
+        self.errors = errors
+
+
+def problem_response(status, detail, instance="", errors=None):
+    titles = {
+        400: "Yêu cầu không hợp lệ",
+        401: "Chưa xác thực",
+        403: "Thiếu quyền",
+        404: "Không tìm thấy",
+        409: "Xung đột",
+        412: "Phiên bản đã cũ",
+        422: "Dữ liệu không hợp lệ",
+        428: "Thiếu If-Match",
+        429: "Quá nhiều yêu cầu",
+        503: "Dịch vụ chưa sẵn sàng",
+    }
+    body = {
+        "type": f"https://up.example/problems/{status}",
+        "title": titles.get(status, "Lỗi máy chủ"),
+        "status": status,
+        "detail": detail,
+        "instance": instance,
+    }
+    if errors:
+        body["errors"] = errors
+    headers = {"WWW-Authenticate": "Bearer"} if status == 401 else {}
+    return JSONResponse(
+        body, status_code=status, media_type="application/problem+json", headers=headers
+    )
+
+
+def get_db(request: Request):
+    with request.app.state.sessions.begin() as db:
+        yield db
+
+
+DB = Annotated[Session, Depends(get_db, scope="function")]
+
+
+def lock_context(db, user_id):
+    context = db.scalar(
+        select(PlanningContext)
+        .where(PlanningContext.user_id == user_id)
+        .with_for_update()
+    )
+    if context is None:
+        raise Problem(409, "Planning context chưa được khởi tạo.")
+    return context
+
+
+def bump_context(context):
+    context.revision += 1
+
+
+def owned(db, model, resource_id, user_id, lock=False):
+    query = select(model).where(model.id == resource_id, model.user_id == user_id)
+    if lock:
+        query = query.with_for_update()
+    resource = db.scalar(query)
+    if resource is None:
+        raise Problem(404, "Không có tài nguyên với id này.")
+    return resource
+
+
+def check_version(resource, header):
+    if header is None:
+        raise Problem(428, "Cần gửi header If-Match.")
+    if header != f'"{resource.version}"':
+        raise Problem(412, "Tài nguyên đã thay đổi. Hãy tải lại dữ liệu.")
+
+
+def etag(response: Response, resource):
+    response.headers["ETag"] = f'"{resource.version}"'
+
+
+def touch(resource):
+    resource.version += 1
+    resource.updated_at = now()
+
+
+def aware(value):
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError("Thời điểm phải có múi giờ.")
+    return value.astimezone(timezone.utc)
+
+
+def page_query(page: int = 1, size: int = 20):
+    if page < 1 or size < 1 or size > 100:
+        raise Problem(422, "page >= 1 và size từ 1 đến 100.")
+    return page, size

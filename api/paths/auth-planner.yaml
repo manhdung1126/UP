@@ -241,7 +241,11 @@
     tags: [tasks]
     operationId: deleteTask
     summary: Xóa công việc
-    description: Xóa mềm. Trả 204 và không có nội dung.
+    description: Xóa mềm Task, tách taskId khỏi Event liên kết trong cùng transaction và
+      giữ Event độc lập. Không tự xóa lịch. Bump PlanningContext.revision cùng
+      giao dịch. If-Match bắt buộc; cũ trả 412, thiếu trả 428. Trả 204 không có nội dung.
+    parameters:
+      - $ref: '../components.yaml#/parameters/IfMatch'
     responses:
       '204':
         description: Đã xóa.
@@ -249,16 +253,26 @@
         $ref: '../components.yaml#/responses/Unauthorized'
       '404':
         $ref: '../components.yaml#/responses/NotFound'
+      '412':
+        $ref: '../components.yaml#/responses/PreconditionFailed'
+      '428':
+        $ref: '../components.yaml#/responses/PreconditionRequired'
 /events:
   get:
     tags: [events]
     operationId: listEvents
     summary: Danh sách sự kiện
-    description: Sự kiện của người dùng hiện tại, lọc theo ngày hoặc khoảng ngày.
+    description: Sự kiện của user hiện tại. date lọc theo ngày địa phương; from/to lọc khoảng giao nhau [from,to), kết hợp bằng giao các điều kiện. from >= to trả 422.
     parameters:
       - $ref: '../components.yaml#/parameters/Page'
       - $ref: '../components.yaml#/parameters/Size'
-      - $ref: '../components.yaml#/parameters/Sort'
+      - name: sort
+        in: query
+        description: Sắp xếp theo startAt, createdAt hoặc title; tie-break id tăng dần.
+        schema:
+          type: string
+          enum: [startAt, '-startAt', createdAt, '-createdAt', title, '-title']
+          default: startAt
       - name: date
         in: query
         description: Chỉ lấy sự kiện trong ngày này (theo múi giờ người dùng).
@@ -266,6 +280,18 @@
           type: string
           format: date
           example: '2026-11-26'
+      - name: from
+        in: query
+        description: Lọc Event có endAt sau cận này (khoảng giao nhau, cận dưới không gồm).
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        description: Lọc Event có startAt trước cận này (cận trên không gồm); from phải trước to.
+        schema:
+          type: string
+          format: date-time
     responses:
       '200':
         description: Một trang sự kiện.
@@ -281,7 +307,10 @@
     tags: [events]
     operationId: createEvent
     summary: Tạo sự kiện
-    description: Tạo sự kiện mới. `endAt` phải sau `startAt`, nếu không trả 422.
+    description: Tạo sự kiện riêng của user. endAt phải sau startAt (422). taskId tùy chọn
+      phải thuộc cùng user (404 nếu không tìm thấy hoặc khác chủ). Manual
+      overlap được lưu; UI cảnh báo thay vì tự sửa lịch. Event chỉ là lịch
+      Planner, không thay cho lịch của Fitness/Nutrition.
     requestBody:
       required: true
       content:
@@ -297,6 +326,8 @@
             schema:
               type: string
               example: /api/v1/events/9d2e7a14-5b8c-4e21-b3f0-1c4a8e7d5f33
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
         content:
           application/json:
             schema:
@@ -305,3 +336,38 @@
         $ref: '../components.yaml#/responses/Unauthorized'
       '422':
         $ref: '../components.yaml#/responses/ValidationError'
+      "404":
+        $ref: ../components.yaml#/responses/NotFound
+"/events/{id}":
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: UUID của tài nguyên; tài nguyên không tồn tại hoặc khác chủ sở hữu
+        trả 404.
+      schema:
+        type: string
+        format: uuid
+  get:
+    tags:
+      - events
+    operationId: getEvent
+    summary: Chi tiết sự kiện
+    description: Chỉ đọc tài nguyên thuộc người dùng hiện tại; không thay đổi trạng
+      thái khi GET.
+    responses:
+      "200":
+        description: Chi tiết sự kiện
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/planner.yaml#/Event
+      "401":
+        $ref: ../components.yaml#/responses/Unauthorized
+      "404":
+        $ref: ../components.yaml#/responses/NotFound
+      "422":
+        $ref: ../components.yaml#/responses/ValidationError
