@@ -1,0 +1,51 @@
+UP - DEMO TUẦN 13
+Nguồn chuẩn: README.md (quickstart), api/README.md, backend/tests/test_core.py.
+API thật: http://127.0.0.1:8000/docs
+Base URL: http://127.0.0.1:8000/api/v1
+
+TRƯỚC BUỔI HỌC
+1. Dùng máy có Docker Desktop hoạt động. Làm thiết lập .env theo README một lần.
+   Giữ cấu hình .env nếu đã có; không tạo lại secret trên database/phiên đang dùng.
+2. Chạy docker compose up --build -d từ root UP. Compose chạy migration rồi seed.
+   Mở /ready, kiểm status=ready, sau đó mở /docs. Không dùng Swagger/Prism tĩnh ở cổng 4010.
+3. Kiểm đăng ký/đăng nhập, catalog và dữ liệu DB trên chính máy trình chiếu.
+4. Import UP-week13.postman_collection.json vào Postman. baseUrl mặc định cổng 8000.
+   Chạy 01-15 đúng thứ tự. Collection tạo A/B và một session mới; dùng database demo.
+5. Ghi output thực thi nếu cần bằng chứng mới. Collection chưa được chạy live ở máy biên soạn.
+   Evidence PostgreSQL đã commit và CI là nguồn cho số liệu hiện có trên slide.
+
+PHẦN CHÍNH KHI TRÌNH BÀY SLIDE 5
+- Đăng ký/login A (201/200); dùng accessToken để Authorize trên Swagger.
+- GET /exercises?q=Barbell&muscle=chest&size=1: lấy id thật làm exerciseId.
+- POST /workout-sessions: title, startedAt ISO8601 có timezone.
+  Kỳ vọng 201, status=in_progress. Lưu id và ETag response.
+- POST /workout-sessions/{id}/sets, header If-Match bằng ETag vừa nhận:
+  {"exerciseId":"<UUID thật>","reps":10,"weightKg":50,"rpe":7}
+  Kỳ vọng 201; ETag tăng. Không tự dùng một UUID tùy ý.
+- GET /workout-sessions/{id}: kỳ vọng 200, đúng một hiệp, totalVolumeKg=500.
+- PATCH /workout-sessions/{id} với endedAt >= startedAt và If-Match mới nhất:
+  kỳ vọng 200, completed, ETag tăng.
+
+LỖI / QUYỀN KHI TRÌNH BÀY SLIDE 6
+- Không gửi bearer -> GET session trả 401.
+- Login B, dùng UUID session của A -> GET trả 404.
+- Trước khi kết thúc: thêm set với ETag phiên bản cũ -> 412.
+- Trước khi kết thúc: reps=0 với ETag đúng -> 422.
+- Sau khi completed: thêm set với ETag mới nhất -> 409.
+- GET cuối: vẫn đúng 1 hiệp, volume 500 và completed. Lỗi không tạo hiệp thêm.
+Lỗi dùng application/problem+json. Collection chứa đủ các bước/assertion trên.
+
+CHỨNG MINH PERSISTENCE
+Đọc lại sau reload/login. Nếu demo restart, chuẩn bị trước, dùng docker compose restart,
+đợi /ready rồi GET lại session với cùng id. Giữ volume và .env. Chỉ ghi kết quả đã quan sát.
+Evidence restart đã commit nằm ở reports/evidence/week13/restart.txt.
+
+PHÂN VAI
+Cảnh giải thích auth/Planner/ETag/transaction; Dũng giải thích ERD/Fitness/volume/UI;
+Hiếu giải thích snapshot Nutrition/WeekPlan và phần tuần 14. Đây là phân công theo plan.
+Cảnh/Hiếu cần bổ sung bằng chứng review/commit T13 riêng trước nộp.
+
+PHẦN CÒN LẠI
+WeekPlan POST 201 đã lưu draft. Import/accept/reject tuần 14; chưa demo accept như đã hoàn thành.
+Backend có 29 operation trong contract 32; không quy thành % MVP bằng số endpoint.
+ADR-001 còn Proposed. Không dùng ảnh/JSON dựng sẵn thay cho chạy backend thật trước giảng viên.

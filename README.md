@@ -4,6 +4,17 @@ UP là API và web app quản lý cá nhân (công việc, tập luyện, dinh d
 
 Bản làm việc Tuần 13 có FastAPI, PostgreSQL, migration/seed và frontend dùng API thật. Runtime triển khai 29 operation. Hợp đồng Course Core có 32 operation, gồm ba action WeekPlan dành cho Tuần 14.
 
+## Tài liệu báo cáo tuần 12 và tuần 13
+
+- [Slide tuần 12](reports/slides/UP-slide-T12.pdf).
+- [Slide tuần 13 PDF](reports/slides/UP-slide-T13.pdf) và [PowerPoint chỉnh sửa](reports/slides/UP-slide-T13.pptx), gồm 7 trang.
+- [Giải thích chi tiết đủ 15 slide tuần 12 và tuần 13](reports/giai-thich-slide-T12-T13.md).
+- [Lời thuyết trình 7 trang tuần 13](reports/thuyet-trinh-T13.txt) và [đối chiếu hai tuần](reports/slides/UP-T12-T13-comparison.txt).
+- [Kịch bản demo](reports/demo-T13.txt) và [Postman collection 15 request](reports/UP-week13.postman_collection.json).
+- [Báo cáo tiến độ tuần 13](reports/report-T13.md) và [yêu cầu của giảng viên](reports/requirements/SOA-report-T13.pdf).
+
+Slide và bản giảng phân biệt kết quả thiết kế/mock tuần 12 với backend/database tuần 13. Collection mới đã được đối chiếu code và kiểm tra cú pháp; cần chạy trực tiếp trên máy demo trước khi báo cáo.
+
 ## Chạy bản Tuần 13
 
 Cần Docker Desktop đang chạy và Python 3 để tạo cấu hình local. Chạy từ thư mục gốc repository.

@@ -1,0 +1,40 @@
+UP - LỜI THUYẾT TRÌNH TUẦN 12 VÀ TUẦN 13
+Bám SOA-report-T13.pdf; dùng cùng UP-slide-T13.pptx / PDF (7 trang).
+Phần chính là demo trực tiếp ở trang 5-6. Chỉ nói đã chạy live khi đã thao tác thành công.
+
+TRANG 1 - TUẦN 12 ĐÃ LÀM ĐƯỢC GÌ
+Thưa thầy, nhóm UP xin báo cáo kết quả tuần 12 và phần triển khai tuần 13. Ở tuần 12, nhóm đã chốt phạm vi 5 use case, xây dựng resource model, ERD, kiến trúc và luồng UC5. Nhóm hoàn thành hợp đồng OpenAPI 27 operation, Swagger UI, kiểm tra Spectral và demo hợp đồng bằng Prism. Các response khi đó là mock, chưa có backend và database thật. Tiếp thu góp ý của thầy, bản báo cáo này đưa trực tiếp các biểu đồ vào slide; sau đây là những phần đã chuyển từ thiết kế thành mã chạy ở tuần 13.
+
+TRANG 2 - TUẦN 13 ĐÃ LÀM ĐƯỢC GÌ
+Sang tuần 13, nhóm đã có FastAPI kết nối PostgreSQL, migration và dữ liệu seed. Các phần đã có API gồm đăng ký, đăng nhập, refresh, Task CRUD, Event tạo và đọc, ghi buổi tập và hiệp tập, tính volume, profile và nhật ký dinh dưỡng. WeekPlan đã tạo và đọc được bản nháp có lưu database; phần import, accept và reject còn ở kế hoạch tuần 14. Hiện có 29 operation runtime trên tổng 32 operation trong hợp đồng. Một thay đổi cần nêu rõ là tạo WeekPlan trả 201 vì xử lý đồng bộ; thay đổi này đã ghi trong ADR để review.
+
+TRANG 3 - KIẾN TRÚC, XÁC THỰC VÀ PHÂN QUYỀN
+Về tổ chức code, frontend hoặc Swagger gọi FastAPI qua /api/v1. Backend chia thành các module Identity, Planner, Fitness, Nutrition và Plans; phần dùng chung quản lý lỗi, phiên database, transaction và phiên bản. Dữ liệu được lưu trong PostgreSQL với migration Alembic và seed lặp an toàn. Nhóm dùng JWT Bearer để client truyền danh tính và hạn dùng khi gọi API. Backend kiểm tra user_id ở tài nguyên; thiếu token trả 401, truy cập dữ liệu người khác trả 404. Mật khẩu được băm scrypt, refresh token chỉ lưu hash và cấu hình bí mật không được đưa vào repository.
+
+TRANG 4 - ERD TRIỂN KHAI VÀ RESOURCE MODEL
+ERD tuần 12 là thiết kế logic; đến tuần 13 nhóm đã có migration cho 15 bảng này. Trong luồng demo, một WorkoutSession có nhiều WorkoutSet, mỗi hiệp tham chiếu một Exercise. Các tài nguyên cá nhân có user_id để xác định chủ sở hữu. Ở Nutrition, MealLogItem lưu snapshot để giữ nguyên dữ liệu dinh dưỡng lịch sử. Resource API có thể khác cấu trúc bảng: WorkoutSession trả sets[] lồng bên trong dù database tách hai bảng, còn NutritionTarget được tính từ profile. Sau đây nhóm demo trực tiếp việc ghi và đọc các bản ghi đó.
+
+TRANG 5 - DEMO TỐI THIỂU BA THAO TÁC API LIÊN QUAN
+Nhóm chuyển sang Swagger hoặc Postman đang kết nối backend thật. Sau khi đăng nhập và lấy Exercise UUID từ API, nhóm tạo một buổi tập và nhận 201 cùng ETag. Tiếp theo gửi một hiệp 10 lần, 50 kg với If-Match đúng phiên bản. Khi GET lại buổi tập, backend phải trả đúng một hiệp và totalVolumeKg bằng 500. Cuối cùng PATCH thời điểm kết thúc với ETag mới nhất để chuyển buổi tập sang completed. Các request sử dụng cùng session id, cho thấy dữ liệu đã lưu và được đọc lại từ PostgreSQL.
+
+TRANG 6 - REQUEST LỖI/QUYỀN VÀ BẰNG CHỨNG KIỂM THỬ
+Tiếp theo nhóm thực hiện ít nhất một ca lỗi trực tiếp: bỏ token thì nhận 401, hoặc đăng nhập tài khoản B để đọc buổi tập của A và nhận 404. Có thể thử thêm ETag cũ để nhận 412; dữ liệu reps bằng 0 nhận 422; thêm hiệp sau khi hoàn tất nhận 409. Lỗi có định dạng application/problem+json. Bằng chứng đã lưu gồm 30 test PostgreSQL, kiểm tra contract cho 29 operation và CI backend cùng Spectral đã pass. Số liệu này lấy từ evidence và CI của commit được ghi trên slide; collection mới cần được chạy trên máy demo trước buổi báo cáo.
+
+TRANG 7 - TIẾN ĐỘ, PHẦN CHƯA XONG VÀ NGƯỜI PHỤ TRÁCH
+Về tiến độ, tuần 12 nhóm đã hoàn thành thiết kế và mock; tuần 13 đã triển khai các API nền tảng, lưu dữ liệu và kiểm thử những luồng hiện có. Việc còn lại ở tuần 14 tập trung vào UC5: import, accept và reject, transaction liên module, rollback và retry không tạo trùng. Cảnh phụ trách Auth, Planner và transaction; Dũng phụ trách Fitness, frontend và ERD; Hiếu phụ trách Nutrition và WeekPlan. Bằng chứng code tuần 13 hiện có ở PR số 9; nhóm cần bổ sung minh chứng review hoặc commit riêng của Cảnh và Hiếu, đồng thời nhờ thầy review các thay đổi contract trong ADR-001.
+
+ĐỐI CHIẾU RUBRIC
+A1 góp ý và thay đổi: trang 1-2, 7.
+A2 backend/CRUD/database/migration/seed/module: trang 2-5.
+A3 chọn JWT, bảo vệ resource, request lỗi/quyền, không commit secret: trang 3, 6.
+A4 kiểm thử, contract, PR/commit/phân công: trang 2, 6-7.
+B đúng 7 slide; demo là phần chính.
+C live Swagger/Postman: 4 thao tác cùng một luồng và ít nhất 1 lỗi ở trang 5-6.
+E báo cáo tiến độ và các đường dẫn nộp: reports/report-T13.md.
+
+CÁC GIỚI HẠN CẦN NÓI ĐÚNG
+- WeekPlan import/accept/reject chưa có runtime; ADR-001 còn Proposed.
+- 29/32 operation không phải tỷ lệ hoàn thành MVP.
+- 30 tests là kết quả có evidence/CI; không phải lần chạy mới của người biên soạn.
+- Collection mới chưa thực thi live trên máy biên soạn.
+- Tuần 12 có PR riêng của ba thành viên; tuần 13 cần bổ sung minh chứng Cảnh/Hiếu.
