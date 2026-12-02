@@ -1,0 +1,23 @@
+{
+  "checkedAt": "2026-12-02T07:12:15.038310+07:00",
+  "repository": "https://github.com/manhdung1126/UP",
+  "head": "c590423802e6ca73be2407c9f4161bbc7d7a8948",
+  "checks": [
+    {
+      "name": "test",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "c590423802e6ca73be2407c9f4161bbc7d7a8948",
+      "html_url": "https://github.com/manhdung1126/UP/actions/runs/46703609177/job/142843581222",
+      "completed_at": "2026-12-01T17:29:27Z"
+    },
+    {
+      "name": "spectral",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "c590423802e6ca73be2407c9f4161bbc7d7a8948",
+      "html_url": "https://github.com/manhdung1126/UP/actions/runs/46703608675/job/142843580998",
+      "completed_at": "2026-12-01T17:29:17Z"
+    }
+  ]
+}

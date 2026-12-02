@@ -1,0 +1,76 @@
+UP - ĐỐI CHIẾU SLIDE TUẦN 12 VÀ TUẦN 13
+Ngày kiểm tra: 02/12/2026 (giờ Việt Nam)
+Baseline GitHub: c590423, PR #9 đã merge; code chính: 83727c0.
+Nguồn: UP-slide-T12.pdf (8 trang), SOA-report-T13.pdf (2 trang), mã nguồn và evidence trên main.
+
+1. GÓP Ý GIẢNG VIÊN VÀ CÁCH TIẾP THU
+Theo thông tin người dùng cung cấp: nội dung tuần 12 ổn; cần đưa ERD/các biểu đồ vào slide.
+Bản mới 7 trang giữ phong cách navy/teal của bản cũ, có kết quả tuần 12 (1), kết quả tuần 13 (2), kiến trúc (3), ERD triển khai
+và resource model (4), sequence demo (5). ERD giữ đủ 15 bảng, rút gọn thuộc tính/đường ownership
+để đọc được khi trình chiếu. ERD đầy đủ vẫn ở design/erd.svg và design/erd.mmd.
+
+2. THAY ĐỔI NỘI DUNG
+T12 trang 1-2: giới thiệu vấn đề và 5 use case.
+T13 trang 1-2, 7: trình bày rõ từng tuần đã làm được gì, bằng chứng và mốc còn lại.
+
+T12 trang 3: các quy ước lỗi, pagination, ETag, JWT, versioning, rate limit là thiết kế.
+T13 trang 3, 5-6: đối chiếu code, ownership, ETag, lỗi nghiệp vụ và kiểm thử PostgreSQL.
+Authorization hiện theo owner; chưa tuyên bố có RBAC nhiều vai trò.
+
+T12 trang 4-5: resource model và ERD logic, chưa có migration chạy.
+T13 trang 4: migration 0001 có 15 bảng; seed 24 bài tập, 2 food mẫu; tách dự kiến/thực tế.
+WorkoutSession lồng sets[] nhưng DB tách session/set. NutritionTarget được tính từ profile.
+MealLog giữ snapshot. PlannedMeal giữ lịch ăn dự kiến. WeekPlan lưu draft/items thật trong DB.
+
+T12 trang 6: kiến trúc FastAPI/PostgreSQL là kế hoạch.
+T13 trang 3: module runtime, ORM/transaction, migration/seed, volume, JWT và owner predicates.
+Code đang chia module router/model/common; chưa khẳng định đã tách các lớp repository/service riêng.
+
+T12 trang 7: demo UC5 trên Prism, POST WeekPlan 202/pending; accept xuất hiện trong flow mock.
+T13 trang 2, 4-5: POST WeekPlan đồng bộ trả 201; mock lưu draft, BYOAI lưu awaiting-input.
+GET chỉ đọc. Import/accept/reject là planned tuần 14, chưa có route runtime.
+Demo chính đổi sang Fitness: tạo session -> thêm set -> GET volume -> PATCH kết thúc, với DB thật.
+Ví dụ demo dùng 10 x 50kg = 500kg từ test_core.py; ảnh browser lưu trong repo dùng 10 x 20kg = 200kg,
+đây là hai kịch bản khác nhau và không gộp số liệu.
+
+T12 trang 8: 27 operation thiết kế/mock, Spectral và Prism, chưa chứng minh persistence/ownership.
+T13 trang 2, 4, 6-7: contract 32 operation, runtime 29, ba action planned; evidence 30 tests PostgreSQL.
+GitHub Actions backend và Spectral tại c590423 đều success khi kiểm ngày 02/12/2026.
+29/32 là độ phủ operation, không phải phần trăm hoàn thành MVP. UC5 chưa hoàn tất accept.
+
+3. ĐỐI CHIẾU YÊU CẦU THẦY TUẦN 13
+A1. Tiếp thu góp ý: trang 1; thay đổi contract/scope: trang 2; người phụ trách/kế hoạch: trang 7.
+A2. Backend/CRUD/module: trang 2-3; database/migration/seed: trang 3-4;
+    Fitness E2E trang 5; business validation/status/error trang 6.
+A3. JWT và lý do chọn: trang 3; quyền owner A/B, thiếu token: trang 6;
+    scrypt, refresh hash, .env/.dockerignore: trang 3 và source notes.
+A4. Test artifact: pytest hiện có + collection Postman mới; contract/CI: trang 2, 6;
+    commit/PR/phân công: trang 7.
+B. 5-7 slide: bản mới có đúng 7. Repo/DB/OpenAPI/test đã có đường dẫn ở README và report-T13.md.
+C. Live demo: tối thiểu 3 thao tác cùng một luồng + lỗi/quyền; trang 5-6 và demo-T13.txt.
+D. Persistence, input validation, error, authorization có code/test/evidence; phải chạy live trước thầy.
+E. Báo cáo hiện có: reports/report-T13.md. Tài liệu nộp và phần chưa xong được liên kết tại đó.
+
+4. BẰNG CHỨNG VÀ GIỚI HẠN
+- PR #9: https://github.com/manhdung1126/UP/pull/9
+- Backend CI: https://github.com/manhdung1126/UP/actions/runs/46703609177
+- Spectral CI: https://github.com/manhdung1126/UP/actions/runs/46703608675
+- Snapshot trạng thái: reports/evidence/week13/github-status-20261202.json
+- Kết quả đã commit: reports/evidence/week13/{pytest,contract,restart}.txt và ui/report.json.
+- Không chạy lại backend/DB trên máy biên soạn: không có Docker/DB hoạt động. Không dùng SQLite
+  thay cho PostgreSQL. Collection mới đã kiểm cấu trúc/cú pháp và đối chiếu code, chưa chạy live.
+- Chưa có minh chứng riêng cho đóng góp/review tuần 13 của Cảnh và Hiếu trong Git hiện tại.
+  Phân công module được ghi theo plan, không coi đó là bằng chứng hoàn thành cá nhân.
+- ADR-001 còn Proposed; các thay đổi 202->201 và schema/state cần nhóm/giảng viên review.
+- Seed/policy dinh dưỡng phục vụ demo; Mock WeekPlan mới minh họa thứ Hai, chưa có provider thật.
+
+5. TỆP BẢN MỚI
+reports/slides/UP-slide-T13.pptx              PowerPoint có thể chỉnh sửa, có ghi chú và nguồn
+reports/slides/UP-slide-T13.pdf               Bản trình chiếu/nộp, 7 trang
+reports/UP-week13.postman_collection.json     15 request theo thứ tự; token sinh khi chạy
+reports/demo-T13.txt                         Các bước demo và chuẩn bị trước giờ học
+reports/thuyet-trinh-T13.txt                  Lời nói theo từng trang và đối chiếu rubric
+reports/giai-thich-slide-T12-T13.md           Bản giảng đầy đủ 8 slide T12 và 7 slide T13
+reports/requirements/SOA-report-T13.pdf       Yêu cầu mốc của giảng viên
+
+Nhánh tài liệu: codex/week13-slides; baseline triển khai: origin/main tại c590423. Bản slide tuần 12 được giữ nguyên.

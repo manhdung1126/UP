@@ -1,5 +1,15 @@
 # UP — Báo cáo triển khai Tuần 13
 
+## Tiếp thu tuần 12 và tài liệu trình bày
+
+Yêu cầu mốc: [SOA-report-T13.pdf](requirements/SOA-report-T13.pdf).
+
+Góp ý của giảng viên theo nhóm cung cấp: nội dung tuần 12 ổn; cần đưa ERD/các biểu đồ vào slide. Bản trình bày có đúng 7 trang: kết quả thiết kế/mock tuần 12, chức năng backend đã có ở tuần 13, kiến trúc/xác thực, ERD 15 bảng và resource model, demo Fitness trực tiếp, lỗi/kiểm thử, tiến độ và trách nhiệm. Phần chính dành cho demo Swagger/Postman với database thật.
+
+- [Slide PDF](slides/UP-slide-T13.pdf), [PowerPoint chỉnh sửa](slides/UP-slide-T13.pptx), [đối chiếu tuần 12–13](slides/UP-T12-T13-comparison.txt).
+- [Bản giảng chi tiết đủ 15 slide tuần 12 và tuần 13](giai-thich-slide-T12-T13.md).
+- [Lời thuyết trình theo 7 trang](thuyet-trinh-T13.txt), [kịch bản demo](demo-T13.txt), [Postman collection 15 request](UP-week13.postman_collection.json). Collection mới được soạn và đối chiếu code, chưa thực thi live trên máy biên soạn; số liệu backend dưới đây lấy từ evidence đã commit và CI.
+
 ## Technical decisions
 
 - WeekPlan đồng bộ trả `201` sau khi lưu, GET chỉ đọc. Mock tạo lát cắt minh họa thứ Hai; BYOAI lưu `awaiting-input` cùng prompt. Tạo draft chưa tạo Task/Event/WorkoutSet/MealLog thực tế.
@@ -29,7 +39,7 @@ Output được lưu tại [pytest](evidence/week13/pytest.txt), [Prism](evidenc
 
 ## Dependencies
 
-Cảnh review transaction/auth/Planner, Dũng review Fitness/ERD/UI, Hiếu review Nutrition/WeekPlan. Các thành viên chạy lại quickstart và test trên máy của mình, đối chiếu ADR và giải thích input/output, lỗi, ownership và transaction trước bảo vệ. GitHub Actions PostgreSQL đã được cấu hình; kết quả CI từ xa cần ghi nhận sau khi thay đổi được push.
+Cảnh review transaction/auth/Planner, Dũng review Fitness/ERD/UI, Hiếu review Nutrition/WeekPlan. Các thành viên chạy lại quickstart và test trên máy của mình, đối chiếu ADR và giải thích input/output, lỗi, ownership và transaction trước bảo vệ. GitHub Actions backend PostgreSQL và Spectral trên `c590423` đều `success` khi kiểm ngày 02/12/2026: [backend](https://github.com/manhdung1126/UP/actions/runs/46703609177), [Spectral](https://github.com/manhdung1126/UP/actions/runs/46703608675), [snapshot](evidence/week13/github-status-20261202.json). Code T13 được ghi nhận qua PR #9/`83727c0` của Dũng; cần bổ sung bằng chứng review/commit T13 riêng của Cảnh và Hiếu. Phân công module không thay cho minh chứng đóng góp.
 
 ## Open issues
 
