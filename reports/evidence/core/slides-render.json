@@ -1,0 +1,65 @@
+{
+  "id": 47667011380,
+  "name": "Render Core slides",
+  "html_url": "https://github.com/manhdung1126/UP/actions/runs/47667011380",
+  "head_sha": "262c8d707514a14b3129ce0dfe05d551a63e5740",
+  "conclusion": "success",
+  "renderer": "LibreOffice Impress, GitHub Actions Linux runner",
+  "pdfSHA256": "db41c62c8e03b1f9912a75cfc48ac269451ebbc474dcf71b9dabe433e2663138",
+  "pptxSHA256": "a1092c6749371b9b88c74651fc1f273f12768c44f7dd9b81cbe28f2b3a1915ee",
+  "pageCount": 8,
+  "textAndPageBounds": [
+    {
+      "page": 1,
+      "textPreserved": true,
+      "textOutsidePage": []
+    },
+    {
+      "page": 2,
+      "textPreserved": true,
+      "textOutsidePage": []
+    },
+    {
+      "page": 3,
+      "textPreserved": true,
+      "textOutsidePage": []
+    },
+    {
+      "page": 4,
+      "textPreserved": true,
+      "textOutsidePage": []
+    },
+    {
+      "page": 5,
+      "textPreserved": true,
+      "textOutsidePage": []
+    },
+    {
+      "page": 6,
+      "textPreserved": true,
+      "textOutsidePage": []
+    },
+    {
+      "page": 7,
+      "textPreserved": true,
+      "textOutsidePage": []
+    },
+    {
+      "page": 8,
+      "textPreserved": true,
+      "textOutsidePage": []
+    }
+  ],
+  "visualReview": "passed",
+  "visuallyReviewedPages": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "visualReviewNotes": "All eight rendered pages inspected. Fixed domain bus connections and text wrapping; no clipping, overlap or missing Vietnamese glyphs observed."
+}

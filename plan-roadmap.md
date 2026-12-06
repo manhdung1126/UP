@@ -6,7 +6,7 @@
 
 [product-brief.md](product-brief.md) trình bày định vị và nghiên cứu sản phẩm. [plan.md](plan.md) xác định việc cần làm trong đồ án SOA Tuần 13–15. Roadmap này giữ tầm nhìn sau môn học; mỗi giai đoạn được mở khi có đủ bằng chứng, không chạy theo số lượng module.
 
-**Hiện trạng 06/12/2026:** Course Core đã triển khai 32/32 operation, gồm WeekPlan import/accept/reject, replay và UI xác nhận. Migration 0002 có 16 bảng; các module phối hợp qua service interface và một Unit of Work. Checklist bắt buộc đã có kiểm chứng local và bản bàn giao. Xem [báo cáo Core](reports/report-core.md), [backlog](design/backlog.md) và [release candidate](reports/release-core.md). Timeline/Rescue, Extension và Integration vẫn có điều kiện. Phê duyệt ADR và nghiệm thu triển khai trên máy khác được theo dõi riêng.
+**Hiện trạng 06/12/2026:** Course Core đã triển khai 32/32 operation, gồm WeekPlan import/accept/reject, replay và UI xác nhận. Migration 0002 có 16 bảng; các module phối hợp qua service interface và một Unit of Work. C00–C05, Q01–Q04 đã hoàn tất kỹ thuật: kiểm local, fresh checkout/Docker CI trên Linux và bản bàn giao tám slide PPTX/PDF. Xem [báo cáo Core](reports/report-core.md), [backlog](design/backlog.md) và [release candidate](reports/release-core.md). Timeline/Rescue, Extension và Integration vẫn có điều kiện. Phê duyệt ADR, nghiệm thu máy đích được chỉ định và phát hành tag được theo dõi riêng.
 
 ## 1. Tầm nhìn
 

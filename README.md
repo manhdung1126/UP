@@ -4,6 +4,8 @@ UP là API và web app quản lý cá nhân (công việc, tập luyện, dinh d
 
 Course Core hiện có **32 operation được triển khai**, gồm WeekPlan mock/BYOAI export-import, accept toàn bộ/từng phần và reject. Xem [báo cáo nghiệm thu Core](reports/report-core.md), [kịch bản demo](reports/demo-core.txt), [Postman WeekPlan](reports/UP-core.postman_collection.json) và [bản bàn giao](reports/release-core.md). Tài liệu/bằng chứng Tuần 12–13 bên dưới được giữ theo mốc lịch sử.
 
+Checklist kỹ thuật **C00–C05, Q01–Q04** đã hoàn tất. [Slide Core PDF](reports/slides/UP-core.pdf) và [PowerPoint chỉnh sửa](reports/slides/UP-core.pptx) có tám trang. [Backend/Docker CI](https://github.com/manhdung1126/UP/actions/runs/47666198122) và [OpenAPI CI](https://github.com/manhdung1126/UP/actions/runs/47666198196) đã pass trên runner Linux; dữ liệu vẫn giữ sau khi restart cả API và database. Nhánh bàn giao: `codex/core-delivery`; nhóm/giảng viên duyệt trước release/tag.
+
 ## Kiểm thử Core trên Mac Intel
 
 Sau khi khởi động bộ demo, chạy tuần tự:

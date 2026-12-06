@@ -1,10 +1,10 @@
 # UP Course Core release candidate
 
-Candidate version: 1.2.0-core. Prepared 06/12/2026 on `codex/week13-slides`; baseline HEAD before work: `bab7b26`. The candidate has 32 implemented REST operations under `/api/v1`, migration 0002, a complete WeekPlan draft/import/confirm/reject flow and frontend. This file prepares review and release; it is not a published tag.
+Candidate version: 1.2.0-core. Prepared 06/12/2026 on `codex/core-delivery`; baseline HEAD before work: `bab7b26`. The candidate has 32 implemented REST operations under `/api/v1`, migration 0002, a complete WeekPlan draft/import/confirm/reject flow and frontend. Source and evidence are committed and pushed on the isolated delivery branch. This file prepares review and release; it is not a published tag.
 
 ## Presentation artifact
 
-[UP-core-outline.txt](slides/UP-core-outline.txt) contains eight slides of source content. PowerPoint export and layout QA remain pending because the mandated artifact-tool runtime is missing on this machine. No final Core PPTX is claimed.
+[UP-core.pptx](slides/UP-core.pptx) contains eight editable slides; [UP-core.pdf](slides/UP-core.pdf) is the corresponding rendered PDF. The actual PPTX was converted by LibreOffice on a Linux runner and all eight PDF pages were visually checked. [Render evidence](evidence/core/slides-render.json) records the workflow, source commit and file hashes. The outline is [UP-core-outline.txt](slides/UP-core-outline.txt); optional regeneration uses [build-core.py](slides/build-core.py) with python-pptx 1.0.2 in an isolated environment. This does not alter application dependencies.
 
 ## Review order
 
@@ -14,7 +14,7 @@ Candidate version: 1.2.0-core. Prepared 06/12/2026 on `codex/week13-slides`; bas
 4. UI confirmation/retry/stale handling, Postman collection and local launchers.
 5. Evidence and limitations in [report-core.md](report-core.md); ADR-001 and ADR-002 review.
 
-Suggested commit groups: demo/local tooling; backend/domain/migration/tests; contract/frontend; evidence/docs. Include `backend/demo/` and evidence files explicitly. Exclude `.local-demo`, `.venv-up`, `.env`, credentials and `.DS_Store`; Git and Docker ignores cover them. No blanket `git add .` is needed.
+Implementation commit: `c3744d5` (demo tooling, Core runtime/contract/UI, tests and evidence). Subsequent commits contain the presentation, rendering workflow and final handoff documentation. The branch is [codex/core-delivery](https://github.com/manhdung1126/UP/tree/codex/core-delivery). `.local-demo`, `.venv-up`, `.env`, credentials and `.DS_Store` stay excluded. Configured Git authorship is preserved; no individual group member is credited for work without actual contribution evidence.
 
 ## Reproduce on the Intel Mac
 
@@ -37,7 +37,9 @@ The browser test registers a fresh demo user and exercises all four tabs; it doe
 
 ## Other machines and Compose
 
-Use the root README's `.env` setup once, then `docker compose up --build -d`. Docker installs the reviewed lock file and runs migration/seed before serving one API worker. Preserve existing `.env` and the named volume. The CI workflow uses PostgreSQL 17.7 and the same lock. Docker is not installed on the current Mac; this candidate's new Compose image and a fresh-machine run require verification on a Docker-capable machine before claiming that deployment passed.
+Use the root README's `.env` setup once, then `docker compose up --build -d`. Docker installs the reviewed lock file and runs migration/seed before serving one API worker. Preserve existing `.env` and the named volume. [Backend CI](https://github.com/manhdung1126/UP/actions/runs/47666198122) passed on a fresh Linux checkout of runtime commit `c3744d5`: lock installation, contract check, 67 PostgreSQL tests, Compose image build, HTTP confirmation/replay and persistence of five resources after both containers stop/start. [OpenAPI CI](https://github.com/manhdung1126/UP/actions/runs/47666198196) also passed. [cloud-ci.json](evidence/core/cloud-ci.json) preserves the results. No Docker VM was installed on this low-powered Mac.
+
+`backend/check_deployment.py` can repeat the HTTP check with `--write-state /private/path/state.json`, then `--verify-state /private/path/state.json` after restart. This state contains test-account credentials: keep it private and delete it after use. CI uploads only sanitized before/after results and removes its temporary state and isolated volume. The runner proves Linux deployment; instructor-machine acceptance and ARM64 compatibility remain separate if those environments are required.
 
 ## Rollback and release
 

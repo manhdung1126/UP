@@ -1,7 +1,7 @@
 UP COURSE CORE — NỘI DUNG 8 SLIDE BÀN GIAO
 Phiên bản 1.2.0-core — 06/12/2026
 Nguồn: reports/report-core.md và reports/evidence/core/.
-Đây là nội dung slide đã soạn, chưa phải file PowerPoint được render/kiểm layout.
+Có file UP-core.pptx chỉnh sửa và UP-core.pdf render từ chính PPTX bằng LibreOffice trên runner Linux; tám trang được kiểm layout.
 
 SLIDE 1 — Course Core đã có đủ 32 API
 UP quản lý công việc, tập luyện và dinh dưỡng.
@@ -55,6 +55,7 @@ SLIDE 8 — Bản giao có thể review và chạy lại
 Demo: backend/demo/01-start.command; app localhost:8000, Swagger /docs.
 Test: backend/run_tests.py --local-demo dùng DB _test riêng.
 Source/lock/migration, hai collection, demo script và evidence được chuẩn bị.
-Review ADR và đóng góp từng người; kiểm Docker/máy bàn giao trước release.
+Docker đã build/confirm/replay/restart trên runner Linux; năm URI giữ cùng hash sau login mới.
+Review ADR và đóng góp từng người; nghiệm thu máy đích được chỉ định trước release.
 Timeline/Rescue, MCP/provider và extensions vẫn ngoài checklist Core.
-Tình trạng PPTX: runtime artifact-tool thiếu; cần xuất và kiểm layout khi runtime có sẵn.
+Tình trạng PPTX: đã tạo bằng công cụ thay thế theo yêu cầu của Khach; PDF được xuất trực tiếp từ PPTX trên CI.

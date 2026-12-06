@@ -6,7 +6,7 @@
 
 Tài liệu này xác định phạm vi, thiết kế, phân công và các mốc nghiệm thu của đồ án. [Phác thảo sản phẩm](product-brief.md) giải thích bài toán, thị trường và định hướng; [plan-roadmap.md](plan-roadmap.md) là kế hoạch phát triển dài hạn. Cơ sở kỹ thuật: bộ UP Design Review v0.4, `domain-design.md`, `erd-candidate.mmd`, `openapi-delta.yaml`, `backlog.md`, `review-rounds-6-9.md` và hợp đồng Week 12 trên [repository UP](https://github.com/manhdung1126/UP). Yêu cầu môn học lấy từ tài liệu SOA-report-T12, T13, T14, T15.
 
-**Theo dõi triển khai ngày 06/12/2026:** Course Core đã có 32 API runtime, import/accept/reject và kiểm chứng local cho checklist bắt buộc. Xem [báo cáo Core](reports/report-core.md) và [bản bàn giao](reports/release-core.md). Trạng thái đề xuất/phê duyệt của kế hoạch và các gate có yếu tố con người bên dưới không tự thay đổi thành đã duyệt.
+**Theo dõi triển khai ngày 06/12/2026:** Course Core đã có 32 API runtime, import/accept/reject và hoàn tất kỹ thuật C00–C05, Q01–Q04. Đã kiểm local trên Mac Intel và fresh checkout/Docker trên GitHub Actions Linux; có tám slide PPTX/PDF đã render/kiểm layout. Xem [báo cáo Core](reports/report-core.md) và [bản bàn giao](reports/release-core.md). Trạng thái đề xuất/phê duyệt của kế hoạch và các gate có yếu tố con người bên dưới không tự thay đổi thành đã duyệt.
 
 ## 1. Bài toán và người dùng
 

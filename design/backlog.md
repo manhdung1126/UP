@@ -29,7 +29,7 @@ Working tree trước lần rà soát ngày 04/12 có bốn file đã sửa: REA
 | Epic gốc | Trạng thái | Bằng chứng và phần còn lại |
 | --- | --- | --- |
 | B01 scope và contract | Bản làm việc có; review còn mở | ADR-001 Proposed; không tự ghi nhận duyệt nhóm/giảng viên |
-| B02 backend và database | Đã triển khai | FastAPI, Compose, Alembic 0001, 15 bảng, health/readiness, context lock, Unit of Work |
+| B02 backend và database | Đã triển khai và kiểm Docker CI | FastAPI, Compose, Alembic 0001/0002, 16 bảng, health/readiness, context lock, Unit of Work |
 | B03 Identity | Đã có luồng Core | Register/login/refresh/me, hash, rotation/revocation; scoped token dành cho MCP chưa có |
 | B04 Planner | Đã có luồng Core | Task CRUD mềm, Event list/create/detail, owner/ETag; Event edit/delete và Timeline thuộc phần sau |
 | B05 Fitness | Đã nối xác nhận Core | 24 Exercise seed, session/set/volume; accept tạo planned snapshot, UI start/complete rõ ràng |
@@ -38,9 +38,9 @@ Working tree trước lần rà soát ngày 04/12 có bốn file đã sửa: REA
 | B08 Frontend | Hoàn tất Core local | Bốn tab, import/preview/confirm/reject; kiểm retry mất phản hồi, stale và desktop/mobile |
 | Q01 kiểm thử | Đạt bộ Core local | 67 pytest PostgreSQL pass; response validation đủ 32 API, UI và Newman mới; không thay số liệu lịch sử Tuần 13 |
 
-## Công việc bắt buộc tiếp theo
+## Checklist bắt buộc — kết quả
 
-Các gói bắt buộc đã được Khach chọn. C00–C05 và Q01–Q03 đã hoàn tất phần triển khai/kiểm chứng local ngày 06/12. Q04 đã có release candidate, báo cáo và nội dung 8 slide; chưa xuất/kiểm PPTX do thiếu artifact-tool runtime; phê duyệt ngoài nhóm, chạy Docker/máy khác và phát hành tag được ghi riêng trong release-core.md. Các mã C dưới đây ánh xạ về epic gốc. Checkbox thể hiện hoàn thành khi triển khai và kiểm thử đạt; việc chọn phạm vi được thực hiện trên checklist báo cáo dành cho Khach.
+Các gói bắt buộc đã được Khach chọn. **C00–C05, Q01–Q04 đã hoàn tất phần kỹ thuật ngày 06/12**: triển khai, kiểm local, Docker từ fresh checkout trên GitHub Actions Linux và bộ bàn giao tám slide PPTX/PDF. Checkbox này thể hiện triển khai/kiểm thử và tài liệu kỹ thuật; phê duyệt nhóm/giảng viên và phát hành tag được theo dõi bằng gate riêng, không tự đánh dấu đã duyệt. Xem [báo cáo](../reports/report-core.md) và [release candidate](../reports/release-core.md). Các mã C dưới đây ánh xạ về epic gốc.
 
 - [x] **C00 — Rà và chuẩn bị thay đổi demo local.** Nguồn B01/B02/B08, Cảnh và Dũng review. Kiểm diff, launcher/collection/evidence; loại `.DS_Store` khỏi tập file giao; chuẩn bị danh sách file rõ ràng cho commit/PR theo yêu cầu.
 - [x] **C01 — Service interface giữa các module.** Nguồn C14-1/D14-1/H14-1, Cảnh + Dũng + Hiếu. Đã bọc đọc context và tạo Task/Event, planned workout/meal bằng service của domain; cùng DB session, caller giữ context lock, không commit nội bộ. `plans.py` chỉ sở hữu model orchestration; Nutrition và Fitness có service planned tương ứng. Ownership, snapshot và không tạo actual giả đã được kiểm.
@@ -51,7 +51,14 @@ Các gói bắt buộc đã được Khach chọn. C00–C05 và Q01–Q03 đã 
 - [x] **Q01 — Regression và contract Course Core.** Cả nhóm; phát triển test cùng C01–C05, chốt sau C05. 32 runtime khớp 32 contract khi ba action thực sự hoàn tất; đã cập nhật checker từ 29/3 planned sang 32/0 và test response đủ 32 operation. Lint/bundle/mock, response validation, PostgreSQL rollback/retry/concurrency và UI desktop/mobile đều có kết quả riêng.
 - [x] **Q02 — Security và failure tests.** Nguồn Q03/C15-2/H15-1, Cảnh + Hiếu; phụ thuộc C04. Owner A/B, token/replay, input giới hạn, redaction, rate limit và các writer tăng revision. Scoped auth là điều kiện bổ sung trước MCP; shared rate limit chỉ cần trước nhiều replica.
 - [x] **Q03 — Đo hiệu năng ngắn.** Nguồn Q02/C15-1/D15-3, Cảnh + Dũng; sau khi Core ổn định. Trên Mac này chạy tuần tự, ưu tiên thấp, một API worker, dataset nhỏ, khoảng 5–30 giây/case, một lần; ghi p50/p95, throughput/error, cấu hình và expected 409/412. Ước lượng thời gian trước khi mở rộng; benchmark dài chuyển máy phù hợp.
-- [ ] **Q04 — Lifecycle và bàn giao đang hoàn tất.** Nguồn Q04/Q05/C15-3/G15-2, cả nhóm; phụ thuộc Q01–Q03. Kịch bản v1→v2 có compatibility/rollback test, quickstart/migration/seed/persistence tái hiện, báo cáo/slide và review findings. Đã chuẩn bị release candidate, báo cáo và `reports/slides/UP-core-outline.txt`. Còn PPTX (thiếu runtime artifact-tool), review/phê duyệt và nghiệm thu Docker/máy khác; ghi đóng góp bằng commit/PR thực tế.
+- [x] **Q04 — Lifecycle và bàn giao kỹ thuật.** Nguồn Q04/Q05/C15-3/G15-2, cả nhóm; phụ thuộc Q01–Q03. Có compatibility/rollback test v1→v2, quickstart/migration/seed/persistence, báo cáo/release candidate và tám slide PPTX/PDF đã render/kiểm layout. GitHub Actions Linux kiểm lock, 67 PostgreSQL test, Docker build/confirm/replay/restart và năm tài nguyên cùng hash. Runtime được commit tại `c3744d5`, nhánh `codex/core-delivery`; không ghi nhận đóng góp thay người khác.
+
+Gate phát hành cần xác nhận thực tế:
+
+- [ ] Nhóm/giảng viên duyệt ADR, scope, báo cáo và nội dung slide; ghi reviewer thật.
+- [ ] Ghi minh chứng đóng góp từng người bằng commit/PR thực tế.
+- [ ] Nếu có máy triển khai được chỉ định: nghiệm thu tại máy đó, backup/restore và kiểm ARM64 nếu dùng.
+- [ ] Merge theo quy định repository rồi phát hành tag sau các phê duyệt cần thiết.
 
 Thứ tự đề xuất: **C00 → C01 → C02 → C03 → C04 → C05 → chốt Q01/Q02 → Q03 → Q04**. Test và rà security đi cùng từng thay đổi. Không dùng số lượng endpoint để suy ra phần trăm hoàn thành sản phẩm.
 
