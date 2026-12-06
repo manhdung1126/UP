@@ -6,6 +6,8 @@
 
 Tài liệu này xác định phạm vi, thiết kế, phân công và các mốc nghiệm thu của đồ án. [Phác thảo sản phẩm](product-brief.md) giải thích bài toán, thị trường và định hướng; [plan-roadmap.md](plan-roadmap.md) là kế hoạch phát triển dài hạn. Cơ sở kỹ thuật: bộ UP Design Review v0.4, `domain-design.md`, `erd-candidate.mmd`, `openapi-delta.yaml`, `backlog.md`, `review-rounds-6-9.md` và hợp đồng Week 12 trên [repository UP](https://github.com/manhdung1126/UP). Yêu cầu môn học lấy từ tài liệu SOA-report-T12, T13, T14, T15.
 
+**Theo dõi triển khai ngày 06/12/2026:** Course Core đã có 32 API runtime, import/accept/reject và kiểm chứng local cho checklist bắt buộc. Xem [báo cáo Core](reports/report-core.md) và [bản bàn giao](reports/release-core.md). Trạng thái đề xuất/phê duyệt của kế hoạch và các gate có yếu tố con người bên dưới không tự thay đổi thành đã duyệt.
+
 ## 1. Bài toán và người dùng
 
 UP giúp người dùng quản lý công việc, lịch, tập luyện và dinh dưỡng; phối hợp các mục tiêu khi lịch trình thay đổi. Người dùng thử nghiệm đầu tiên là sinh viên vừa học tập vừa tập luyện, có lịch và thời gian không ổn định. Giả thuyết cần kiểm chứng: việc xử lý xung đột giữa nhiều mục tiêu trong UP nhanh và dễ hiểu hơn tự điều chỉnh từng ứng dụng riêng.

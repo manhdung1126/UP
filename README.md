@@ -2,7 +2,21 @@
 
 UP là API và web app quản lý cá nhân (công việc, tập luyện, dinh dưỡng, kịch bản tuần do AI đề xuất). Dự án nhóm môn Kiến trúc hướng dịch vụ (SOA). Hướng kỹ thuật: FastAPI, PostgreSQL, BYOAI (Bring Your Own AI), thiết kế hợp đồng OpenAPI trước.
 
-Bản làm việc Tuần 13 có FastAPI, PostgreSQL, migration/seed và frontend dùng API thật. Runtime triển khai 29 operation. Hợp đồng Course Core có 32 operation, gồm ba action WeekPlan dành cho Tuần 14.
+Course Core hiện có **32 operation được triển khai**, gồm WeekPlan mock/BYOAI export-import, accept toàn bộ/từng phần và reject. Xem [báo cáo nghiệm thu Core](reports/report-core.md), [kịch bản demo](reports/demo-core.txt), [Postman WeekPlan](reports/UP-core.postman_collection.json) và [bản bàn giao](reports/release-core.md). Tài liệu/bằng chứng Tuần 12–13 bên dưới được giữ theo mốc lịch sử.
+
+## Kiểm thử Core trên Mac Intel
+
+Sau khi khởi động bộ demo, chạy tuần tự:
+
+```sh
+.venv-up/bin/python backend/run_tests.py --local-demo
+PYTHONPATH=backend .venv-up/bin/python backend/check_contract.py
+npm exec --yes --package=newman@6.2.1 -- newman run reports/UP-core.postman_collection.json
+```
+
+`run_tests.py --local-demo` tạo database riêng `up_core_test`; không chạy test trên `up_week13_demo`. Dependency được pin trong `backend/requirements.lock`; launcher kiểm phiên bản trước khi chạy. Giao diện WeekPlan cho phép nhập JSON, xem trước và xác nhận. Nếu context đã đổi, tạo draft mới; nếu ETag cũ, tải lại plan. Key retry do UI giữ trong memory cho cùng thao tác.
+
+Migration 0002 thêm IdempotencyRecord và resource refs, không xóa dữ liệu cũ. Khi đã có confirmation, rollback code giữ schema 0002; migration từ chối downgrade làm mất refs/replay. Quyết định hiện tại: [ADR-002](design/ADR-002-weekplan-confirmation.md); sơ đồ Core: [core-architecture.mmd](design/core-architecture.mmd).
 
 ## Tài liệu báo cáo tuần 12 và tuần 13
 
@@ -13,7 +27,15 @@ Bản làm việc Tuần 13 có FastAPI, PostgreSQL, migration/seed và frontend
 - [Kịch bản demo](reports/demo-T13.txt) và [Postman collection 15 request](reports/UP-week13.postman_collection.json).
 - [Báo cáo tiến độ tuần 13](reports/report-T13.md) và [yêu cầu của giảng viên](reports/requirements/SOA-report-T13.pdf).
 
-Slide và bản giảng phân biệt kết quả thiết kế/mock tuần 12 với backend/database tuần 13. Collection mới đã được đối chiếu code và kiểm tra cú pháp; cần chạy trực tiếp trên máy demo trước khi báo cáo.
+Slide và bản giảng phân biệt kết quả thiết kế/mock tuần 12 với backend/database tuần 13. Collection đã chạy trực tiếp trên Mac với PostgreSQL 17.7: 15 request và 26 assertion đạt. [Bộ demo từng bước](backend/demo/README.md) có nút khởi động, nhấn Enter gửi từng request, xem database và dừng dịch vụ; dùng được trên Mac Intel không có Docker.
+
+## Demo ngay trên Mac Intel
+
+Trong Finder mở `backend/demo`, nhấp đúp `01-start.command`, đợi `SẴN SÀNG`. Swagger để bấm thử API tại `http://127.0.0.1:8000/docs`. `03-database.command` mở giao diện bảng PostgreSQL tại `http://127.0.0.1:8081/`: chọn `workout_sessions` và `workout_sets`, đối chiếu ID với API. `04-stop.command` dừng dịch vụ và giữ dữ liệu.
+
+`02-demo.command` là walkthrough tùy chọn: mỗi Enter gửi một request HTTP thật và hiện lời giải thích. Sau bước 15, dùng tài khoản A được in trong Terminal để đăng nhập giao diện, mở Tập luyện và xem lại buổi tập 500 kg.
+
+Hướng dẫn đầy đủ: [backend/demo/README.md](backend/demo/README.md). Bộ local dùng database riêng `up_week13_demo`, một API worker, cấu hình và dữ liệu giữ trong `.local-demo/` được Git bỏ qua. [Bằng chứng chạy trực tiếp](reports/evidence/week13/mac-demo/summary.json) gồm API, collection, giao diện và đọc lại cùng ID sau restart.
 
 ## Chạy bản Tuần 13
 
@@ -47,7 +69,7 @@ Compose tự chạy migration và seed trước khi mở API. PostgreSQL dùng v
 
 ```sh
 python3.13 -m venv .venv-up
-.venv-up/bin/pip install -r backend/requirements.txt
+.venv-up/bin/pip install -r backend/requirements.lock
 export PYTHONPATH=backend
 .venv-up/bin/python backend/check_contract.py
 ```
@@ -69,7 +91,7 @@ Fixture xóa dữ liệu trong database `_test` trước mỗi test. Không dùn
 
 `backend/app/identity.py`, `planner.py`, `fitness.py`, `nutrition.py`, `plans.py` là các module nghiệp vụ. `common.py` cung cấp transaction theo request, khóa planning context, ETag và Problem Details. Các module dùng cùng transaction; dependency DB commit sau khi xử lý/serialize thành công và rollback khi có lỗi. Khóa context theo user được lấy trước khóa tài nguyên để các writer cùng một user được tuần tự hóa.
 
-PostgreSQL lưu dữ liệu thật. Mock chỉ tạo nội dung draft WeekPlan có nhãn minh họa cho thứ Hai; đây là bước kiểm chứng lưu/đọc draft của Tuần 13. BYOAI export dùng numeric goals, public catalog và time windows, bỏ tên/email/free-text để giảm dữ liệu xuất. Import/accept/reject, Timeline/Rescue và routine/template là phần tiếp theo trong plan.
+PostgreSQL lưu dữ liệu thật. Mock tạo draft WeekPlan có nhãn minh họa cho thứ Hai; người dùng có thể nhận toàn bộ hoặc từng phần qua luồng xác nhận Core. BYOAI export dùng numeric goals, public catalog và time windows, bỏ tên/email/free-text để giảm dữ liệu xuất. Import/accept/reject đã có trong Core; Timeline/Rescue và routine/template là phần tiếp theo có điều kiện trong plan.
 
 Food seed hiện lấy giá trị từ fixture OpenAPI Tuần 12 và ghi rõ nguồn minh họa; `allergenDataKnown=false`. Exercise seed dùng 24 bản ghi ban đầu từ danh mục đã có trong `docs/data`, UUID ổn định và giấy phép được giữ tại `docs/DATA-SOURCES.md`. Hệ số hoạt động, goal ±300 kcal và quy tắc macro là policy demo cần nhóm review. Giới hạn 1200 kcal trong code là policy tham khảo.
 

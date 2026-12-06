@@ -8,7 +8,7 @@ Góp ý của giảng viên theo nhóm cung cấp: nội dung tuần 12 ổn; c�
 
 - [Slide PDF](slides/UP-slide-T13.pdf), [PowerPoint chỉnh sửa](slides/UP-slide-T13.pptx), [đối chiếu tuần 12–13](slides/UP-T12-T13-comparison.txt).
 - [Bản giảng chi tiết đủ 15 slide tuần 12 và tuần 13](giai-thich-slide-T12-T13.md).
-- [Lời thuyết trình theo 7 trang](thuyet-trinh-T13.txt), [kịch bản demo](demo-T13.txt), [Postman collection 15 request](UP-week13.postman_collection.json). Collection mới được soạn và đối chiếu code, chưa thực thi live trên máy biên soạn; số liệu backend dưới đây lấy từ evidence đã commit và CI.
+- [Lời thuyết trình theo 7 trang](thuyet-trinh-T13.txt), [kịch bản demo](demo-T13.txt), [Postman collection 15 request](UP-week13.postman_collection.json). Collection đã chạy live trên Mac Intel với PostgreSQL 17.7: 15 request/26 assertions đạt. [Bộ demo từng bước](../backend/demo/README.md) và [bằng chứng local](evidence/week13/mac-demo/summary.json) được bổ sung riêng; số liệu kiểm thử backend ban đầu phía dưới giữ theo evidence đã commit và CI.
 
 ## Technical decisions
 
@@ -34,6 +34,9 @@ Chi tiết và phương án đánh đổi ở [ADR-001](../design/ADR-001-week13
 | Chrome | 8 nhóm E2E, 75 API request; desktop và 4 tab mobile 390px, persistence sau reload, refresh/logout |
 | Compose restart | Khởi động lại cả PostgreSQL và API, đọc lại Task HTTP 200 với JSON giữ nguyên |
 | Định dạng và cú pháp | Ruff Python, node --check JS, XML SVG hợp lệ |
+| Demo local trên Mac Intel | PostgreSQL 17.7 + migration 0001 + seed; walkthrough 15/15; Newman 15 request/26 assertions; UI đọc cùng session 500 kg sau reload; login mới đọc cùng ID sau restart DB/API |
+
+Kiểm local tập trung cho buổi demo, không phải benchmark tải và không chạy lại toàn bộ 30 pytest. [Request/response đã ẩn token/mật khẩu](evidence/week13/mac-demo/requests.json), [Newman](evidence/week13/mac-demo/newman.txt), [database](evidence/week13/mac-demo/database.txt), [persistence](evidence/week13/mac-demo/persistence.json), [UI](evidence/week13/mac-demo/ui.json). Lỗi tên biến top-level `data` trong script collection đã được đổi thành `sessionBody` sau khi thực thi bằng Newman.
 
 Output được lưu tại [pytest](evidence/week13/pytest.txt), [Prism](evidence/week13/prism.txt), [contract](evidence/week13/contract.txt), [restart](evidence/week13/restart.txt) và [Chrome](evidence/week13/ui/report.json). Có cảnh báo tương thích TestClient Starlette/httpx. Cảnh báo 404 khi chưa có NutritionProfile là ca empty state được UI xử lý. Kiểm browser này dùng Chrome trên máy phát triển.
 

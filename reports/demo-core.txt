@@ -1,0 +1,16 @@
+UP COURSE CORE — DEMO WEEKPLAN
+
+1. Mở backend/demo/01-start.command; vào http://127.0.0.1:8000/.
+2. Đăng ký/đăng nhập tài khoản demo mới; chọn Kế hoạch tuần.
+3. Chọn thứ Hai của một tuần chưa có lịch; tạo Mock. Giải thích nhãn minh họa thứ Hai.
+4. Chọn một mục, bấm Nhận các mục đã chọn, xác nhận. Xem trạng thái Đã nhận một phần và refs thật.
+5. Nhận phần còn lại, hoặc từ chối phần còn lại. Reject giữ tài nguyên từ phần đã nhận.
+6. Xem buổi tập từ link: status planned, chưa có set/startedAt. Chỉ bấm Bắt đầu khi thực hiện.
+7. Tạo BYOAI export cho một tuần khác; copy prompt. Dán object JSON gồm items và rationale tùy chọn.
+8. Nhập JSON để xem trước. Dữ liệu sai bị chặn; dữ liệu hợp lệ vẫn chỉ là draft.
+9. Nhận kế hoạch, xem Task/Event thật. Reload, login lại, nhập cùng plan ID để đọc lại refs.
+10. Trong Swagger hoặc Postman thử If-Match cũ (412), context cũ (409), key đổi body (422).
+
+Collection reports/UP-core.postman_collection.json tự tạo user mới và kiểm 12 request.
+Collection reports/UP-week13.postman_collection.json giữ luồng Fitness 15 request.
+Không dùng database demo cho pytest; backend/run_tests.py --local-demo dùng up_core_test riêng.

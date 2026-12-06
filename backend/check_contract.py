@@ -15,10 +15,7 @@ from app.common import Problem
 from app.main import create_app
 
 METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "trace"}
-PLANNED = {
-    ("post", f"/week-plans/{{id}}:{action}")
-    for action in ("accept", "import", "reject")
-}
+PLANNED = set()
 ROOT = Path(__file__).resolve().parents[1]
 
 

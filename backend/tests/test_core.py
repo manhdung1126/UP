@@ -1,13 +1,12 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
-
-from fastapi.testclient import TestClient
-from sqlalchemy import func, select
 
 from app.fitness import create_planned_session
 from app.models import Exercise, PlanningContext, WorkoutSet
 from app.seed import EXERCISE_ID, seed
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
 
 
 def credentials(client):
@@ -211,7 +210,7 @@ def test_planned_snapshot_and_transitions(client, auth, db):
         db,
         user_id,
         "Dự kiến",
-        datetime(2026, 12, 7, 11, tzinfo=timezone.utc),
+        datetime(2026, 12, 7, 11, tzinfo=UTC),
         60,
         content,
     )
@@ -252,7 +251,7 @@ def test_skip_planned_and_manual_completed_create(client, auth, db):
         db,
         user_id,
         "Dự kiến",
-        datetime(2026, 12, 7, 11, tzinfo=timezone.utc),
+        datetime(2026, 12, 7, 11, tzinfo=UTC),
         60,
         {"exercises": [{"exerciseId": str(EXERCISE_ID), "sets": 3, "reps": 10}]},
     )

@@ -1,5 +1,6 @@
-from datetime import date, datetime, time, timedelta, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from copy import deepcopy
+from datetime import UTC, date, datetime, time, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -10,8 +11,8 @@ from sqlalchemy import cast, func, select
 from sqlalchemy.dialects.postgresql import JSONB
 
 from .common import (
-    APIModel,
     DB,
+    APIModel,
     Problem,
     aware,
     bump_context,
@@ -28,6 +29,93 @@ from .models import Food, MealLog, MealLogItem, NutritionProfile, PlannedMeal, n
 router = APIRouter(tags=["nutrition"])
 MealType = Literal["breakfast", "lunch", "dinner", "snack"]
 Activity = Literal["sedentary", "light", "moderate", "active", "very_active"]
+
+
+def planning_profile(db, user_id):
+    profile = db.scalar(
+        select(NutritionProfile).where(NutritionProfile.user_id == user_id)
+    )
+    if profile is None:
+        return None
+    return {
+        "allergies": list(profile.allergies),
+        "dietaryRestrictions": list(profile.dietary_restrictions),
+        "targetCaloriesKcal": nutrition_targets(profile).target_calories_kcal,
+    }
+
+
+def food_catalog(db):
+    return [
+        {
+            "foodId": str(f.id),
+            "servingSize": float(f.serving_size),
+            "servingUnit": f.serving_unit,
+            "allergenDataKnown": f.allergen_data_known,
+        }
+        for f in db.scalars(select(Food).order_by(Food.id))
+    ]
+
+
+def planning_windows(db, user_id, start, end):
+    meals = db.scalars(
+        select(PlannedMeal).where(
+            PlannedMeal.user_id == user_id,
+            PlannedMeal.status == "planned",
+            PlannedMeal.scheduled_at < end,
+        )
+    ).all()
+    return [
+        {
+            "startAt": aware(m.scheduled_at).isoformat(),
+            "endAt": aware(
+                m.scheduled_at + timedelta(minutes=m.estimated_duration_minutes)
+            ).isoformat(),
+        }
+        for m in meals
+        if m.scheduled_at + timedelta(minutes=m.estimated_duration_minutes) > start
+    ]
+
+
+def validate_plan_meal(db, user_id, portions):
+    ids = {UUID(str(i.food_id)) for i in portions}
+    foods = db.scalars(select(Food).where(Food.id.in_(ids))).all()
+    if {f.id for f in foods} != ids:
+        raise Problem(422, "foodId không tồn tại trong thư viện.")
+    profile = planning_profile(db, user_id)
+    if profile:
+        allergies = {a.strip().casefold() for a in profile["allergies"] if a.strip()}
+        if allergies and any(
+            not f.allergen_data_known
+            or allergies.intersection(a.casefold() for a in f.allergens)
+            for f in foods
+        ):
+            raise Problem(
+                422,
+                "Không thể chọn món: dữ liệu dị ứng chưa đủ hoặc có chất cần tránh.",
+            )
+        if any(r.strip() for r in profile["dietaryRestrictions"]):
+            raise Problem(
+                422, "Catalog chưa có dữ liệu để kiểm chứng chế độ ăn đã khai báo."
+            )
+
+
+def create_planned_meal(db, user_id, title, scheduled_at, duration, content):
+    """Caller holds the context lock and owns the shared transaction."""
+    portions = [MealItemInput.model_validate(p) for p in content["items"]]
+    validate_plan_meal(db, user_id, portions)
+    if duration < 1:
+        raise Problem(422, "Bữa dự kiến cần thời lượng dương.")
+    meal = PlannedMeal(
+        user_id=user_id,
+        title=title,
+        scheduled_at=scheduled_at,
+        estimated_duration_minutes=duration,
+        snapshot=deepcopy(content),
+        status="planned",
+    )
+    db.add(meal)
+    db.flush()
+    return meal
 
 
 class FoodOut(APIModel):
@@ -151,7 +239,7 @@ class PlannedMealOut(APIModel):
 
 
 def round_kcal(value):
-    return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return int(value.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 def nutrition_targets(profile):
@@ -271,8 +359,8 @@ def list_meals(
         start = datetime.combine(local_date, time.min, zone)
         end = datetime.combine(local_date + timedelta(days=1), time.min, zone)
         query = query.where(
-            MealLog.logged_at >= start.astimezone(timezone.utc),
-            MealLog.logged_at < end.astimezone(timezone.utc),
+            MealLog.logged_at >= start.astimezone(UTC),
+            MealLog.logged_at < end.astimezone(UTC),
         )
     if meal_type:
         query = query.where(MealLog.meal_type == meal_type)

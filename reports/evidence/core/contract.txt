@@ -1,0 +1,5 @@
+Contract: 32 operations; planned: 0; runtime: 32 operations.
+Checked operation IDs, body properties/required/types/nullability, modeled parameters, success response shapes, Problem handlers.
+NOTE: Response defaults treated as present (FastAPI default serialization); UUID/date formats checked, email/password annotations require code review.
+Limit: numeric/string bounds and patterns, email/password annotations, If-Match enforcement and business validators need runtime tests.
+0 difference(s). No PostgreSQL connection, network request or database mutation performed.

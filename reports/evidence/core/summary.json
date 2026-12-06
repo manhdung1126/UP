@@ -1,0 +1,61 @@
+{
+  "checkedAt": "2026-12-06T14:52:58.872091+00:00",
+  "version": "1.2.0-core",
+  "completedMandatory": [
+    "C00",
+    "C01",
+    "C02",
+    "C03",
+    "C04",
+    "C05",
+    "Q01",
+    "Q02",
+    "Q03"
+  ],
+  "partiallyCompleted": {
+    "Q04": "Technical handoff and eight-slide source outline ready; final PPTX blocked by missing artifact-tool runtime. Group review and Docker/other-machine deployment checks remain."
+  },
+  "pytest": {
+    "passed": 67,
+    "warningCount": 1,
+    "seconds": 53.59,
+    "separateMigrationRerunPassed": 1,
+    "note": "Migration rerun is the same test, not an extra unique test."
+  },
+  "contract": {
+    "operations": 32,
+    "runtime": 32,
+    "planned": 0,
+    "differencesWithinChecker": 0
+  },
+  "newman": {
+    "coreRequests": 12,
+    "coreAssertions": 22,
+    "fitnessRequests": 15,
+    "fitnessAssertions": 26,
+    "failures": 0
+  },
+  "prismMock": {
+    "passed": 21
+  },
+  "ui": {
+    "checks": 12,
+    "apiRequests": 104,
+    "desktopWidth": 1440,
+    "mobileWidth": 390
+  },
+  "persistence": {
+    "sameResourceURIs": 8,
+    "allOriginalCountsPreserved": true
+  },
+  "dependencyAudit": {
+    "beforeAdvisoryEntries": 34,
+    "afterAdvisoryEntries": 0,
+    "note": "Entries can contain duplicate advisory aliases."
+  },
+  "benchmark": "benchmark.json; short serial paced HTTP protocol, not a saturation benchmark",
+  "localApiReady": true,
+  "newCloudCIExecuted": false,
+  "dockerExecuted": false,
+  "documentationRelativeLinks": "passed"
+}

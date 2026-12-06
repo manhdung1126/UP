@@ -3,7 +3,21 @@ Nguồn chuẩn: README.md (quickstart), api/README.md, backend/tests/test_core.
 API thật: http://127.0.0.1:8000/docs
 Base URL: http://127.0.0.1:8000/api/v1
 
-TRƯỚC BUỔI HỌC
+TRÊN MAC INTEL CỦA KHÁCH (ĐÃ CHẠY THỬ)
+- Trong Finder mở backend/demo/01-start.command, đợi SẴN SÀNG.
+- Mở backend/demo/02-demo.command; đọc câu NÓI, nhấn Enter để gửi từng request thật.
+- Sau 15 bước, dùng email A/mật khẩu demo in ở cuối để đăng nhập giao diện.
+- Tập luyện -> Xem buổi tập: completed, 1 set, 500 kg. Reload và đăng nhập lại.
+- Mở 03-database.command để xem bảng PostgreSQL trên http://127.0.0.1:8081/.
+  Bấm workout_sessions / workout_sets -> Rows, đối chiếu id / session_id với API.
+- Mở 04-stop.command khi xong. Database và cấu hình vẫn được giữ.
+- Chi tiết thao tác/câu nói: backend/demo/README.md.
+- PostgreSQL 17.7 chạy trực tiếp, không cần Docker/Postman. Một API worker.
+- Đã kiểm: walkthrough 15/15; collection gốc qua Newman 15 request/26 assertions;
+  UI đọc đúng session sau reload; restart cả DB/API rồi login mới đọc lại cùng ID.
+- Bằng chứng: reports/evidence/week13/mac-demo/.
+
+PHƯƠNG ÁN DOCKER / POSTMAN TRÊN MÁY KHÁC
 1. Dùng máy có Docker Desktop hoạt động. Làm thiết lập .env theo README một lần.
    Giữ cấu hình .env nếu đã có; không tạo lại secret trên database/phiên đang dùng.
 2. Chạy docker compose up --build -d từ root UP. Compose chạy migration rồi seed.
@@ -11,8 +25,8 @@ TRƯỚC BUỔI HỌC
 3. Kiểm đăng ký/đăng nhập, catalog và dữ liệu DB trên chính máy trình chiếu.
 4. Import UP-week13.postman_collection.json vào Postman. baseUrl mặc định cổng 8000.
    Chạy 01-15 đúng thứ tự. Collection tạo A/B và một session mới; dùng database demo.
-5. Ghi output thực thi nếu cần bằng chứng mới. Collection chưa được chạy live ở máy biên soạn.
-   Evidence PostgreSQL đã commit và CI là nguồn cho số liệu hiện có trên slide.
+5. Chạy collection trên chính máy trình chiếu. Collection đã chạy live trên Mac Intel;
+   evidence local và CI được ghi riêng. Số liệu cũ trên slide giữ theo baseline đã nêu.
 
 PHẦN CHÍNH KHI TRÌNH BÀY SLIDE 5
 - Đăng ký/login A (201/200); dùng accessToken để Authorize trên Swagger.

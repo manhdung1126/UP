@@ -1,0 +1,96 @@
+(node:43170) [DEP0176] DeprecationWarning: fs.F_OK is deprecated, use fs.constants.F_OK instead
+(Use `node --trace-deprecation ...` to show where the warning was created)
+newman
+
+UP - Demo API thật Tuần 13
+
+→ 01 · Đăng ký user A
+  POST http://127.0.0.1:8000/api/v1/auth/register [201 Created, 398B, 144ms]
+  ✓  HTTP 201
+
+→ 02 · Login A
+  POST http://127.0.0.1:8000/api/v1/auth/login [200 OK, 666B, 61ms]
+  ✓  HTTP 200
+
+→ 03 · Lấy Exercise UUID từ catalog
+  GET http://127.0.0.1:8000/api/v1/exercises?q=Barbell&muscle=chest&size=1 [200 OK, 1.36kB, 12ms]
+  ✓  HTTP 200
+  ✓  Có bài tập seed
+
+→ 04 · Tạo buổi tập
+  POST http://127.0.0.1:8000/api/v1/workout-sessions [201 Created, 656B, 17ms]
+  ✓  HTTP 201
+  ✓  Buổi tập đang diễn ra
+
+→ 05 · Input lỗi reps = 0
+  POST http://127.0.0.1:8000/api/v1/workout-sessions/baa592c6-ec9b-44c3-bc4c-2142e237bc1b/sets [422 Unprocessable Content, 505B, 11ms]
+  ✓  HTTP 422
+  ✓  Problem Details
+
+→ 06 · Thêm một hiệp 10 x 50 kg
+  POST http://127.0.0.1:8000/api/v1/workout-sessions/baa592c6-ec9b-44c3-bc4c-2142e237bc1b/sets [201 Created, 434B, 26ms]
+  ✓  HTTP 201
+  ✓  ETag đã tăng
+
+→ 07 · Đọc lại và kiểm tra volume
+  GET http://127.0.0.1:8000/api/v1/workout-sessions/baa592c6-ec9b-44c3-bc4c-2142e237bc1b [200 OK, 840B, 14ms]
+  ✓  HTTP 200
+  ✓  DB giữ đúng 1 hiệp và volume 500
+
+→ 08 · Phiên bản cũ bị chặn
+  POST http://127.0.0.1:8000/api/v1/workout-sessions/baa592c6-ec9b-44c3-bc4c-2142e237bc1b/sets [412 Precondition Failed, 442B, 14ms]
+  ✓  HTTP 412
+  ✓  Problem Details
+
+→ 09 · Thiếu xác thực
+  GET http://127.0.0.1:8000/api/v1/workout-sessions/baa592c6-ec9b-44c3-bc4c-2142e237bc1b [401 Unauthorized, 434B, 7ms]
+  ✓  HTTP 401
+  ✓  Problem Details
+
+→ 10 · Đăng ký user B
+  POST http://127.0.0.1:8000/api/v1/auth/register [201 Created, 398B, 66ms]
+  ✓  HTTP 201
+
+→ 11 · Login B
+  POST http://127.0.0.1:8000/api/v1/auth/login [200 OK, 666B, 68ms]
+  ✓  HTTP 200
+
+→ 12 · B không đọc được buổi tập của A
+  GET http://127.0.0.1:8000/api/v1/workout-sessions/baa592c6-ec9b-44c3-bc4c-2142e237bc1b [404 Not Found, 402B, 11ms]
+  ✓  HTTP 404
+  ✓  Problem Details
+
+→ 13 · Hoàn tất buổi tập
+  PATCH http://127.0.0.1:8000/api/v1/workout-sessions/baa592c6-ec9b-44c3-bc4c-2142e237bc1b [200 OK, 858B, 19ms]
+  ✓  HTTP 200
+  ✓  Buổi tập completed
+
+→ 14 · Không thêm hiệp khi completed
+  POST http://127.0.0.1:8000/api/v1/workout-sessions/baa592c6-ec9b-44c3-bc4c-2142e237bc1b/sets [409 Conflict, 420B, 13ms]
+  ✓  HTTP 409
+  ✓  Problem Details
+
+→ 15 · Dữ liệu đúng sau các request lỗi
+  GET http://127.0.0.1:8000/api/v1/workout-sessions/baa592c6-ec9b-44c3-bc4c-2142e237bc1b [200 OK, 868B, 12ms]
+  ✓  HTTP 200
+  ✓  State và dữ liệu vẫn đúng
+
+┌─────────────────────────┬───────────────────┬──────────────────┐
+│                         │          executed │           failed │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              iterations │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│                requests │                15 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│            test-scripts │                15 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│      prerequest-scripts │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              assertions │                26 │                0 │
+├─────────────────────────┴───────────────────┴──────────────────┤
+│ total run duration: 878ms                                      │
+├────────────────────────────────────────────────────────────────┤
+│ total data received: 6.4kB (approx)                            │
+├────────────────────────────────────────────────────────────────┤
+│ average response time: 33ms [min: 7ms, max: 144ms, s.d.: 36ms] │
+└────────────────────────────────────────────────────────────────┘

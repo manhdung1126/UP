@@ -1,5 +1,5 @@
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -9,9 +9,10 @@ from pydantic import AwareDatetime, Field, model_validator
 from sqlalchemy import func, select
 
 from .common import (
-    APIModel,
     DB,
+    APIModel,
     Problem,
+    aware,
     bump_context,
     check_version,
     etag,
@@ -24,6 +25,55 @@ from .identity import Current
 from .models import Exercise, WorkoutSession, WorkoutSet
 
 router = APIRouter(tags=["fitness"])
+
+
+def exercise_catalog(db):
+    return [
+        {"exerciseId": str(e.id)}
+        for e in db.scalars(select(Exercise).order_by(Exercise.id))
+    ]
+
+
+def validate_plan_workout(db, item):
+    if len(item.title) > 120:
+        raise Problem(422, "Tên buổi tập tối đa 120 ký tự.")
+    if item.end_at - item.start_at != timedelta(
+        minutes=item.payload.estimated_duration_minutes
+    ):
+        raise Problem(422, "Thời lượng buổi tập phải khớp startAt/endAt.")
+    ids = {e.exercise_id for e in item.payload.exercises}
+    found = set(db.scalars(select(Exercise.id).where(Exercise.id.in_(ids))))
+    if ids != found:
+        raise Problem(422, "exerciseId không tồn tại trong thư viện.")
+
+
+def planning_windows(db, user_id, start, end):
+    sessions = db.scalars(
+        select(WorkoutSession).where(
+            WorkoutSession.user_id == user_id,
+            WorkoutSession.status.in_(["planned", "in_progress"]),
+            func.coalesce(WorkoutSession.started_at, WorkoutSession.scheduled_at) < end,
+        )
+    ).all()
+    windows = []
+    for session in sessions:
+        at = (
+            session.started_at
+            if session.status == "in_progress"
+            else session.scheduled_at
+        )
+        if session.status == "in_progress":
+            # An ongoing activity has no known actual end. Do not assume free time.
+            until = end
+        elif at and session.estimated_duration_minutes:
+            until = at + timedelta(minutes=session.estimated_duration_minutes)
+        else:
+            continue
+        if at and until > start:
+            windows.append(
+                {"startAt": aware(at).isoformat(), "endAt": aware(until).isoformat()}
+            )
+    return windows
 
 
 class ExerciseOut(APIModel):

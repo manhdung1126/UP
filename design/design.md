@@ -1,5 +1,7 @@
 # Thiết kế UP — phạm vi Tuần 13
 
+**Mốc lịch sử:** bản hiện tại đã hoàn thiện Course Core 32 API, 16 bảng ở migration 0002. Xem [ADR-002](ADR-002-weekplan-confirmation.md), [sơ đồ Core](core-architecture.mmd) và [báo cáo Core](../reports/report-core.md). Nội dung và hình bên dưới giữ phạm vi Tuần 13 để đối chiếu báo cáo cũ.
+
 Bản làm việc này mô tả foundation và các lát cắt Core của Tuần 13. Hợp đồng Course Core có **32 operation**; phạm vi backend Tuần 13 là **29 operation**, còn WeekPlan `:accept`, `:import`, `:reject` được đánh dấu `x-implementation-status: planned` cho Tuần 14. Số operation trong Swagger không phải bằng chứng backend đã chạy đúng.
 
 Nguồn phạm vi là [plan.md](../plan.md), hợp đồng modular [api/openapi.yaml](../api/openapi.yaml) và model backend. Các lựa chọn thay đổi hợp đồng được ghi trong [ADR-001-week13.md](ADR-001-week13.md), trạng thái **Proposed — chờ review nhóm/giảng viên**. Việc chuẩn bị bản triển khai không đồng nghĩa đã có phê duyệt này.

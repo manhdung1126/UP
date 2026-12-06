@@ -165,6 +165,8 @@
               $ref: '../examples/fitness.yaml#/WorkoutSessionCreate'
 
     responses:
+      '413':
+        $ref: '../components.yaml#/responses/PayloadTooLarge'
       '201':
         description: Tạo buổi tập thành công.
         headers:
@@ -256,6 +258,8 @@
             default:
               $ref: ../examples/fitness.yaml#/WorkoutSessionPatch
     responses:
+      '413':
+        $ref: '../components.yaml#/responses/PayloadTooLarge'
       '200':
         description: Buổi sau cập nhật. Ví dụ minh họa, mock không lưu state.
         headers:
@@ -315,6 +319,8 @@
             default:
               $ref: ../examples/fitness.yaml#/WorkoutSetCreate
     responses:
+      '413':
+        $ref: '../components.yaml#/responses/PayloadTooLarge'
       '201':
         description: Hiệp vừa ghi; ETag trả về là phiên bản mới của buổi cha.
         headers:

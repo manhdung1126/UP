@@ -1,4 +1,4 @@
-from datetime import timezone
+from datetime import UTC
 from typing import Annotated
 
 from fastapi import Depends, Request, Response
@@ -36,6 +36,7 @@ def problem_response(status, detail, instance="", errors=None):
         404: "Không tìm thấy",
         409: "Xung đột",
         412: "Phiên bản đã cũ",
+        413: "Nội dung quá lớn",
         422: "Dữ liệu không hợp lệ",
         428: "Thiếu If-Match",
         429: "Quá nhiều yêu cầu",
@@ -108,7 +109,42 @@ def touch(resource):
 def aware(value):
     if value.tzinfo is None or value.utcoffset() is None:
         raise ValueError("Thời điểm phải có múi giờ.")
-    return value.astimezone(timezone.utc)
+    return value.astimezone(UTC)
+
+
+class RequestBodyLimit:
+    """Bound body bytes before JSON parsing, including streamed requests."""
+
+    def __init__(self, app, maximum=256 * 1024):
+        self.app = app
+        self.maximum = maximum
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] not in {"POST", "PUT", "PATCH"}:
+            return await self.app(scope, receive, send)
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            body.extend(message.get("body", b""))
+            if len(body) > self.maximum:
+                response = problem_response(
+                    413, "Nội dung yêu cầu tối đa 256 KiB.", scope["path"]
+                )
+                return await response(scope, receive, send)
+            if not message.get("more_body", False):
+                break
+        delivered = False
+
+        async def buffered_receive():
+            nonlocal delivered
+            if not delivered:
+                delivered = True
+                return {"type": "http.request", "body": bytes(body), "more_body": False}
+            return await receive()
+
+        return await self.app(scope, buffered_receive, send)
 
 
 def page_query(page: int = 1, size: int = 20):

@@ -1,0 +1,34 @@
+{
+  "checkedAt": "2026-12-02T11:35:39.248177+07:00",
+  "sessionId": "31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+  "status": 200,
+  "etag": "\"3\"",
+  "response": {
+    "id": "31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+    "title": "Demo tuần 13 - Fitness",
+    "status": "completed",
+    "startedAt": "2026-12-02T11:30:32.830277+07:00",
+    "scheduledAt": null,
+    "estimatedDurationMinutes": null,
+    "plannedContent": null,
+    "endedAt": "2026-12-02T12:00:32.830277+07:00",
+    "note": null,
+    "source": "manual",
+    "sets": [
+      {
+        "id": "dd9c0baa-2e83-4fa9-ae41-614f2296a69e",
+        "sessionId": "31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+        "exerciseId": "5af44b30-3f2e-4c55-86d1-64df1c89bc01",
+        "setNumber": 1,
+        "reps": 10,
+        "weightKg": 50.0,
+        "rpe": 7.0,
+        "createdAt": "2026-12-02T11:30:34.653881+07:00"
+      }
+    ],
+    "totalVolumeKg": 500.0,
+    "version": 3,
+    "createdAt": "2026-12-02T11:30:34.146091+07:00",
+    "updatedAt": "2026-12-02T11:30:35.190693+07:00"
+  }
+}

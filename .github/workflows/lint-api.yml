@@ -13,3 +13,5 @@ jobs:
         with:
           node-version: 20
       - run: npx --yes @stoplight/spectral-cli@6.17.1 lint api/openapi.yaml --fail-severity=error
+      - run: npx --yes @redocly/cli@1.34.5 bundle api/openapi.yaml --output api/openapi.bundle.json --ext json
+      - run: git diff --exit-code api/openapi.bundle.json

@@ -1,7 +1,7 @@
 FROM python:3.13-slim
 WORKDIR /workspace
-COPY backend/requirements.txt backend/requirements.txt
-RUN pip install --no-cache-dir -r backend/requirements.txt
+COPY backend/requirements.lock backend/requirements.lock
+RUN pip install --no-cache-dir pip==26.2 && pip install --no-cache-dir -r backend/requirements.lock
 COPY backend backend
 COPY api api
 COPY frontend frontend

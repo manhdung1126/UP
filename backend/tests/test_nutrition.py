@@ -1,9 +1,8 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
-
 from app.models import Food, MealLog, NutritionProfile, PlannedMeal, PlanningContext
+from sqlalchemy import func, select
 
 CHICKEN = "1a2b3c4d-1111-4a2b-8c3d-000000000101"
 RICE = "1a2b3c4d-1111-4a2b-8c3d-000000000102"
@@ -159,7 +158,7 @@ def test_planned_meal_logs_once_atomically(client, auth, db):
         user_id=user_id,
         title="Bữa dự kiến",
         status="planned",
-        scheduled_at=datetime(2026, 12, 7, 5, 30, tzinfo=timezone.utc),
+        scheduled_at=datetime(2026, 12, 7, 5, 30, tzinfo=UTC),
         estimated_duration_minutes=30,
         snapshot={"mealType": "lunch", "items": [{"foodId": CHICKEN, "servings": 1.5}]},
     )
@@ -272,7 +271,7 @@ def test_private_nutrition_and_week_plan_references_are_owner_scoped(client, aut
         user_id=owner,
         title="Private meal",
         status="planned",
-        scheduled_at=datetime(2026, 12, 7, 5, 30, tzinfo=timezone.utc),
+        scheduled_at=datetime(2026, 12, 7, 5, 30, tzinfo=UTC),
         estimated_duration_minutes=30,
         snapshot={"mealType": "lunch", "items": [{"foodId": CHICKEN, "servings": 1}]},
     )

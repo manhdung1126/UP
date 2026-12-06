@@ -2,7 +2,7 @@
   "info": {
     "name": "UP - Demo API thật Tuần 13",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Chạy 01–15 theo thứ tự trên PostgreSQL demo riêng. Tạo hai user và một buổi tập thật. Token và mật khẩu phát sinh lúc chạy; không cần API key. Collection mới soạn, chưa thực thi live trên máy biên soạn. Backend có pytest PostgreSQL và CI evidence riêng."
+    "description": "Chạy 01–15 theo thứ tự trên PostgreSQL demo riêng. Tạo hai user và một buổi tập thật. Token và mật khẩu phát sinh lúc chạy; không cần API key. Đã thực thi live trên Mac Intel với PostgreSQL 17.7 qua Newman 6.2.1: 15 request, 26 assertion đạt. Bằng chứng: reports/evidence/week13/mac-demo/. Chạy thử lại trên máy trình chiếu trước buổi báo cáo."
   },
   "variable": [
     {
@@ -231,10 +231,10 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
-              "const data = pm.response.json();",
-              "pm.collectionVariables.set(\"sessionId\", data.id);",
+              "const sessionBody = pm.response.json();",
+              "pm.collectionVariables.set(\"sessionId\", sessionBody.id);",
               "pm.collectionVariables.set(\"etagV1\", pm.response.headers.get(\"ETag\"));",
-              "pm.test(\"Buổi tập đang diễn ra\", () => pm.expect(data.status).to.eql(\"in_progress\"));"
+              "pm.test(\"Buổi tập đang diễn ra\", () => pm.expect(sessionBody.status).to.eql(\"in_progress\"));"
             ]
           }
         }

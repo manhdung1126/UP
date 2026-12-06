@@ -2,7 +2,7 @@ import json
 import os
 from decimal import Decimal
 from pathlib import Path
-from uuid import UUID, NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session

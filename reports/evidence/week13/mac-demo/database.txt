@@ -1,0 +1,11 @@
+PostgreSQL: 17.7
+Migration: 0001
+users 6
+exercises 24
+foods 2
+workout_sessions 3
+workout_sets 2
+
+ĐỌC TRỰC TIẾP DATABASE (cùng sessionId):
+id / title / status / version / số set / volume kg
+31ec2cc4-042d-48a1-b83e-8cafb7effc0f / Demo tuần 13 - Fitness / completed / 3 / 1 / 500

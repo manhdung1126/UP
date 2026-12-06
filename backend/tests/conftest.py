@@ -3,14 +3,13 @@ import secrets
 from uuid import uuid4
 
 import pytest
+from app.main import create_app
+from app.models import Base
+from app.seed import seed
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
-
-from app.main import create_app
-from app.models import Base
-from app.seed import seed
 
 
 @pytest.fixture(scope="session")

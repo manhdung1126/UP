@@ -1,6 +1,6 @@
-# UP API — hợp đồng Course Core và Tuần 13
+# UP API — hợp đồng Course Core
 
-Hợp đồng OpenAPI 3.0.3 modular có **32 operation Course Core**. Phạm vi runtime Tuần 13 là **29 operation** dưới `/api/v1`; WeekPlan `:accept`, `:import`, `:reject` mang `x-implementation-status: planned` và `x-delivery-week: 14`. Swagger hiển thị cả ba action để review, không có nghĩa backend Tuần 13 đã triển khai chúng.
+Hợp đồng OpenAPI 3.0.3 modular và runtime có **32 operation Course Core** dưới `/api/v1`, gồm WeekPlan `:import`, `:accept`, `:reject`. Bản Tuần 13 trước đây có 29 operation; bằng chứng lịch sử không bị ghi lại thành kết quả mới. Quyết định xác nhận và giới hạn đầu vào ở [ADR-002](../design/ADR-002-weekplan-confirmation.md); kết quả kiểm thử ở [report-core.md](../reports/report-core.md).
 
 [Thiết kế Tuần 13](../design/design.md) giải thích resource ownership, snapshot và transaction; [ADR-001](../design/ADR-001-week13.md) ghi các quyết định Proposed đang chờ review nhóm/giảng viên. Hướng dẫn khởi động backend và DB nằm trong [README gốc](../README.md).
 
@@ -29,7 +29,7 @@ Hợp đồng OpenAPI 3.0.3 modular có **32 operation Course Core**. Phạm vi 
 | Food | allergenDataKnown phân biệt không có allergen với chưa biết |
 | WeekPlan accept (Tuần14) | Required If-Match + Idempotency-Key; task tạo Task/Event, workout planned session, meal PlannedMeal; không tạo actuals |
 
-32 operation là toàn Course Core; Tuần 13 không cung cấp accept/import/reject, Timeline/Rescue, routine/template, API planned-create công khai, MCP hoặc provider thật. BYOAI mới có export prompt, bước import được dành cho Tuần 14.
+32 operation là toàn Course Core. Import lưu typed draft, accept tạo tài nguyên dự kiến và replay trong một transaction, reject giữ phần đã nhận. Timeline/Rescue, routine/template, API planned-create công khai, MCP và provider thật thuộc phần mở rộng.
 
 ## 3. Kiểm cấu trúc hợp đồng
 
@@ -52,9 +52,9 @@ Giữ file modular là nguồn chỉnh sửa. Không chỉnh trực tiếp bundl
 
 ## 5. Mở Swagger UI
 
-Sau khi chạy Compose, mở [Swagger API thật](http://127.0.0.1:8000/docs). Trang này dùng tài nguyên Swagger đã lưu trong repo, hiển thị 29 operation runtime và gọi API cùng origin. Đăng nhập rồi nhập access token vào Authorize.
+Sau khi chạy Compose, mở [Swagger API thật](http://127.0.0.1:8000/docs). Trang này dùng tài nguyên Swagger đã lưu trong repo, hiển thị 32 operation runtime và gọi API cùng origin. Đăng nhập rồi nhập access token vào Authorize.
 
-Bản `api/index.html` dùng bundle đầy đủ 32 operation để review hợp đồng và demo Prism. Chạy HTTP server cục bộ từ gốc repo để xem tại `/api/`. Ba action có nhãn planned dành cho Tuần 14.
+Bản `api/index.html` dùng bundle đầy đủ 32 operation để review hợp đồng và demo Prism. Chạy HTTP server cục bộ từ gốc repo để xem tại `/api/`. Ba action WeekPlan có nhãn implemented.
 
 ## 6. Prism và bằng chứng lịch sử Week12
 
@@ -82,7 +82,7 @@ Kiểm cấu trúc runtime so với bundle, không cần kết nối DB:
 .venv-up/bin/python backend/check_contract.py
 ```
 
-Lệnh kiểm 29 route runtime/32 operation hợp đồng, ba action planned, operationId, tên trường/required/type/nullable của JSON, parameter đã khai báo và Problem handler. If-Match được mô tả trong schema và thực thi bằng helper, các ca 428/412 được kiểm trên PostgreSQL. Đây không phải schema equivalence đầy đủ: chưa so min/max/maxLength/pattern, email/password format annotation hoặc chứng minh validator nghiệp vụ; các điều kiện đó cần test request/response với DB thật.
+Lệnh kiểm 32 route runtime/32 operation hợp đồng, không còn action planned, operationId, tên trường/required/type/nullable của JSON, parameter đã khai báo và Problem handler. If-Match được mô tả trong schema và thực thi bằng helper, các ca 428/412 được kiểm trên PostgreSQL. Đây không phải schema equivalence đầy đủ: chưa so min/max/maxLength/pattern, email/password format annotation hoặc chứng minh validator nghiệp vụ; các điều kiện đó cần test request/response với DB thật.
 
 Luồng Fitness nhỏ để demo: login → POST session → POST set với If-Match → GET detail kiểm volume → thử ETag cũ nhận 412. Mọi ID lấy từ API/seed thực, không giả định UUID fixture đang tồn tại. Chỉ in_progress được thêm set; PATCH endedAt kết thúc buổi rồi thử thêm set phải nhận 409.
 

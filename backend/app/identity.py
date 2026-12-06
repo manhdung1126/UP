@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import Field, field_validator
 from sqlalchemy import select, update
 
-from .common import APIModel, DB, Problem, problem_response
+from .common import DB, APIModel, Problem, problem_response
 from .models import PlanningContext, RefreshToken, User, now
 
 router = APIRouter(tags=["auth"])

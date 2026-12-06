@@ -1,0 +1,193 @@
+[9:46:27 PM] › [CLI] …  awaiting  Starting Prism…
+[9:46:28 PM] › [CLI] ℹ  info      POST       http://127.0.0.1:4010/auth/register
+[9:46:28 PM] › [CLI] ℹ  info      POST       http://127.0.0.1:4010/auth/login
+[9:46:28 PM] › [CLI] ℹ  info      POST       http://127.0.0.1:4010/auth/refresh
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/users/me
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/tasks?page=173&size=8&sort=arceo&status=done&dueFrom=1949-05-05T17%3A05%3A06.0Z&dueTo=1922-08-03T10%3A26%3A11.0Z
+[9:46:28 PM] › [CLI] ℹ  info      POST       http://127.0.0.1:4010/tasks
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/tasks/4c9a8d19-57fe-cb2d-c3d1-953c130a5ac0
+[9:46:28 PM] › [CLI] ℹ  info      PATCH      http://127.0.0.1:4010/tasks/e6494d89-eb7f-0823-b3d8-f5156a20612d
+[9:46:28 PM] › [CLI] ℹ  info      DELETE     http://127.0.0.1:4010/tasks/3a8b3bca-c9a7-eefd-91d9-32c3223f3216
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/events?page=431&size=28&sort=createdAt&date=1910-06-03&from=1899-04-14T17%3A51%3A33.0Z&to=1933-06-15T08%3A43%3A05.0Z
+[9:46:28 PM] › [CLI] ℹ  info      POST       http://127.0.0.1:4010/events
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/exercises?page=966&size=79&sort=-name&q=degusto&muscle=amplus&equipment=pax
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/exercises/6dcd1176-7576-c5b0-bfee-3faba0ac6f67
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/workout-sessions?page=952&size=70&sort=-createdAt&from=1953-11-03T08%3A51%3A28.0Z&to=1954-01-11T23%3A45%3A21.0Z
+[9:46:28 PM] › [CLI] ℹ  info      POST       http://127.0.0.1:4010/workout-sessions
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/workout-sessions/ebb04075-7e2b-672a-a94c-a6610e451b26
+[9:46:28 PM] › [CLI] ℹ  info      PATCH      http://127.0.0.1:4010/workout-sessions/ca59bab4-8eab-6414-8613-1a5303d356bf
+[9:46:28 PM] › [CLI] ℹ  info      POST       http://127.0.0.1:4010/workout-sessions/77941ae4-67cd-9dea-9340-c08a7ef71124/sets
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/foods?page=832&size=51&sort=dapifer&q=vomica&excludeAllergen=comedo
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/meal-logs?page=196&size=78&sort=comis&date=1943-08-11&mealType=breakfast
+[9:46:28 PM] › [CLI] ℹ  info      POST       http://127.0.0.1:4010/meal-logs
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/nutrition-profile
+[9:46:28 PM] › [CLI] ℹ  info      PUT        http://127.0.0.1:4010/nutrition-profile
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/nutrition-profile/targets
+[9:46:28 PM] › [CLI] ℹ  info      POST       http://127.0.0.1:4010/week-plans
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/week-plans/9d73f6ed-ade3-73c3-c70d-353e7a91750b
+[9:46:28 PM] › [CLI] ℹ  info      POST       http://127.0.0.1:4010/week-plans/94d918b4-57fd-19a7-928c-c2c02803d703:accept
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/events/ba9f360c-adc1-5cfc-2e61-67b72267572e
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/meal-logs/dc759499-7812-5b45-bddc-c1d070fc327d
+[9:46:28 PM] › [CLI] ℹ  info      GET        http://127.0.0.1:4010/planned-meals/88432ad5-db99-40f0-9d79-8c00885f7ad2
+[9:46:28 PM] › [CLI] ℹ  info      POST       http://127.0.0.1:4010/week-plans/fc6c54a0-dbc3-a9d1-c297-7cff634a199a:import
+[9:46:28 PM] › [CLI] ℹ  info      POST       http://127.0.0.1:4010/week-plans/710d74ba-9fc1-52be-e017-2e1bc117736b:reject
+[9:46:28 PM] › [CLI] ▶  start     Prism is listening on http://127.0.0.1:4010
+[9:46:29 PM] › [HTTP SERVER] get /exercises ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ✔  success   The request passed the validation rules. Looking for the best response
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found a compatible content for application/json, application/problem+json
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 200
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "200"
+[9:46:29 PM] › [HTTP SERVER] get /exercises/5af44b30-3f2e-4c55-86d1-64df1c89bc01 ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ✔  success   The request passed the validation rules. Looking for the best response
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found a compatible content for application/json, application/problem+json
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 200
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "200"
+[9:46:29 PM] › [HTTP SERVER] get /workout-sessions ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ✔  success   The request passed the validation rules. Looking for the best response
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found a compatible content for application/json, application/problem+json
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 200
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "200"
+[9:46:29 PM] › [HTTP SERVER] get /workout-sessions/8c2e5d63-1d4f-4a4c-9b67-3e6e0b4f7c21 ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ✔  success   The request passed the validation rules. Looking for the best response
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found a compatible content for application/json, application/problem+json
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 200
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "200"
+[9:46:29 PM] › [HTTP SERVER] post /workout-sessions ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ✔  success   The request passed the validation rules. Looking for the best response
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found a compatible content for application/json, application/problem+json
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 201
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "201"
+[9:46:29 PM] › [HTTP SERVER] patch /workout-sessions/8c2e5d63-1d4f-4a4c-9b67-3e6e0b4f7c21 ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ✔  success   The request passed the validation rules. Looking for the best response
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found a compatible content for application/json, application/problem+json
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 200
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "200"
+[9:46:29 PM] › [HTTP SERVER] post /workout-sessions/8c2e5d63-1d4f-4a4c-9b67-3e6e0b4f7c21/sets ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ✔  success   The request passed the validation rules. Looking for the best response
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found a compatible content for application/json, application/problem+json
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 201
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "201"
+[9:46:29 PM] › [HTTP SERVER] get /exercises ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ⚠  warning   Request did not pass the validation rules
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Request query parameter size must be <= 100
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found response 422. I'll try with it.
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   The response 422 has an example. I'll keep going with this one
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 422
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "422"
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Violation: request.query.size Request query parameter size must be <= 100
+[9:46:29 PM] › [HTTP SERVER] get /exercises ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ⚠  warning   Request did not pass the validation rules
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Request query parameter sort must be equal to one of the allowed values: name, -name
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found response 422. I'll try with it.
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   The response 422 has an example. I'll keep going with this one
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 422
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "422"
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Violation: request.query.sort Request query parameter sort must be equal to one of the allowed values: name, -name
+[9:46:29 PM] › [HTTP SERVER] get /exercises/not-a-uuid ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ⚠  warning   Request did not pass the validation rules
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Request path parameter id must match format "uuid"
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found response 422. I'll try with it.
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   The response 422 has an example. I'll keep going with this one
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 422
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "422"
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Violation: request.path.id Request path parameter id must match format "uuid"
+[9:46:29 PM] › [HTTP SERVER] get /exercises ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ⚠  warning   Request did not pass the validation rules
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Invalid security scheme used
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found response 401. I'll try with it.
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   The response 401 has an example. I'll keep going with this one
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 401
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "401"
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Violation: request Invalid security scheme used
+[9:46:29 PM] › [HTTP SERVER] post /workout-sessions/8c2e5d63-1d4f-4a4c-9b67-3e6e0b4f7c21/sets ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ⚠  warning   Request did not pass the validation rules
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Request body property reps must be >= 1
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found response 422. I'll try with it.
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   The response 422 has an example. I'll keep going with this one
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 422
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "422"
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Violation: request.body.reps Request body property reps must be >= 1
+[9:46:29 PM] › [HTTP SERVER] post /workout-sessions/8c2e5d63-1d4f-4a4c-9b67-3e6e0b4f7c21/sets ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ⚠  warning   Request did not pass the validation rules
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Request body property reps must be integer
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found response 422. I'll try with it.
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   The response 422 has an example. I'll keep going with this one
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 422
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "422"
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Violation: request.body.reps Request body property reps must be integer
+[9:46:29 PM] › [HTTP SERVER] post /workout-sessions/8c2e5d63-1d4f-4a4c-9b67-3e6e0b4f7c21/sets ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ⚠  warning   Request did not pass the validation rules
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Request body property weightKg must be >= 0
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found response 422. I'll try with it.
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   The response 422 has an example. I'll keep going with this one
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 422
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "422"
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Violation: request.body.weightKg Request body property weightKg must be >= 0
+[9:46:29 PM] › [HTTP SERVER] post /workout-sessions/8c2e5d63-1d4f-4a4c-9b67-3e6e0b4f7c21/sets ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ⚠  warning   Request did not pass the validation rules
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Request body property rpe must be <= 10
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found response 422. I'll try with it.
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   The response 422 has an example. I'll keep going with this one
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 422
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "422"
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Violation: request.body.rpe Request body property rpe must be <= 10
+[9:46:29 PM] › [HTTP SERVER] post /workout-sessions/8c2e5d63-1d4f-4a4c-9b67-3e6e0b4f7c21/sets ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ⚠  warning   Request did not pass the validation rules
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Request body property exerciseId must match format "uuid"
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found response 422. I'll try with it.
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   The response 422 has an example. I'll keep going with this one
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 422
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "422"
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Violation: request.body.exerciseId Request body property exerciseId must match format "uuid"
+[9:46:29 PM] › [HTTP SERVER] post /workout-sessions/8c2e5d63-1d4f-4a4c-9b67-3e6e0b4f7c21/sets ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ⚠  warning   Request did not pass the validation rules
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Request body must NOT have additional properties; found 'userId'
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found response 422. I'll try with it.
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   The response 422 has an example. I'll keep going with this one
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 422
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "422"
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Violation: request.body Request body must NOT have additional properties; found 'userId'
+[9:46:29 PM] › [HTTP SERVER] patch /workout-sessions/8c2e5d63-1d4f-4a4c-9b67-3e6e0b4f7c21 ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ⚠  warning   Request did not pass the validation rules
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Request body must NOT have fewer than 1 properties
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found response 422. I'll try with it.
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   The response 422 has an example. I'll keep going with this one
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 422
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "422"
+[9:46:29 PM] ›     [VALIDATOR] ✖  error     Violation: request.body Request body must NOT have fewer than 1 properties
+[9:46:29 PM] › [HTTP SERVER] post /workout-sessions/8c2e5d63-1d4f-4a4c-9b67-3e6e0b4f7c21/sets ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ✔  success   The request passed the validation rules. Looking for the best response
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found a compatible content for application/json, application/problem+json
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 404
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "404"
+[9:46:29 PM] › [HTTP SERVER] post /workout-sessions/8c2e5d63-1d4f-4a4c-9b67-3e6e0b4f7c21/sets ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ✔  success   The request passed the validation rules. Looking for the best response
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found a compatible content for application/json, application/problem+json
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 412
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "412"
+[9:46:29 PM] › [HTTP SERVER] post /workout-sessions/8c2e5d63-1d4f-4a4c-9b67-3e6e0b4f7c21/sets ℹ  info      Request received
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      Request contains an accept header: application/json, application/problem+json
+[9:46:29 PM] ›     [VALIDATOR] ✔  success   The request passed the validation rules. Looking for the best response
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Found a compatible content for application/json, application/problem+json
+[9:46:29 PM] ›     [NEGOTIATOR] ✔  success   Responding with the requested status code 428
+[9:46:29 PM] ›     [NEGOTIATOR] ℹ  info      > Responding with "428"

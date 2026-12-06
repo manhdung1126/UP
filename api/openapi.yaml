@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: UP API
-  version: 1.1.0-week13
+  version: 1.2.0-core
   description: |
     API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.
 
@@ -18,8 +18,8 @@ info:
     Cấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,
     phần dùng chung trong `components.yaml`.
 
-    Bản làm việc Tuần 13: Course Core có 32 operation; runtime Tuần 13 có 29 operation.
-    Ba action WeekPlan accept/import/reject được đánh dấu planned và dành cho Tuần 14.
+    Course Core có 32 operation được triển khai, gồm WeekPlan import/accept/reject.
+    Body JSON tối đa 256 KiB; nhận kế hoạch dùng If-Match và Idempotency-Key.
     Số operation trong spec không chứng minh tiến độ runtime.
 servers:
   - url: http://127.0.0.1:4010

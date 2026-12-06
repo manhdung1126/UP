@@ -112,6 +112,12 @@ headers:
       type: integer
       example: 30
 responses:
+  PayloadTooLarge:
+    description: Nội dung yêu cầu vượt giới hạn 256 KiB.
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/schemas/Problem'
   Unauthorized:
     description: Thiếu hoặc sai token.
     content:

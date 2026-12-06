@@ -1,6 +1,12 @@
-# Backlog khởi tạo
+# Backlog và hiện trạng UP
 
-Nguồn: mục 10 của [plan.md](../plan.md). Mỗi dòng nên là một GitHub Issue, nhãn theo tuần và người. Cột trạng thái cập nhật theo commit hoặc PR.
+Nguồn: mục 8, 10 và 11 của [plan.md](../plan.md). Cập nhật ngày **06/12/2026**, đối chiếu code trên nhánh `codex/week13-slides`, HEAD `bab7b26` và thay đổi local. Trạng thái triển khai không thay cho phê duyệt ADR hoặc minh chứng đóng góp của từng thành viên.
+
+[Báo cáo hiện trạng, kiến trúc và checklist chọn việc](https://chatgpt.com/space/page_135aae01c0c0819190c04c008a7f05a4). Ô tick trên Page dùng để chọn phạm vi; ô tick trong file này dùng để theo dõi hoàn thành sau kiểm thử.
+
+Runtime hiện có **32 operation** trên hợp đồng Core **32 operation**; WeekPlan import/accept/reject đã triển khai. [Báo cáo nghiệm thu](../reports/report-core.md) và [bản bàn giao](../reports/release-core.md) ghi kết quả ngày 06/12. Đoạn đối chiếu ngày 04/12 bên dưới được giữ làm baseline: Contract checker chạy lại ngày 04/12 có 0 difference trong phạm vi được kiểm; cú pháp 13 file Python app/demo và JSON collection 15 request hợp lệ. Evidence cũ ghi 30 pytest PostgreSQL pass; demo Mac ngày 02/12 có walkthrough 15/15 và Newman 26 assertion pass. Không gộp các lần chạy này thành một lần kiểm thử mới.
+
+Working tree trước lần rà soát ngày 04/12 có bốn file đã sửa: README, collection Postman, demo-T13 và report-T13; tám file mới trong `backend/demo/`, bảy file evidence Mac và `backend/.DS_Store`. Bộ demo dùng một worker và giữ database sau khi dừng. Chưa commit các thay đổi này.
 
 ## Tuần 12 (thiết kế)
 
@@ -18,38 +24,59 @@ Nguồn: mục 10 của [plan.md](../plan.md). Mỗi dòng nên là một GitHub
 | 10 | README: mục tiêu, cách chạy, cấu trúc repo, phân công | Cảnh | Xong | `README.md` |
 | 11 | Slide 6–8 và báo cáo tiến độ | Cả nhóm | Đã soạn, chờ nhóm duyệt | `reports/slides/UP-slide-T12.pdf`, `reports/report-T12.md` |
 
-## Tuần 13 (nền tảng)
+## Foundation và kết quả Core hiện có
 
-| # | Việc | Người |
+| Epic gốc | Trạng thái | Bằng chứng và phần còn lại |
 | --- | --- | --- |
-| 12 | Chốt Q2: phiên bản FastAPI/Pydantic/SQLAlchemy/Alembic, cách map lỗi RFC 7807 và ETag | Cảnh |
-| 13 | Khung FastAPI, APIRouter, Docker Compose, PostgreSQL, `/healthz`, `/ready` | Cảnh |
-| 14 | Alembic migration đầu tiên (users, tasks, events) | Cảnh |
-| 15 | identity: register, login, refresh, JWT, `/users/me` | Cảnh |
-| 16 | planner: tasks, events (ETag, If-Match, phân trang) | Cảnh |
-| 17 | Test pytest và Newman cho auth, tasks; test phân quyền A/B | Cảnh |
-| 18 | Đối chiếu OpenAPI sinh từ FastAPI với spec viết tay | Cảnh |
-| 19 | Frontend mới: slice auth, tasks/events (quyết định Q6) | Dũng |
+| B01 scope và contract | Bản làm việc có; review còn mở | ADR-001 Proposed; không tự ghi nhận duyệt nhóm/giảng viên |
+| B02 backend và database | Đã triển khai | FastAPI, Compose, Alembic 0001, 15 bảng, health/readiness, context lock, Unit of Work |
+| B03 Identity | Đã có luồng Core | Register/login/refresh/me, hash, rotation/revocation; scoped token dành cho MCP chưa có |
+| B04 Planner | Đã có luồng Core | Task CRUD mềm, Event list/create/detail, owner/ETag; Event edit/delete và Timeline thuộc phần sau |
+| B05 Fitness | Đã nối xác nhận Core | 24 Exercise seed, session/set/volume; accept tạo planned snapshot, UI start/complete rõ ràng |
+| B06 Nutrition | Đã có actuals và service planned | Hai Food seed minh họa, MealLog snapshot, profile/target; accept gọi service tạo PlannedMeal |
+| B07 WeekPlan | Hoàn tất Core local | Mock/export/import, accept full/partial, reject, replay và resource refs; PG concurrency/rollback đã kiểm |
+| B08 Frontend | Hoàn tất Core local | Bốn tab, import/preview/confirm/reject; kiểm retry mất phản hồi, stale và desktop/mobile |
+| Q01 kiểm thử | Đạt bộ Core local | 67 pytest PostgreSQL pass; response validation đủ 32 API, UI và Newman mới; không thay số liệu lịch sử Tuần 13 |
 
-## Tuần 14 (nghiệp vụ)
+## Công việc bắt buộc tiếp theo
 
-| # | Việc | Người |
-| --- | --- | --- |
-| 20 | fitness: nạp 939 bài tập, buổi tập, hiệp, ETag | Dũng |
-| 21 | nutrition: foods, meal-logs, profile, targets (Mifflin-St Jeor) | Hiếu |
-| 22 | week-plans: Mock Provider, xuất prompt, `:import`, kiểm Pydantic | Hiếu |
-| 23 | `:accept` trong transaction, retry không tạo trùng | Hiếu |
-| 24 | Frontend: workout, meal-log, week-plan | Dũng |
-| 25 | PoC Virtual Trainer 1–2 bài (chỉ khi lõi đạt và nhóm duyệt) | Dũng |
+Các gói bắt buộc đã được Khach chọn. C00–C05 và Q01–Q03 đã hoàn tất phần triển khai/kiểm chứng local ngày 06/12. Q04 đã có release candidate, báo cáo và nội dung 8 slide; chưa xuất/kiểm PPTX do thiếu artifact-tool runtime; phê duyệt ngoài nhóm, chạy Docker/máy khác và phát hành tag được ghi riêng trong release-core.md. Các mã C dưới đây ánh xạ về epic gốc. Checkbox thể hiện hoàn thành khi triển khai và kiểm thử đạt; việc chọn phạm vi được thực hiện trên checklist báo cáo dành cho Khach.
 
-## Tuần 15 (hoàn thiện)
+- [x] **C00 — Rà và chuẩn bị thay đổi demo local.** Nguồn B01/B02/B08, Cảnh và Dũng review. Kiểm diff, launcher/collection/evidence; loại `.DS_Store` khỏi tập file giao; chuẩn bị danh sách file rõ ràng cho commit/PR theo yêu cầu.
+- [x] **C01 — Service interface giữa các module.** Nguồn C14-1/D14-1/H14-1, Cảnh + Dũng + Hiếu. Đã bọc đọc context và tạo Task/Event, planned workout/meal bằng service của domain; cùng DB session, caller giữ context lock, không commit nội bộ. `plans.py` chỉ sở hữu model orchestration; Nutrition và Fitness có service planned tương ứng. Ownership, snapshot và không tạo actual giả đã được kiểm.
+- [x] **C02 — Migration và idempotency.** Nguồn C14-2/B07, Cảnh + Hiếu; phụ thuộc C01. Thêm IdempotencyRecord, lưu refs resource từ item đã nhận, scope/unique/fingerprint/response replay và retention policy. Kiểm migration up/down/up trên DB test, exact replay trước stale check, key mismatch 422 và rollback.
+- [x] **C03 — WeekPlan import.** Nguồn H14-3/B07, Hiếu; phụ thuộc C01. Chỉ awaiting-input; If-Match, typed JSON, giới hạn input, UUID/owner, tuần/timezone, context revision và ràng buộc. Lỗi không ghi draft dở hoặc domain resources.
+- [x] **C04 — WeekPlan accept và reject.** Nguồn H14-3/B07, cả nhóm; phụ thuộc C01/C02/C03. Full/partial accept, revalidate tổ hợp, Task mới + Event hoặc Event cho Task cũ, planned workout/meal, refs/version/revision cùng transaction. Reject giữ phần đã nhận. Test retry, stale, concurrent confirm, injected failure; không tạo WorkoutSet/MealLog.
+- [x] **C05 — UI và demo UC5 đầy đủ.** Nguồn B08/G14-1/G14-2, Dũng + Hiếu; phụ thuộc C03/C04. Nhập JSON, preview, chọn item, accept/reject, hiển thị lỗi/stale/loading, reload đọc lại cùng resource ID. Swagger, Postman và frontend theo contract mới.
+- [x] **Q01 — Regression và contract Course Core.** Cả nhóm; phát triển test cùng C01–C05, chốt sau C05. 32 runtime khớp 32 contract khi ba action thực sự hoàn tất; đã cập nhật checker từ 29/3 planned sang 32/0 và test response đủ 32 operation. Lint/bundle/mock, response validation, PostgreSQL rollback/retry/concurrency và UI desktop/mobile đều có kết quả riêng.
+- [x] **Q02 — Security và failure tests.** Nguồn Q03/C15-2/H15-1, Cảnh + Hiếu; phụ thuộc C04. Owner A/B, token/replay, input giới hạn, redaction, rate limit và các writer tăng revision. Scoped auth là điều kiện bổ sung trước MCP; shared rate limit chỉ cần trước nhiều replica.
+- [x] **Q03 — Đo hiệu năng ngắn.** Nguồn Q02/C15-1/D15-3, Cảnh + Dũng; sau khi Core ổn định. Trên Mac này chạy tuần tự, ưu tiên thấp, một API worker, dataset nhỏ, khoảng 5–30 giây/case, một lần; ghi p50/p95, throughput/error, cấu hình và expected 409/412. Ước lượng thời gian trước khi mở rộng; benchmark dài chuyển máy phù hợp.
+- [ ] **Q04 — Lifecycle và bàn giao đang hoàn tất.** Nguồn Q04/Q05/C15-3/G15-2, cả nhóm; phụ thuộc Q01–Q03. Kịch bản v1→v2 có compatibility/rollback test, quickstart/migration/seed/persistence tái hiện, báo cáo/slide và review findings. Đã chuẩn bị release candidate, báo cáo và `reports/slides/UP-core-outline.txt`. Còn PPTX (thiếu runtime artifact-tool), review/phê duyệt và nghiệm thu Docker/máy khác; ghi đóng góp bằng commit/PR thực tế.
 
-| # | Việc | Người |
-| --- | --- | --- |
-| 26 | Versioning `/api/v1`, thử tải, rà soát bảo mật | Cả nhóm |
-| 27 | Báo cáo kiểm thử, tài liệu, slide cuối kỳ | Cả nhóm |
-| 28 | Connector chính thức, MCP hoặc Local LLM (chỉ nếu PoC đạt) | Hiếu |
+Thứ tự đề xuất: **C00 → C01 → C02 → C03 → C04 → C05 → chốt Q01/Q02 → Q03 → Q04**. Test và rà security đi cùng từng thay đổi. Không dùng số lượng endpoint để suy ra phần trăm hoàn thành sản phẩm.
 
-## Tạo GitHub Issues từ file này
+## Golden Rescue có điều kiện
 
-Cần cài `gh` và đăng nhập. Ví dụ cho một việc: `gh issue create --title "Khung FastAPI và Docker Compose" --label "tuan-13,canh" --body "Xem design/backlog.md, dòng 13"`.
+Chỉ mở khi Core và ngân sách Quality đáp ứng gate trong plan. Hiện chưa có runtime cho các mục sau.
+
+- [ ] **G01 — Timeline.** Cảnh + Dũng. Aggregate Event/WorkoutSession/PlannedMeal qua interface; timezone, range ≤7 ngày, ≤500 block, fixed/flexible, kề nhau hợp lệ, thiếu coverage thể hiện rõ.
+- [ ] **G02 — Routine và meal template seed cùng domain variants.** Dũng + Hiếu. Short/Move/Skip và thay bữa chỉ khi opt-in; unknown allergy/cost không tự suy diễn; snapshot không tạo actual.
+- [ ] **G03 — Hybrid Repair.** Dũng + Cảnh; sau G01/G02. Port thuật toán thuần có giới hạn, hard constraints, ranking, no_solution; mang fixture/reference vào repo, kiểm riêng với domain và PostgreSQL thật. Số liệu reference trong plan không phải kết quả Core.
+- [ ] **G04 — RescueProposal.** Hiếu + Cảnh; sau C04/G03. Create/get/apply/reject, immutable options, expiry/context/version, scoped replay, atomic apply nhiều domain và PG concurrency/rollback.
+- [ ] **G05 — Today và Decision Preview.** Dũng; sau G01/G04. Xem conflict → xem trade-offs → xác nhận option → reload; test stale/no_solution/mobile.
+
+## Extension và tích hợp có điều kiện
+
+- [ ] **E01 — Routine/template và planned workout API/UI.** Theo Gate E; nguồn E01 trong plan.
+- [ ] **E02 — Preferences, Event edit/delete, PlannedMeal quản lý.** Theo Gate E; owner/ETag/context protocol.
+- [ ] **E03 — Recurrence.** Sau E02; tối đa 12 occurrence, timezone/DST, retry nguyên tử.
+- [ ] **I01 — MCP local ba tool.** Sau G04 và scope gate; process riêng chỉ gọi REST, token giới hạn, timeout/offline/403 tests; không có apply tool.
+- [ ] **I02 — Một provider chính thức.** Sau Core và khi có quyền API/ngân sách; structured output, timeout, fallback và không gọi network khi giữ DB lock.
+
+Virtual Trainer, Study/Finance riêng, CP-SAT, RAG, calendar sync và native mobile thuộc roadmap sau đồ án. Mục PoC Virtual Trainer trong backlog cũ được chuyển ra ngoài deadline theo plan v0.4.
+
+## Quy tắc nghiệm thu
+
+Mỗi việc chỉ chuyển sang hoàn thành sau khi có code, test dương/âm phù hợp, evidence từ lần chạy thật và tài liệu khớp. Dùng database riêng kết thúc `_test`; fixture TRUNCATE nên không dùng demo DB. Chạy việc nặng tuần tự, giữ dữ liệu/checkpoint và không tự khởi động benchmark dài. Nếu cần race test, giới hạn hai request để chứng minh invariant, không chạy nhiều worker tải nền.
+
+Việc nhóm/giảng viên review ADR và minh chứng đóng góp là hạng mục con người xác nhận; không đánh dấu xong thay họ. GitHub Issues/PR/release được chuẩn bị theo các gói trên khi được yêu cầu, với owner/reviewer/dependency/test/evidence rõ ràng.
