@@ -68,7 +68,7 @@ text(s, .7, 3.1, 5.5, 2.5,
      "29 API runtime.\nWeekPlan tạo và đọc draft.\nCó xuất prompt cho BYOAI.", 24, GRAY)
 text(s, 6.85, 2.35, 5.7, .5, "Core hiện tại", 26, GREEN, True)
 text(s, 6.85, 3.1, 5.7, 2.7,
-     "32 API runtime.\nThêm import, accept và reject.\nUI chọn mục và mở tài nguyên đã lưu.", 24)
+     "32 API runtime.\nThêm import, accept và reject.\nUI chọn mục và mở lại\ntài nguyên đã lưu.", 24)
 text(s, .7, 6.1, 11.9, .55,
      "Mock là fixture minh họa thứ Hai; chưa phải bộ tối ưu kế hoạch cả tuần.", 20, GRAY)
 
@@ -106,10 +106,10 @@ text(s, .7, 6.55, 12, .35, "createdResources cho phép mở và kiểm từng t�
 
 s = slide("Bốn lớp bảo vệ khi xác nhận", "04 / TÍNH NHẤT QUÁN")
 rows = [
-    ("01", "ETag + If-Match", "Phát hiện resource đã đổi phiên bản; tránh ghi đè."),
-    ("02", "Context revision", "Phát hiện dữ liệu nguồn đã đổi từ lúc lập draft."),
-    ("03", "Idempotency-Key", "Retry cùng request nhận kết quả cũ; không tạo trùng."),
-    ("04", "Transaction ACID", "Dữ liệu, refs, version/revision và replay cùng commit."),
+    ("01", "ETag + If-Match", "Phát hiện phiên bản đã đổi;\nngăn ghi đè dữ liệu."),
+    ("02", "Context revision", "Phát hiện dữ liệu nguồn đổi\nsau thời điểm tạo draft."),
+    ("03", "Idempotency-Key", "Retry trả kết quả cũ;\nkhông tạo trùng tài nguyên."),
+    ("04", "Transaction ACID", "Dữ liệu, refs và replay\ncùng commit với version/revision."),
 ]
 for i, (num, label, detail) in enumerate(rows):
     y = 2.25 + i * 1.02
@@ -122,7 +122,7 @@ s = slide("Kiểm chứng bằng nhiều lớp độc lập", "05 / BẰNG CHỨ
 checks = [
     ("67", "pytest PostgreSQL pass", "Ownership, race, rollback, migration và lifecycle."),
     ("32/32", "Contract runtime", "Không có difference trong phạm vi checker."),
-    ("12 nhóm", "Browser desktop + mobile", "104 API request; mobile 390px; lost-response retry."),
+    ("12 nhóm", "Browser desktop + mobile", "104 API request · mobile 390px.\nCó retry khi mất phản hồi."),
     ("8 URI", "Dữ liệu qua restart local", "Fresh login; cùng JSON hash; giữ demo có sẵn."),
 ]
 for i, (number, title, detail) in enumerate(checks):
