@@ -1,0 +1,30 @@
+name: Render Core slides
+on:
+  push:
+    paths: ['reports/slides/UP-core.pptx', '.github/workflows/slides.yml']
+  pull_request:
+    paths: ['reports/slides/UP-core.pptx', '.github/workflows/slides.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install presentation renderer on the Linux runner
+        run: |
+          if ! command -v libreoffice >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends libreoffice-impress fonts-liberation
+          fi
+      - name: Render the actual PowerPoint file
+        run: |
+          mkdir -p "$RUNNER_TEMP/core-slides"
+          timeout 90 libreoffice -env:UserInstallation="file://$RUNNER_TEMP/lo-core-profile" \
+            --headless --convert-to pdf --outdir "$RUNNER_TEMP/core-slides" reports/slides/UP-core.pptx
+          test -s "$RUNNER_TEMP/core-slides/UP-core.pdf"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-slides-pdf
+          path: ${{ runner.temp }}/core-slides/UP-core.pdf
