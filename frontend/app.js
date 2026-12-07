@@ -492,10 +492,9 @@
             (event) =>
               run("planner-message", event.currentTarget, async () => {
                 if (!window.confirm(`Xóa công việc “${task.title}”?`)) return;
-                const current = await api(`/tasks/${task.id}`);
                 await api(`/tasks/${task.id}`, {
                   method: "DELETE",
-                  etag: current.etag,
+                  etag: `"${task.version}"`,
                 });
                 if (state.taskEdit?.id === task.id) cancelTaskEdit();
                 state.taskPage = 1;

@@ -50,19 +50,50 @@ let browser;
   await page.locator('#task-form [name=priority]').selectOption('high');
   await submit('task-form');
   await waitText('#task-list', 'Đang làm');
-  const taskId = await page.locator('#event-task option').filter({ hasText: taskTitle }).getAttribute('value');
+  await formFill('task-form', { title: 'Công việc thử xóa UI' }); await submit('task-form');
+  await waitText('#task-list', 'Công việc thử xóa UI');
+  const taskId = await page.locator('#event-task option').filter({ hasText: 'Công việc thử xóa UI' }).getAttribute('value');
   await formFill('event-form', { title: 'Khối học SOA từ giao diện', startAt: '2026-12-07T09:00', endAt: '2026-12-07T10:00', category: 'Học tập' });
+  const eventCreated = page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/events') && response.request().method() === 'POST');
   await page.locator('#event-task').selectOption(taskId); await submit('event-form');
+  const linkedEvent = await (await eventCreated).json();
   await waitText('#event-list', 'Khối học SOA từ giao diện');
   await page.locator('#event-filter').fill('2026-12-08');
   await waitText('#event-list', 'Chưa có sự kiện');
   await page.locator('#event-filter').fill('2026-12-07');
   await waitText('#event-list', 'Khối học SOA từ giao diện');
   await shot('02-planner-desktop');
-  await formFill('task-form', { title: 'Công việc thử xóa UI' }); await submit('task-form');
-  await waitText('#task-list', 'Công việc thử xóa UI');
+  const loginResponse = await page.request.post(base + '/api/v1/auth/login', {data: {email, password}});
+  assert.equal(loginResponse.status(), 200);
+  const staleToken = (await loginResponse.json()).accessToken;
+  const headers = {Authorization: 'Bearer ' + staleToken};
+  const taskUrl = base + '/api/v1/tasks/' + taskId;
+  const current = await page.request.get(taskUrl, {headers});
+  const shownEtag = current.headers().etag;
+  const changed = await page.request.patch(taskUrl, {
+    headers: {...headers, 'If-Match': shownEtag}, data: {description: 'Chỉnh sửa từ phiên khác'},
+  });
+  assert.equal(changed.status(), 200);
   page.once('dialog', dialog => dialog.accept());
-  await page.locator('#task-list article').filter({ hasText: 'Công việc thử xóa UI' }).getByRole('button', { name: 'Xóa', exact: true }).click();
+  const deletion = page.waitForResponse(response =>
+    response.url() === taskUrl && response.request().method() === 'DELETE');
+  const deleteButton = page.locator('#task-list article').filter({hasText: 'Công việc thử xóa UI'})
+    .getByRole('button', {name: 'Xóa', exact: true});
+  await deleteButton.click();
+  const staleDelete = await deletion;
+  assert.equal(staleDelete.request().headers()['if-match'], shownEtag);
+  assert.equal(staleDelete.status(), 412);
+  await waitText('#planner-message', 'HTTP 412');
+  const keptTask = await page.request.get(taskUrl, {headers});
+  assert.deepEqual(await keptTask.json(), await changed.json());
+  const keptEvent = await page.request.get(base + '/api/v1/events/' + linkedEvent.id, {headers});
+  assert.equal((await keptEvent.json()).taskId, taskId);
+  checks.push('Stale Task delete returns 412 and preserves the concurrent edit and linked Event.');
+  await page.locator('#reload-planner').click();
+  await waitText('#task-list', 'Chỉnh sửa từ phiên khác');
+  page.once('dialog', dialog => dialog.accept());
+  await deleteButton.click();
   await waitText('#planner-message', 'Đã xóa công việc');
   assert.equal(await page.locator('#task-list').getByText('Công việc thử xóa UI', { exact: true }).count(), 0);
   checks.push('Task create/edit/delete with ETag, linked Event create and local-day filter pass.');
@@ -176,8 +207,6 @@ let browser;
   await formFill('plan-form', {weekStart: '2026-12-21'}); await submit('plan-form');
   await waitText('#weekplan-message', 'Đã lưu bản nháp');
   const stalePlanId = await page.locator('#plan-id').inputValue();
-  const loginResponse = await page.request.post(base + '/api/v1/auth/login', {data: {email, password}});
-  const staleToken = (await loginResponse.json()).accessToken;
   const rejectedElsewhere = await page.request.post(base + '/api/v1/week-plans/' + stalePlanId + ':reject', {headers: {Authorization: 'Bearer ' + staleToken, 'If-Match': '"1"'}});
   assert.equal(rejectedElsewhere.status(), 200);
   page.once('dialog', dialog => dialog.accept());
@@ -216,6 +245,7 @@ let browser;
   checks.push('Logout clears private list contents and linked task options from DOM.');
   const unexpected = errors.filter(e => !(e.type === 'console' && (
     (e.url.endsWith('/api/v1/nutrition-profile') && e.message.includes('404')) ||
+    (e.url === taskUrl && e.message.includes('412')) ||
     (e.url.endsWith(':accept') && (e.message.includes('412') || e.message.includes('ERR_FAILED'))))));
   assert.deepEqual(unexpected, [], 'Unexpected browser errors');
   const privateState = path.resolve(__dirname, '../.local-demo/core-ui-saved.json');

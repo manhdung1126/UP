@@ -44,21 +44,24 @@ Hướng dẫn đầy đủ: [backend/demo/README.md](backend/demo/README.md). B
 Cần Docker Desktop đang chạy và Python 3 để tạo cấu hình local. Chạy từ thư mục gốc repository.
 
 ```sh
-cp .env.example .env
-python3 - <<'PYENV'
+python3 - <<'PYENV' && docker compose up --build -d
 from pathlib import Path
+import os
 import secrets
-p = Path('.env')
-values = dict(line.split('=', 1) for line in p.read_text().splitlines() if line and not line.startswith('#'))
-values['UP_DB_PASSWORD'] = values['UP_DB_PASSWORD'] or secrets.token_hex(18)
-values['UP_JWT_SECRET'] = values['UP_JWT_SECRET'] or secrets.token_hex(32)
-p.write_text(''.join(f'{key}={value}\n' for key, value in values.items()))
-p.chmod(0o600)
+
+template = Path('.env.example').read_text()
+config = template.replace('UP_DB_PASSWORD=\n', f'UP_DB_PASSWORD={secrets.token_hex(18)}\n')
+config = config.replace('UP_JWT_SECRET=\n', f'UP_JWT_SECRET={secrets.token_hex(32)}\n')
+os.umask(0o077)
+try:
+    with Path('.env').open('x') as target:
+        target.write(config)
+except FileExistsError:
+    print('Dùng cấu hình .env hiện có.')
 PYENV
-docker compose up --build -d
 ```
 
-Lệnh `cp` dùng cho lần thiết lập đầu tiên. Khi đã có `.env`, giữ cấu hình local để các phiên và database dùng cùng khóa/mật khẩu.
+Lần đầu, lệnh tạo `.env` với mật khẩu database và khóa JWT ngẫu nhiên. Các lần chạy sau dùng lại cấu hình đó.
 
 - Web app tại http://127.0.0.1:8000/.
 - Swagger của API thật tại http://127.0.0.1:8000/docs.

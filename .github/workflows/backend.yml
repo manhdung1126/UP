@@ -1,9 +1,12 @@
 name: Backend PostgreSQL
 on:
   push:
-    paths: ['backend/**', 'api/**', 'frontend/**', '.github/workflows/backend.yml']
+    paths: ['backend/**', 'api/**', 'frontend/**', 'docs/data/**', 'compose.yaml', '.dockerignore', '.github/workflows/backend.yml']
   pull_request:
-    paths: ['backend/**', 'api/**', 'frontend/**', '.github/workflows/backend.yml']
+    paths: ['backend/**', 'api/**', 'frontend/**', 'docs/data/**', 'compose.yaml', '.dockerignore', '.github/workflows/backend.yml']
+defaults:
+  run:
+    shell: bash
 jobs:
   test:
     runs-on: ubuntu-latest
