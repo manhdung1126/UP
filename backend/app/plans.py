@@ -216,12 +216,15 @@ class PlanOut(APIModel):
     updated_at: datetime
 
 
-def plan_output(db, plan):
-    items = db.scalars(
+def plan_items(db, plan_id):
+    return db.scalars(
         select(WeekPlanItem)
-        .where(WeekPlanItem.week_plan_id == plan.id)
+        .where(WeekPlanItem.week_plan_id == plan_id)
         .order_by(WeekPlanItem.start_at, WeekPlanItem.id)
     ).all()
+
+
+def plan_output(plan, items):
     return PlanOut(
         id=plan.id,
         week_start=plan.week_start,
@@ -472,14 +475,22 @@ def create_plan(body: PlanCreate, db: DB, user: Current, response: Response):
     db.flush()
     response.headers["Location"] = f"/api/v1/week-plans/{plan.id}"
     etag(response, plan)
-    return plan_output(db, plan)
+    return plan_output(plan, plan_items(db, plan.id))
 
 
 @router.get("/week-plans/{id}", response_model=PlanOut)
 def get_plan(id: UUID, db: DB, user: Current, response: Response):
-    plan = owned(db, WeekPlan, id, user.id)
+    rows = db.execute(
+        select(WeekPlan, WeekPlanItem)
+        .outerjoin(WeekPlanItem, WeekPlanItem.week_plan_id == WeekPlan.id)
+        .where(WeekPlan.id == id, WeekPlan.user_id == user.id)
+        .order_by(WeekPlanItem.start_at, WeekPlanItem.id)
+    ).all()
+    if not rows:
+        raise Problem(404, "Không có tài nguyên với id này.")
+    plan = rows[0][0]
     etag(response, plan)
-    return plan_output(db, plan)
+    return plan_output(plan, [item for _, item in rows if item is not None])
 
 
 def validate_items(db, user, plan, items):
@@ -575,7 +586,7 @@ def import_plan(
     touch(plan)
     db.flush()
     etag(response, plan)
-    return plan_output(db, plan)
+    return plan_output(plan, plan_items(db, plan.id))
 
 
 @router.post("/week-plans/{id}:accept", response_model=AcceptOut)
@@ -624,7 +635,7 @@ def accept_plan(
     if plan.status not in {"draft", "partially_accepted"}:
         raise Problem(409, "Kế hoạch không còn ở trạng thái có thể nhận.")
     check_context(plan, context)
-    output = plan_output(db, plan)
+    output = plan_output(plan, plan_items(db, plan.id))
     if body.accept_all:
         selected = [i for i in output.items if not i.accepted]
     else:
@@ -745,4 +756,4 @@ def reject_plan(
     touch(plan)
     db.flush()
     etag(response, plan)
-    return plan_output(db, plan)
+    return plan_output(plan, plan_items(db, plan.id))

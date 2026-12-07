@@ -1,12 +1,14 @@
 from copy import deepcopy
 from datetime import datetime, timedelta
 from decimal import Decimal
+from itertools import groupby
 from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import AwareDatetime, Field, model_validator
 from sqlalchemy import func, select
+from sqlalchemy.orm import aliased
 
 from .common import (
     DB,
@@ -179,12 +181,15 @@ class SessionList(APIModel):
     total: int
 
 
-def session_result(db, session):
-    sets = db.scalars(
+def session_sets(db, session_id):
+    return db.scalars(
         select(WorkoutSet)
-        .where(WorkoutSet.session_id == session.id)
+        .where(WorkoutSet.session_id == session_id)
         .order_by(WorkoutSet.set_number)
     ).all()
+
+
+def session_result(session, sets):
     result = {
         key: getattr(session, key)
         for key in SessionOut.model_fields
@@ -195,6 +200,25 @@ def session_result(db, session):
         (item.reps * item.weight_kg for item in sets), Decimal(0)
     )
     return result
+
+
+def session_order(session, sort):
+    created_at = session.created_at
+    return (created_at.desc() if sort == "-createdAt" else created_at, session.id)
+
+
+def read_sessions(db, parents, sort):
+    # Limit the parent rows first, then load their sets in the same snapshot.
+    session = aliased(WorkoutSession, parents.subquery())
+    rows = db.execute(
+        select(session, WorkoutSet)
+        .outerjoin(WorkoutSet, WorkoutSet.session_id == session.id)
+        .order_by(*session_order(session, sort), WorkoutSet.set_number)
+    )
+    return [
+        (parent, [item for _, item in group if item is not None])
+        for parent, group in groupby(rows, key=lambda row: row[0])
+    ]
 
 
 def create_planned_session(db, user_id, title, scheduled_at, duration, content):
@@ -283,16 +307,16 @@ def list_sessions(
     if to:
         query = query.where(timestamp < to)
     total = db.scalar(select(func.count()).select_from(query.subquery()))
-    column = (
-        WorkoutSession.created_at.desc()
-        if sort.startswith("-")
-        else WorkoutSession.created_at
+    parents = (
+        query.order_by(*session_order(WorkoutSession, sort))
+        .offset((page - 1) * size)
+        .limit(size)
     )
-    sessions = db.scalars(
-        query.order_by(column, WorkoutSession.id).offset((page - 1) * size).limit(size)
-    ).all()
     return {
-        "items": [session_result(db, s) for s in sessions],
+        "items": [
+            session_result(session, sets)
+            for session, sets in read_sessions(db, parents, sort)
+        ],
         "page": page,
         "size": size,
         "total": total,
@@ -313,14 +337,20 @@ def create_session(body: SessionCreate, response: Response, db: DB, user: Curren
     db.flush()
     response.headers["Location"] = f"/api/v1/workout-sessions/{session.id}"
     etag(response, session)
-    return session_result(db, session)
+    return session_result(session, session_sets(db, session.id))
 
 
 @router.get("/workout-sessions/{id}", response_model=SessionOut)
 def get_session(id: UUID, response: Response, db: DB, user: Current):
-    session = owned(db, WorkoutSession, id, user.id)
+    parents = select(WorkoutSession).where(
+        WorkoutSession.id == id, WorkoutSession.user_id == user.id
+    )
+    sessions = read_sessions(db, parents, "createdAt")
+    if not sessions:
+        raise Problem(404, "Không có tài nguyên với id này.")
+    session, sets = sessions[0]
     etag(response, session)
-    return session_result(db, session)
+    return session_result(session, sets)
 
 
 @router.patch(
@@ -387,7 +417,7 @@ def patch_session(
     bump_context(context)
     db.flush()
     etag(response, session)
-    return session_result(db, session)
+    return session_result(session, session_sets(db, session.id))
 
 
 @router.post(

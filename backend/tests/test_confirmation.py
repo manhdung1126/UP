@@ -13,11 +13,13 @@ from app.models import (
     PlannedMeal,
     PlanningContext,
     Task,
+    WeekPlan,
     WorkoutSession,
     WorkoutSet,
     now,
 )
 from sqlalchemy import event, func, select
+from test_core import read_while_committing
 from test_plans import REQUEST
 
 
@@ -102,6 +104,27 @@ def test_accept_creates_only_planned_resources_and_exact_replay(client, auth, db
     assert (
         accept(client, auth, plan).json() == body
     )  # retention is at least 24h; no automatic purge
+
+
+def test_week_plan_read_keeps_version_and_items_in_one_snapshot(client, auth):
+    plan = draft(client, auth)
+    location = plan.headers["location"]
+    response, written = read_while_committing(
+        client, location, auth, WeekPlan, lambda: accept(client, auth, plan)
+    )
+    assert written.status_code == 200, written.text
+    assert written.headers["etag"] == '"2"'
+    assert response.status_code == 200, response.text
+    assert response.headers["etag"] == '"1"'
+    assert response.json() == plan.json()
+
+    latest = client.get(location, headers=auth)
+    assert latest.status_code == 200, latest.text
+    assert latest.headers["etag"] == '"2"'
+    body = latest.json()
+    assert body["version"] == 2 and body["status"] == "accepted"
+    assert [i["id"] for i in body["items"]] == [i["id"] for i in plan.json()["items"]]
+    assert all(i["accepted"] and i["createdResources"] for i in body["items"])
 
 
 def test_partial_accept_then_reject_preserves_resources_and_replay(client, auth, db):
@@ -201,6 +224,7 @@ def test_headers_stale_revision_key_mismatch_and_owner(client, auth, db):
         "/api/v1/auth/login", json={"email": email, "password": "another-password-123"}
     ).json()["accessToken"]
     other = {"Authorization": "Bearer " + token}
+    assert client.get(fresh.headers["location"], headers=other).status_code == 404
     assert accept(client, other, fresh).status_code == 404
     for action in ["import", "reject"]:
         kwargs = {"json": {"items": proposals(fresh)}} if action == "import" else {}
