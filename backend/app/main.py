@@ -127,7 +127,12 @@ def create_app(database_url=None, jwt_secret=None):
     def ready():
         try:
             with app.state.engine.connect() as connection:
-                connection.execute(text("SELECT 1 FROM users LIMIT 1"))
+                connection.execute(text("SELECT 1 FROM users LIMIT 0"))
+                # Probe both schema changes required from migration 0002.
+                connection.execute(
+                    text("SELECT created_resources FROM week_plan_items LIMIT 0")
+                )
+                connection.execute(text("SELECT id FROM idempotency_records LIMIT 0"))
         except Exception:
             return problem_response(503, "Database chưa sẵn sàng.", "/ready")
         return {"status": "ready"}

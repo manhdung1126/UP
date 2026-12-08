@@ -92,6 +92,22 @@ def managed_api():
     return pid if "n" + str(ROOT) in cwd.stdout.splitlines() else None
 
 
+def stop_api():
+    pid = managed_api()
+    if pid is not None:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        for _ in range(30):
+            if managed_api() != pid:
+                break
+            time.sleep(0.2)
+        else:
+            raise RuntimeError(f"Chưa dừng được API demo (PID {pid}).")
+    PID.unlink(missing_ok=True)
+
+
 def pg_running():
     if not (DATA / "PG_VERSION").exists():
         return False
@@ -182,7 +198,9 @@ def connect(database=DATABASE):
 
 def start():
     bootstrap()
-    if occupied(API_PORT) and not managed_api():
+    # Start from the current code and migrate before serving any request.
+    stop_api()
+    if occupied(API_PORT):
         raise RuntimeError(
             "Cổng 8000 đang do tiến trình khác dùng. Không tự dừng tiến trình đó."
         )
@@ -233,34 +251,33 @@ def start():
         ).fetchone():
             connection.execute(f"CREATE DATABASE {DATABASE}")
     env = environment()
-    if not managed_api():
-        run(
-            [PYTHON, "-m", "alembic", "-c", "backend/alembic.ini", "upgrade", "head"],
+    run(
+        [PYTHON, "-m", "alembic", "-c", "backend/alembic.ini", "upgrade", "head"],
+        env=env,
+    )
+    run([PYTHON, "-m", "app.seed"], env=env)
+    with (STATE / "api.log").open("a") as log:
+        process = subprocess.Popen(
+            [
+                str(PYTHON),
+                "-m",
+                "uvicorn",
+                "app.asgi:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(API_PORT),
+                "--workers",
+                "1",
+            ],
+            cwd=ROOT,
             env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=log,
+            start_new_session=True,
         )
-        run([PYTHON, "-m", "app.seed"], env=env)
-        with (STATE / "api.log").open("a") as log:
-            process = subprocess.Popen(
-                [
-                    str(PYTHON),
-                    "-m",
-                    "uvicorn",
-                    "app.asgi:app",
-                    "--host",
-                    "127.0.0.1",
-                    "--port",
-                    str(API_PORT),
-                    "--workers",
-                    "1",
-                ],
-                cwd=ROOT,
-                env=env,
-                stdin=subprocess.DEVNULL,
-                stdout=log,
-                stderr=log,
-                start_new_session=True,
-            )
-        PID.write_text(str(process.pid))
+    PID.write_text(str(process.pid))
     for _ in range(30):
         if ready():
             print("\nSẴN SÀNG — PostgreSQL thật + FastAPI, 1 worker")
@@ -281,14 +298,7 @@ def stop():
         if str(PGWEB) + " --bind 127.0.0.1 --listen 8081" in check.stdout:
             os.kill(pid, signal.SIGTERM)
         PGWEB_PID.unlink(missing_ok=True)
-    pid = managed_api()
-    if pid:
-        os.kill(pid, signal.SIGTERM)
-        for _ in range(30):
-            if not occupied(API_PORT):
-                break
-            time.sleep(0.2)
-    PID.unlink(missing_ok=True)
+    stop_api()
     if pg_running():
         run([PG / "pg_ctl", "-D", DATA, "-m", "fast", "-w", "stop"])
     print("Đã dừng dịch vụ demo. Database và cấu hình vẫn được giữ.")

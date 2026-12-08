@@ -1,7 +1,10 @@
+from contextlib import nullcontext
 from copy import deepcopy
+from types import SimpleNamespace
 
 import pytest
 from app.compatibility import event_v1_to_v2, event_v2_to_v1
+from demo import local
 
 
 def test_event_version_adapter_keeps_v1_consumer_and_rolls_back_without_db_change(
@@ -50,3 +53,68 @@ def test_event_version_adapter_keeps_v1_consumer_and_rolls_back_without_db_chang
 def test_version_adapter_rejects_ambiguous_fields(payload):
     with pytest.raises(ValueError):
         event_v2_to_v1(payload)
+
+
+@pytest.mark.parametrize("scenario", ["owned", "unrelated", "stuck"])
+def test_local_start_replaces_only_an_owned_api(tmp_path, monkeypatch, scenario):
+    pid_file = tmp_path / "api.pid"
+    pid_file.write_text("123")
+    actions = []
+
+    def process_info(args, **kwargs):
+        if args[0] == "ps":
+            command = f"Python -m uvicorn app.asgi:app --host 127.0.0.1 --port {local.API_PORT}"
+            return SimpleNamespace(stdout=command if not stopped() else "")
+        assert args[0] == "/usr/sbin/lsof"
+        cwd = tmp_path / "other" if scenario == "unrelated" else tmp_path
+        return SimpleNamespace(stdout=f"n{cwd}\n")
+
+    def stopped():
+        return scenario == "owned" and "stop" in actions
+
+    def signal_process(pid, sig):
+        assert (pid, sig) == (123, local.signal.SIGTERM)
+        actions.append("stop")
+
+    def spawn(*args, **kwargs):
+        actions.append("launch")
+        return SimpleNamespace(pid=456)
+
+    def run(args, **kwargs):
+        actions.append(args[2])
+
+    database = SimpleNamespace(
+        execute=lambda *a: SimpleNamespace(fetchone=lambda: (1,))
+    )
+    monkeypatch.setattr(local, "ROOT", tmp_path)
+    monkeypatch.setattr(local, "STATE", tmp_path)
+    monkeypatch.setattr(local, "PID", pid_file)
+    monkeypatch.setattr(local, "bootstrap", lambda: None)
+    monkeypatch.setattr(local, "pg_running", lambda: True)
+    monkeypatch.setattr(local, "connect", lambda db: nullcontext(database))
+    monkeypatch.setattr(local, "environment", dict)
+    monkeypatch.setattr(local, "run", run)
+    monkeypatch.setattr(local, "occupied", lambda port: not stopped())
+    monkeypatch.setattr(local, "ready", lambda: True)
+    monkeypatch.setattr(local, "os", SimpleNamespace(kill=signal_process))
+    monkeypatch.setattr(local, "time", SimpleNamespace(sleep=lambda delay: None))
+    monkeypatch.setattr(
+        local,
+        "subprocess",
+        SimpleNamespace(
+            run=process_info, Popen=spawn, DEVNULL=local.subprocess.DEVNULL
+        ),
+    )
+
+    if scenario == "owned":
+        local.start()
+        assert actions == ["stop", "alembic", "app.seed", "launch"]
+        assert pid_file.read_text() == "456"
+    else:
+        with pytest.raises(
+            RuntimeError, match="8000" if scenario == "unrelated" else "dừng"
+        ):
+            local.start()
+        assert actions == ([] if scenario == "unrelated" else ["stop"])
+        if scenario == "stuck":
+            assert pid_file.read_text() == "123"

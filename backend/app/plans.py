@@ -1,5 +1,6 @@
 import hashlib
 import json
+from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -493,7 +494,28 @@ def get_plan(id: UUID, db: DB, user: Current, response: Response):
     return plan_output(plan, [item for _, item in rows if item is not None])
 
 
-def validate_items(db, user, plan, items):
+def validate_study_limit(items, zone, max_hours):
+    limit = timedelta(hours=max_hours)
+    daily = defaultdict(timedelta)
+    for item in items:
+        if item.kind != "task":
+            continue
+        cursor, end = aware(item.start_at), aware(item.end_at)
+        day = cursor.astimezone(zone).date()
+        while cursor < end:
+            next_day = day + timedelta(days=1)
+            # Split at local midnight, but subtract UTC instants for elapsed time.
+            boundary = aware(datetime.combine(next_day, time.min, zone))
+            stop = min(end, boundary)
+            if stop > cursor:
+                daily[day] += stop - cursor
+                if daily[day] > limit:
+                    raise Problem(422, "Tổng thời gian công việc vượt giới hạn ngày.")
+                cursor = stop
+            day = next_day
+
+
+def validate_items(db, user, plan, items, *, accepted=()):
     """Validate a whole selection before any domain write, under context lock."""
     zone = ZoneInfo(user.timezone)
     start = aware(datetime.combine(plan.week_start, time.min, zone))
@@ -505,7 +527,6 @@ def validate_items(db, user, plan, items):
         (datetime.fromisoformat(w["startAt"]), datetime.fromisoformat(w["endAt"]))
         for w in windows
     ]
-    study_minutes = {}
     for item in sorted(items, key=lambda i: (i.start_at, i.end_at)):
         if (
             not (start <= item.start_at < item.end_at <= end)
@@ -519,27 +540,20 @@ def validate_items(db, user, plan, items):
                 422, "Khung giờ đề xuất trùng lịch hoặc trùng mục khác được chọn."
             )
         intervals.append((item.start_at, item.end_at))
-        seconds = (item.end_at - item.start_at).total_seconds()
         if item.kind == "task":
             planner.validate_plan_task(db, user.id, item)
-            study_minutes[item.day_date] = (
-                study_minutes.get(item.day_date, 0) + seconds / 60
-            )
-            if (
-                study_minutes[item.day_date]
-                > plan.goals.get("maxStudyHoursPerDay", 4) * 60
-            ):
-                raise Problem(
-                    422, "Tổng thời gian công việc được chọn vượt giới hạn ngày."
-                )
         elif item.kind == "workout":
             fitness.validate_plan_workout(db, item)
         else:
+            seconds = (item.end_at - item.start_at).total_seconds()
             if seconds < 60 or seconds % 60:
                 raise Problem(
                     422, "Thời lượng bữa dự kiến phải là số phút nguyên dương."
                 )
             nutrition.validate_plan_meal(db, user.id, item.payload.items)
+    validate_study_limit(
+        (*accepted, *items), zone, plan.goals.get("maxStudyHoursPerDay", 4)
+    )
 
 
 def check_context(plan, context):
@@ -645,24 +659,10 @@ def accept_plan(
             raise Problem(422, "itemIds phải thuộc kế hoạch này và chưa được nhận.")
     if not selected:
         raise Problem(409, "Không còn mục chưa nhận.")
-    validate_items(db, user, plan, selected)
-    # Existing accepted task slots count toward this plan's daily study limit too.
-    task_minutes = {}
-    workout_days = set()
+    accepted = [i for i in output.items if i.accepted]
+    validate_items(db, user, plan, selected, accepted=accepted)
     selected_ids = {i.id for i in selected}
-    for item in output.items:
-        if item.accepted or item.id in selected_ids:
-            if item.kind == "task":
-                task_minutes[item.day_date] = (
-                    task_minutes.get(item.day_date, 0)
-                    + (item.end_at - item.start_at).total_seconds() / 60
-                )
-            if item.kind == "workout":
-                workout_days.add(item.day_date)
-    if any(
-        m > plan.goals.get("maxStudyHoursPerDay", 4) * 60 for m in task_minutes.values()
-    ):
-        raise Problem(422, "Tổng thời gian công việc đã nhận vượt giới hạn ngày.")
+    workout_days = {i.day_date for i in (*accepted, *selected) if i.kind == "workout"}
     if len(workout_days) > plan.goals["workoutDaysPerWeek"]:
         raise Problem(422, "Số ngày tập được chọn vượt mục tiêu tuần.")
     resources = []

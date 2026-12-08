@@ -13,6 +13,7 @@ from app.models import (
     PlannedMeal,
     PlanningContext,
     Task,
+    User,
     WeekPlan,
     WorkoutSession,
     WorkoutSet,
@@ -392,6 +393,109 @@ def test_import_preconditions_conflicts_adjacency_and_task_deadline(client, auth
         result.text
     )  # adjacent [start,end) slots are legal
     assert accept(client, auth, fresh, etag=result.headers["etag"]).status_code == 200
+
+
+def study_slot(day, start, end):
+    return {
+        "kind": "task",
+        "title": "Study",
+        "dayDate": day,
+        "startAt": start,
+        "endAt": end,
+        "payload": {"priority": "medium", "estimateMinutes": 30},
+    }
+
+
+def overnight_slots():
+    return [
+        study_slot("2026-12-07", "2026-12-07T16:30:00Z", "2026-12-07T20:30:00Z"),
+        study_slot("2026-12-08", "2026-12-07T20:30:00Z", "2026-12-08T00:30:00Z"),
+    ]
+
+
+def import_slots(client, auth, plan, items):
+    return client.post(
+        plan.headers["location"] + ":import",
+        headers={**auth, "If-Match": plan.headers["etag"]},
+        json={"items": items},
+    )
+
+
+def test_import_counts_overnight_study_on_both_local_days(client, auth):
+    plan = draft(
+        client,
+        auth,
+        mode="byoai-export",
+        goals={**REQUEST["goals"], "maxStudyHoursPerDay": 7},
+    )
+    slots = overnight_slots()  # Two four-hour slots, 7.5 hours on Tuesday in Vietnam.
+    rejected = import_slots(client, auth, plan, slots)
+    assert rejected.status_code == 422, rejected.text
+    assert client.get(plan.headers["location"], headers=auth).json() == plan.json()
+
+    slots[1]["endAt"] = "2026-12-08T00:00:00Z"  # Exactly seven Tuesday hours.
+    imported = import_slots(client, auth, plan, slots)
+    assert imported.status_code == 200, imported.text
+    confirmed = accept(client, auth, plan, etag=imported.headers["etag"])
+    assert confirmed.status_code == 200, confirmed.text
+
+
+def test_partial_accept_counts_accepted_overnight_study(client, auth, db):
+    plan = draft(
+        client,
+        auth,
+        mode="byoai-export",
+        goals={**REQUEST["goals"], "maxStudyHoursPerDay": 8},
+    )
+    imported = import_slots(client, auth, plan, overnight_slots())
+    assert imported.status_code == 200, imported.text
+    # Simulate an existing draft saved by the old per-start-day check at a 7h limit.
+    stored = db.get(WeekPlan, UUID(plan.json()["id"]))
+    stored.goals = {**stored.goals, "maxStudyHoursPerDay": 7}
+    db.commit()
+
+    first_id, second_id = [item["id"] for item in imported.json()["items"]]
+    first = accept(
+        client,
+        auth,
+        plan,
+        {"acceptAll": False, "itemIds": [first_id]},
+        etag=imported.headers["etag"],
+    )
+    assert first.status_code == 200, first.text
+    rejected = accept(
+        client,
+        auth,
+        plan,
+        {"acceptAll": False, "itemIds": [second_id]},
+        key="second-slot",
+        etag=first.headers["etag"],
+    )
+    assert rejected.status_code == 422, rejected.text
+    current = client.get(plan.headers["location"], headers=auth)
+    assert current.headers["etag"] == first.headers["etag"]
+    assert current.json()["status"] == "partially_accepted"
+    assert [item["accepted"] for item in current.json()["items"]] == [True, False]
+    assert count(db, Event) == count(db, IdempotencyRecord) == 1
+
+
+def test_overnight_study_uses_elapsed_time_across_dst(client, auth, db):
+    user_id = UUID(client.get("/api/v1/users/me", headers=auth).json()["id"])
+    db.get(User, user_id).timezone = "America/New_York"
+    db.commit()
+    plan = draft(
+        client,
+        auth,
+        mode="byoai-export",
+        weekStart="2026-03-02",
+        goals={**REQUEST["goals"], "maxStudyHoursPerDay": 3},
+    )
+    # Sat 23:30 to Sun 04:00 local. Spring-forward leaves three elapsed Sunday hours.
+    slot = study_slot("2026-03-07", "2026-03-08T04:30:00Z", "2026-03-08T08:00:00Z")
+    imported = import_slots(client, auth, plan, [slot])
+    assert imported.status_code == 200, imported.text
+    confirmed = accept(client, auth, plan, etag=imported.headers["etag"])
+    assert confirmed.status_code == 200, confirmed.text
 
 
 def test_fault_after_domain_insert_and_replay_insert_rolls_back_everything(
