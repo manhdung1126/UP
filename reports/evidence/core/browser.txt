@@ -1,0 +1,34 @@
+{
+  "checks": [
+    "Register 201, login 200, /users/me 200; no automatic sign-in after registration.",
+    "Task create/edit/delete with ETag, linked Event create and local-day filter pass.",
+    "Fitness create session → add 10×20kg set → server volume 200kg → complete; set form hides.",
+    "Nutrition: profile saved → target 2565kcal from server; 1.5 portions chicken → meal total 248kcal.",
+    "WeekPlan POST+GET stores Mock draft and BYOAI prompt; import and confirmation controls available.",
+    "BYOAI malformed JSON → valid import → confirm; lost committed response retries with the same key and no duplicate.",
+    "Partial accept creates one planned meal; cancel reject leaves state; confirmed reject preserves accepted resource link.",
+    "Full mock accept creates four refs; planned workout opens, starts explicitly, and completes without invented sets.",
+    "Concurrent plan version change produces visible 412; reload reconciles the rejected state.",
+    "Reload requires login; saved task, completed session, meal and draft persist; refresh rotation succeeds through UI.",
+    "390px mobile: all four tabs remain within viewport; screenshots captured.",
+    "Logout clears private list contents and linked task options from DOM."
+  ],
+  "errors": [
+    {
+      "type": "console",
+      "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:8000/api/v1/nutrition-profile"
+    },
+    {
+      "type": "console",
+      "message": "Failed to load resource: net::ERR_FAILED",
+      "url": "http://127.0.0.1:8000/api/v1/week-plans/f12e8dab-a707-4e37-82f9-262eadfd7d4f:accept"
+    },
+    {
+      "type": "console",
+      "message": "Failed to load resource: the server responded with a status of 412 (Precondition Failed)",
+      "url": "http://127.0.0.1:8000/api/v1/week-plans/28e3fbbe-0cce-4127-97a2-f4c1e2dae18d:accept"
+    }
+  ],
+  "apiRequests": 104
+}

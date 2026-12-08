@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "UP API",
-    "version": "1.1.0-week13",
-    "description": "API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.\n\nQuy ước chung (xem `docs` của dự án):\n- Lỗi dùng RFC 7807 (`application/problem+json`).\n- Danh sách dùng `page`, `size`, `sort`; trả `items`, `page`, `size`, `total`.\n- Cập nhật dùng `ETag` ở GET và `If-Match` ở PATCH/PUT.\n- Xác thực bằng JWT Bearer. Tài nguyên của người khác trả 404.\n- Phiên bản nằm trong đường dẫn (`/api/v1`).\n\nHợp đồng viết tay là nguồn sự thật; OpenAPI do FastAPI sinh phải được đối chiếu\n(lỗi RFC 7807, alias camelCase, mã HTTP, ETag, security).\n\nCấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,\nphần dùng chung trong `components.yaml`.\n\nBản làm việc Tuần 13: Course Core có 32 operation; runtime Tuần 13 có 29 operation.\nBa action WeekPlan accept/import/reject được đánh dấu planned và dành cho Tuần 14.\nSố operation trong spec không chứng minh tiến độ runtime.\n"
+    "version": "1.2.0-core",
+    "description": "API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.\n\nQuy ước chung (xem `docs` của dự án):\n- Lỗi dùng RFC 7807 (`application/problem+json`).\n- Danh sách dùng `page`, `size`, `sort`; trả `items`, `page`, `size`, `total`.\n- Cập nhật dùng `ETag` ở GET và `If-Match` ở PATCH/PUT.\n- Xác thực bằng JWT Bearer. Tài nguyên của người khác trả 404.\n- Phiên bản nằm trong đường dẫn (`/api/v1`).\n\nHợp đồng viết tay là nguồn sự thật; OpenAPI do FastAPI sinh phải được đối chiếu\n(lỗi RFC 7807, alias camelCase, mã HTTP, ETag, security).\n\nCấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,\nphần dùng chung trong `components.yaml`.\n\nCourse Core có 32 operation được triển khai, gồm WeekPlan import/accept/reject.\nBody JSON tối đa 256 KiB; nhận kế hoạch dùng If-Match và Idempotency-Key.\nSố operation trong spec không chứng minh tiến độ runtime.\n"
   },
   "servers": [
     {
@@ -109,6 +109,9 @@
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
           "422": {
             "$ref": "#/components/responses/ValidationError"
           }
@@ -147,6 +150,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
@@ -189,6 +195,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           }
         }
       }
@@ -349,6 +358,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
           "422": {
             "$ref": "#/components/responses/ValidationError"
           }
@@ -444,6 +456,9 @@
           },
           "412": {
             "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
@@ -609,6 +624,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
@@ -874,6 +892,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
           "422": {
             "$ref": "#/components/responses/ValidationError"
           }
@@ -1000,6 +1021,9 @@
           "412": {
             "$ref": "#/components/responses/PreconditionFailed"
           },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
           "422": {
             "$ref": "#/components/responses/ValidationError"
           },
@@ -1085,6 +1109,9 @@
           },
           "412": {
             "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
@@ -1328,6 +1355,9 @@
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
           "422": {
             "$ref": "#/components/responses/ValidationError"
           }
@@ -1416,6 +1446,9 @@
           },
           "412": {
             "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
@@ -1526,6 +1559,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
@@ -1684,7 +1720,7 @@
         ],
         "operationId": "acceptWeekPlan",
         "summary": "Nhận bản nháp kịch bản tuần đã kiểm tra",
-        "description": "Course Core Tuần14, chưa được triển khai ở Tuần13. draft/partially_accepted với If-Match + Idempotency-Key. Nhận tất cả mục chưa nhận hoặc danh sách itemIds unique, không trộn acceptAll=true và itemIds. Lock PlanningContext trước plan/resource; kiểm owner/version/revision và toàn bộ tổ hợp được chọn. Task mới → Task + Event, taskId cũ → Event; workout → planned WorkoutSession + snapshot; meal → PlannedMeal. Không tạo WorkoutSet/MealLog giả. Ghi refs, trạng thái, version, revision và replay response trong cùng UoW. Retry exact trả kết quả cũ; key đổi body/If-Match trả 422; stale context/state trả 409. Partial accept cập nhật revision của plan để có thể nhận tiếp.",
+        "description": "Course Core, đã triển khai luồng xác nhận đồng bộ. draft/partially_accepted với If-Match + Idempotency-Key. Nhận tất cả mục chưa nhận hoặc danh sách itemIds unique, không trộn acceptAll=true và itemIds. Lock PlanningContext trước plan/resource; kiểm owner/version/revision và toàn bộ tổ hợp được chọn. Task mới → Task + Event, taskId cũ → Event; workout → planned WorkoutSession + snapshot; meal → PlannedMeal. Không tạo WorkoutSet/MealLog giả. Ghi refs, trạng thái, version, revision và replay response trong cùng UoW. Retry exact trả kết quả cũ; key đổi body/If-Match trả 422; stale context/state trả 409. Partial accept cập nhật revision của plan để có thể nhận tiếp.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -1769,6 +1805,9 @@
           "412": {
             "$ref": "#/components/responses/PreconditionFailed"
           },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
           "422": {
             "description": "Dữ liệu không hợp lệ hoặc mục được chọn vi phạm ràng buộc (ví dụ trùng giờ với lịch hiện tại).",
             "content": {
@@ -1796,7 +1835,7 @@
             "$ref": "#/components/responses/PreconditionRequired"
           }
         },
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-delivery-week": 14
       }
     },
@@ -1964,7 +2003,7 @@
         "operationId": "importWeekPlan",
         "summary": "Nhập JSON vào draft BYOAI (Tuần14)",
         "description": "Chỉ awaiting-input. Validate typed items, khoảng thời gian, contextRevision, UUID catalog/private ownership và ràng buộc. Server cấp item IDs, accepted=false, chuyển draft và tăng version cùng giao dịch. Không tạo cam kết domain hoặc actuals; lỗi rollback toàn bộ.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-delivery-week": 14,
         "parameters": [
           {
@@ -2009,6 +2048,9 @@
           "412": {
             "$ref": "#/components/responses/PreconditionFailed"
           },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
           "422": {
             "$ref": "#/components/responses/ValidationError"
           },
@@ -2038,7 +2080,7 @@
         "operationId": "rejectWeekPlan",
         "summary": "Từ chối phần chưa nhận của draft (Tuần14)",
         "description": "Chỉ awaiting-input/draft/partially_accepted. If-Match bắt buộc. Đánh dấu rejected và tăng version; không undo tài nguyên từ item đã nhận. Không chấp nhận plan đã nhận hết hoặc đã rejected.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-delivery-week": 14,
         "parameters": [
           {
@@ -2072,6 +2114,9 @@
           },
           "412": {
             "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
@@ -3795,6 +3840,7 @@
           "exercises": {
             "type": "array",
             "minItems": 1,
+            "maxItems": 50,
             "items": {
               "$ref": "#/components/schemas/PlannedWorkoutExercise"
             }
@@ -3967,7 +4013,7 @@
       },
       "WeekPlan": {
         "type": "object",
-        "description": "Draft đã lưu. Week13 chỉ tạo/đọc draft mock hoặc awaiting-input BYOAI; GET không sinh kế hoạch, đổi state hay version. Vòng đời Course Core Tuần14: awaiting-input → draft → accepted/partially_accepted/rejected. Chỉ accept mới tạo Task/Event, planned WorkoutSession và PlannedMeal; không tạo WorkoutSet hoặc MealLog giả.",
+        "description": "Draft đã lưu. Mock tạo draft, BYOAI export tạo awaiting-input. GET không sinh kế hoạch, đổi state hay version. Vòng đời Course Core: awaiting-input → draft → accepted/partially_accepted/rejected. Chỉ accept mới tạo Task/Event, planned WorkoutSession và PlannedMeal; không tạo WorkoutSet hoặc MealLog giả.",
         "required": [
           "id",
           "weekStart",
@@ -4096,6 +4142,7 @@
               "itemIds": {
                 "type": "array",
                 "minItems": 1,
+                "maxItems": 200,
                 "uniqueItems": true,
                 "items": {
                   "type": "string",
@@ -4233,6 +4280,7 @@
           "items": {
             "type": "array",
             "minItems": 1,
+            "maxItems": 200,
             "items": {
               "$ref": "#/components/schemas/WeekPlanProposalItem"
             }
@@ -4253,6 +4301,16 @@
               "title": "Xung đột",
               "status": 409,
               "detail": "Tài nguyên đã ở trạng thái này."
+            }
+          }
+        }
+      },
+      "PayloadTooLarge": {
+        "description": "Nội dung yêu cầu vượt giới hạn 256 KiB.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
             }
           }
         }

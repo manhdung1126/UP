@@ -85,6 +85,26 @@ textarea {
 textarea {
   resize: vertical;
 }
+.plan-selection {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.plan-selection input {
+  width: 22px;
+  min-height: 22px;
+  flex: 0 0 22px;
+}
+.resource-links, .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.saved-resource {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
 input::placeholder,
 textarea::placeholder {
   color: #899087;
@@ -180,9 +200,6 @@ p {
   border-radius: 30px;
   padding: 7px 12px;
   white-space: nowrap;
-}
-#guest-badge {
-  margin-left: auto;
 }
 .auth-layout {
   max-width: 1130px;
@@ -355,19 +372,6 @@ p {
   margin: 48px 13px 0;
   font-size: 11px;
   color: #66745e;
-}
-.side-note p {
-  margin: 8px 0 15px;
-  font-size: 11px;
-  color: #8a9483;
-}
-.live-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #78a475;
-  margin-right: 5px;
 }
 .content {
   padding: 36px 38px 0;
@@ -718,9 +722,11 @@ footer {
   padding: 12px;
   z-index: 10;
   background: #fff;
+  clip-path: inset(100%);
 }
 .skip-link:focus {
   top: 10px;
+  clip-path: none;
 }
 .sr-only {
   position: absolute;

@@ -2,57 +2,59 @@
 
 UP là API và web app quản lý cá nhân (công việc, tập luyện, dinh dưỡng, kịch bản tuần do AI đề xuất). Dự án nhóm môn Kiến trúc hướng dịch vụ (SOA). Hướng kỹ thuật: FastAPI, PostgreSQL, BYOAI (Bring Your Own AI), thiết kế hợp đồng OpenAPI trước.
 
-Bản làm việc Tuần 13 có FastAPI, PostgreSQL, migration/seed và frontend dùng API thật. Runtime triển khai 29 operation. Hợp đồng Course Core có 32 operation, gồm ba action WeekPlan dành cho Tuần 14.
+Course Core hiện có **32 operation được triển khai**, gồm WeekPlan mock/BYOAI export-import, accept toàn bộ/từng phần và reject. Xem [báo cáo nghiệm thu Core](reports/report-core.md), [kịch bản demo](reports/demo-core.txt), [Postman WeekPlan](reports/UP-core.postman_collection.json) và [bản bàn giao](reports/release-core.md). Bản chạy hiện tại dùng FastAPI, PostgreSQL và frontend trong `frontend/`.
 
-## Tài liệu báo cáo tuần 12 và tuần 13
-
-- [Slide tuần 12](reports/slides/UP-slide-T12.pdf).
-- [Slide tuần 13 PDF](reports/slides/UP-slide-T13.pdf) và [PowerPoint chỉnh sửa](reports/slides/UP-slide-T13.pptx), gồm 7 trang.
-- [Giải thích chi tiết đủ 15 slide tuần 12 và tuần 13](reports/giai-thich-slide-T12-T13.md).
-- [Lời thuyết trình 7 trang tuần 13](reports/thuyet-trinh-T13.txt) và [đối chiếu hai tuần](reports/slides/UP-T12-T13-comparison.txt).
-- [Kịch bản demo](reports/demo-T13.txt) và [Postman collection 15 request](reports/UP-week13.postman_collection.json).
-- [Báo cáo tiến độ tuần 13](reports/report-T13.md) và [yêu cầu của giảng viên](reports/requirements/SOA-report-T13.pdf).
-
-Slide và bản giảng phân biệt kết quả thiết kế/mock tuần 12 với backend/database tuần 13. Collection mới đã được đối chiếu code và kiểm tra cú pháp; cần chạy trực tiếp trên máy demo trước khi báo cáo.
-
-## Chạy bản Tuần 13
+## Chạy Course Core với Docker Compose
 
 Cần Docker Desktop đang chạy và Python 3 để tạo cấu hình local. Chạy từ thư mục gốc repository.
 
 ```sh
-cp .env.example .env
-python3 - <<'PYENV'
+python3 - <<'PYENV' && docker compose up --build -d
 from pathlib import Path
+import os
 import secrets
-p = Path('.env')
-values = dict(line.split('=', 1) for line in p.read_text().splitlines() if line and not line.startswith('#'))
-values['UP_DB_PASSWORD'] = values['UP_DB_PASSWORD'] or secrets.token_hex(18)
-values['UP_JWT_SECRET'] = values['UP_JWT_SECRET'] or secrets.token_hex(32)
-p.write_text(''.join(f'{key}={value}\n' for key, value in values.items()))
-p.chmod(0o600)
+
+template = Path('.env.example').read_text()
+config = template.replace('UP_DB_PASSWORD=\n', f'UP_DB_PASSWORD={secrets.token_hex(18)}\n')
+config = config.replace('UP_JWT_SECRET=\n', f'UP_JWT_SECRET={secrets.token_hex(32)}\n')
+os.umask(0o077)
+try:
+    with Path('.env').open('x') as target:
+        target.write(config)
+except FileExistsError:
+    print('Dùng cấu hình .env hiện có.')
 PYENV
-docker compose up --build -d
 ```
 
-Lệnh `cp` dùng cho lần thiết lập đầu tiên. Khi đã có `.env`, giữ cấu hình local để các phiên và database dùng cùng khóa/mật khẩu.
+Lần đầu, lệnh tạo `.env` với mật khẩu database và khóa JWT ngẫu nhiên. Các lần chạy sau dùng lại cấu hình đó.
 
-- Web app tại http://127.0.0.1:8000/.
-- Swagger của API thật tại http://127.0.0.1:8000/docs.
+- Web app tại <http://127.0.0.1:8000/>.
+- Swagger của API thật tại <http://127.0.0.1:8000/docs>.
 - Health/readiness tại `/healthz` và `/ready`.
 - Đăng ký tài khoản rồi đăng nhập. Seed chỉ tạo thư viện bài tập/thực phẩm mẫu. Token đăng nhập giữ trong memory của tab. Sau reload, đăng nhập lại để đọc dữ liệu đã lưu trong PostgreSQL.
 
-Compose tự chạy migration và seed trước khi mở API. PostgreSQL dùng volume `up_data` của project `up-week13`; cổng DB mặc định là localhost 55432. `docker compose stop` giữ dữ liệu. `docker compose logs api` giúp kiểm tra lỗi khởi động. `.env` được Git và Docker build context loại trừ.
+Compose chạy migration đến `head` và seed trước khi mở API. Kiểm tra `/ready` trả `{"status":"ready"}` rồi đăng nhập. PostgreSQL dùng volume `up_data` của project `up-week13`; cổng DB mặc định là localhost 55432. `docker compose stop` giữ dữ liệu. `docker compose logs api` giúp kiểm tra lỗi khởi động. `.env` được Git và Docker build context loại trừ.
 
-## Kiểm thử Tuần 13
+Trong Kế hoạch tuần, tạo draft Mock hoặc xuất prompt BYOAI, nhập JSON và xem trước. Nhận toàn bộ hoặc từng phần để tạo lịch dự kiến. Với bữa dự kiến đã nhận, chọn **Xem Bữa ăn**, nhập thời điểm và các món thực tế rồi bấm **Lưu bữa ăn** để ghi nhật ký có liên kết.
+
+## Chạy native trên Mac Intel
+
+Trong Finder mở `backend/demo`, nhấp đúp `01-start.command`, đợi `SẴN SÀNG`. Swagger để bấm thử API tại `http://127.0.0.1:8000/docs`. `03-database.command` mở giao diện bảng PostgreSQL tại `http://127.0.0.1:8081/`: chọn `workout_sessions` và `workout_sets`, đối chiếu ID với API. `04-stop.command` dừng dịch vụ và giữ dữ liệu.
+
+`02-demo.command` là walkthrough tùy chọn: mỗi Enter gửi một request HTTP thật và hiện lời giải thích. Sau bước 15, dùng tài khoản A được in trong Terminal để đăng nhập giao diện, mở Tập luyện và xem lại buổi tập 500 kg.
+
+Xem [hướng dẫn native và walkthrough Fitness](backend/demo/README.md). Bộ local dùng database riêng `up_week13_demo`, một API worker, cấu hình và dữ liệu giữ trong `.local-demo/` được Git bỏ qua.
+
+## Kiểm thử Course Core
 
 ```sh
 python3.13 -m venv .venv-up
-.venv-up/bin/pip install -r backend/requirements.txt
+.venv-up/bin/pip install -r backend/requirements.lock
 export PYTHONPATH=backend
 .venv-up/bin/python backend/check_contract.py
 ```
 
-Bộ kiểm thử dùng database riêng với tên kết thúc bằng `_test`. Lệnh dưới tạo database này một lần trên dịch vụ DB local.
+Bộ kiểm thử dùng database riêng có tên kết thúc bằng `_test`. Với Compose, tạo database test một lần rồi chạy pytest.
 
 ```sh
 docker compose exec db createdb -U up up_week13_test
@@ -63,19 +65,42 @@ export UP_TEST_DATABASE_URL="postgresql+psycopg://up:${UP_DB_PASSWORD}@127.0.0.1
 .venv-up/bin/pytest backend/tests -q
 ```
 
-Fixture xóa dữ liệu trong database `_test` trước mỗi test. Không dùng URL database demo hoặc database có dữ liệu cá nhân cho kiểm thử. Có test migration upgrade/downgrade, ownership, refresh replay, ETag, ghi đồng thời, rollback sau INSERT, dinh dưỡng snapshot và response thật của cả 29 API.
+Fixture xóa dữ liệu trong database `_test` trước mỗi test. Không dùng URL database demo hoặc database có dữ liệu cá nhân cho kiểm thử. Bộ test kiểm response của cả 32 API, migration, ownership, ETag, ghi đồng thời, replay, rollback và dữ liệu dinh dưỡng.
+
+### Kiểm thử khi chạy native
+
+Sau khi khởi động bộ demo, chạy tuần tự:
+
+```sh
+.venv-up/bin/python backend/run_tests.py --local-demo
+PYTHONPATH=backend .venv-up/bin/python backend/check_contract.py
+npm exec --yes --package=newman@6.2.1 -- newman run reports/UP-core.postman_collection.json
+```
+
+`run_tests.py --local-demo` tạo database riêng `up_core_test`; không chạy test trên `up_week13_demo`. Dependency được pin trong `backend/requirements.lock`; launcher kiểm phiên bản trước khi chạy. Nếu context đã đổi, tạo draft mới; nếu ETag cũ, tải lại plan. Key retry do UI giữ trong memory cho cùng thao tác.
+
+## Cấu trúc repo
+
+```
+backend/    FastAPI, Alembic, kiểm thử PostgreSQL, launcher/demo
+frontend/   HTML, CSS, JavaScript gọi API thật
+api/        OpenAPI (openapi.yaml, paths/, schemas/, components.yaml), Swagger UI
+design/     brief, resource model, ERD, kiến trúc, sơ đồ UC5, backlog
+reports/    báo cáo tiến độ, bằng chứng (reports/evidence/)
+docs/       prototype dữ liệu mẫu trên GitHub Pages
+```
 
 ## Kiến trúc và phạm vi
 
 `backend/app/identity.py`, `planner.py`, `fitness.py`, `nutrition.py`, `plans.py` là các module nghiệp vụ. `common.py` cung cấp transaction theo request, khóa planning context, ETag và Problem Details. Các module dùng cùng transaction; dependency DB commit sau khi xử lý/serialize thành công và rollback khi có lỗi. Khóa context theo user được lấy trước khóa tài nguyên để các writer cùng một user được tuần tự hóa.
 
-PostgreSQL lưu dữ liệu thật. Mock chỉ tạo nội dung draft WeekPlan có nhãn minh họa cho thứ Hai; đây là bước kiểm chứng lưu/đọc draft của Tuần 13. BYOAI export dùng numeric goals, public catalog và time windows, bỏ tên/email/free-text để giảm dữ liệu xuất. Import/accept/reject, Timeline/Rescue và routine/template là phần tiếp theo trong plan.
+PostgreSQL lưu dữ liệu thật. Mock tạo draft WeekPlan có nhãn minh họa cho thứ Hai; người dùng có thể nhận toàn bộ hoặc từng phần qua luồng xác nhận Core. BYOAI export dùng numeric goals, public catalog và time windows, bỏ tên/email/free-text để giảm dữ liệu xuất. Import/accept/reject đã có trong Core; Timeline/Rescue và routine/template là phần tiếp theo có điều kiện trong plan.
 
 Food seed hiện lấy giá trị từ fixture OpenAPI Tuần 12 và ghi rõ nguồn minh họa; `allergenDataKnown=false`. Exercise seed dùng 24 bản ghi ban đầu từ danh mục đã có trong `docs/data`, UUID ổn định và giấy phép được giữ tại `docs/DATA-SOURCES.md`. Hệ số hoạt động, goal ±300 kcal và quy tắc macro là policy demo cần nhóm review. Giới hạn 1200 kcal trong code là policy tham khảo.
 
 Giới hạn tốc độ 30 request/phút cho login/register/tạo draft dùng bộ nhớ của một process. Compose chạy một worker. Trước khi chạy nhiều replica cần thay bằng kho rate-limit dùng chung. Chất lượng bảo mật/hiệu năng toàn hệ thống tiếp tục được kiểm tra theo Tuần 15.
 
-Quyết định kỹ thuật và thay đổi contract nằm trong [ADR-001](design/ADR-001-week13.md). Báo cáo có bằng chứng nằm trong [report-T13.md](reports/report-T13.md). Ownership dưới đây theo phân công của nhóm.
+Xem [ADR-002](design/ADR-002-weekplan-confirmation.md) và [sơ đồ Core](design/core-architecture.mmd). Migration 0002 thêm IdempotencyRecord và refs. Khi rollback code trên database đã có confirmation, giữ schema 0002 để bảo toàn refs và replay.
 
 ## Nhóm và phân công
 
@@ -86,15 +111,6 @@ Quyết định kỹ thuật và thay đổi contract nằm trong [ADR-001](desi
 | Hiếu | nutrition, week-plans, BYOAI | `api/paths/nutrition-plans.yaml`, `design/architecture.svg`, `design/uc5-sequence.svg`, `reports/report-T12.md` |
 
 Mọi thay đổi vào `main` qua Pull Request, người khác duyệt. Kế hoạch đầy đủ: [plan.md](plan.md). Lộ trình dài hạn: [plan-roadmap.md](plan-roadmap.md). Backlog: [design/backlog.md](design/backlog.md).
-
-## Cấu trúc repo
-
-```
-api/        OpenAPI (openapi.yaml, paths/, schemas/, components.yaml), Swagger UI
-design/     brief, resource model, ERD, kiến trúc, sơ đồ UC5, backlog
-reports/    báo cáo tiến độ, bằng chứng (reports/evidence/)
-docs/       prototype frontend hiện có (GitHub Pages)
-```
 
 ## Xem hợp đồng API
 
@@ -117,7 +133,19 @@ Thử mock: `curl -X POST http://127.0.0.1:4010/auth/login -H 'Content-Type: app
 Bằng chứng mock chạy: [Prism khởi động, liệt kê toàn bộ operation gồm `POST /auth/login`, `POST /week-plans`, `POST /week-plans/{id}:accept`](reports/evidence/prism-mock-start.png).
 Kết quả chạy 3 operation demo và ca lỗi 409/422 trên spec của Hiếu: [prism-mock-run.md](reports/evidence/prism-mock-run.md).
 
-
 ## Prototype frontend (`docs/`)
 
 Bản prototype dùng dữ liệu mẫu nằm trong [docs](docs/). Xem [hướng dẫn chạy và kiểm tra](docs/README.md) cùng [nguồn và giấy phép dữ liệu](docs/DATA-SOURCES.md). GitHub Pages: **Settings → Pages → Deploy from a branch**, chọn **main** và **/docs**.
+
+## Tài liệu và bằng chứng lịch sử
+
+- [Slide tuần 12](reports/slides/UP-slide-T12.pdf).
+- [Slide tuần 13 PDF](reports/slides/UP-slide-T13.pdf) và [PowerPoint chỉnh sửa](reports/slides/UP-slide-T13.pptx), gồm 7 trang.
+- [Giải thích chi tiết đủ 15 slide tuần 12 và tuần 13](reports/giai-thich-slide-T12-T13.md).
+- [Lời thuyết trình 7 trang tuần 13](reports/thuyet-trinh-T13.txt) và [đối chiếu hai tuần](reports/slides/UP-T12-T13-comparison.txt).
+- [Kịch bản demo](reports/demo-T13.txt) và [Postman collection 15 request](reports/UP-week13.postman_collection.json).
+- [Báo cáo tiến độ tuần 13](reports/report-T13.md) và [yêu cầu của giảng viên](reports/requirements/SOA-report-T13.pdf).
+
+Slide và bản giảng phân biệt kết quả thiết kế/mock tuần 12 với backend/database tuần 13. Collection đã chạy trực tiếp trên Mac với PostgreSQL 17.7: 15 request và 26 assertion đạt. [Bộ demo từng bước](backend/demo/README.md) có nút khởi động, nhấn Enter gửi từng request, xem database và dừng dịch vụ; dùng được trên Mac Intel không có Docker.
+
+[Báo cáo Core ngày 06/12](reports/report-core.md) ghi bằng chứng cho checklist C00–C05 và Q01–Q04, gồm [Backend/Docker CI](https://github.com/manhdung1126/UP/actions/runs/47666198122), [OpenAPI CI](https://github.com/manhdung1126/UP/actions/runs/47666198196) và [slide Core](reports/slides/UP-core.pdf). Xem thêm [ADR-001 Tuần 13](design/ADR-001-week13.md) và [bằng chứng demo native Tuần 13](reports/evidence/week13/mac-demo/summary.json).

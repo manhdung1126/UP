@@ -1,0 +1,88 @@
+{
+  "checkedAt": "2026-12-06T15:29:18.729306+00:00",
+  "version": "1.2.0-core",
+  "completedMandatory": [
+    "C00",
+    "C01",
+    "C02",
+    "C03",
+    "C04",
+    "C05",
+    "Q01",
+    "Q02",
+    "Q03",
+    "Q04"
+  ],
+  "pytest": {
+    "passed": 67,
+    "warningCount": 1,
+    "seconds": 53.59,
+    "separateMigrationRerunPassed": 1,
+    "note": "Migration rerun is the same test, not an extra unique test."
+  },
+  "contract": {
+    "operations": 32,
+    "runtime": 32,
+    "planned": 0,
+    "differencesWithinChecker": 0
+  },
+  "newman": {
+    "coreRequests": 12,
+    "coreAssertions": 22,
+    "fitnessRequests": 15,
+    "fitnessAssertions": 26,
+    "failures": 0
+  },
+  "prismMock": {
+    "passed": 21
+  },
+  "ui": {
+    "checks": 12,
+    "apiRequests": 104,
+    "desktopWidth": 1440,
+    "mobileWidth": 390
+  },
+  "persistence": {
+    "sameResourceURIs": 8,
+    "allOriginalCountsPreserved": true
+  },
+  "dependencyAudit": {
+    "beforeAdvisoryEntries": 34,
+    "afterAdvisoryEntries": 0,
+    "note": "Entries can contain duplicate advisory aliases."
+  },
+  "benchmark": "benchmark.json; short serial paced HTTP protocol, not a saturation benchmark",
+  "localApiReady": true,
+  "newCloudCIExecuted": true,
+  "dockerExecuted": true,
+  "documentationRelativeLinks": {
+    "passed": true,
+    "checked": 89
+  },
+  "completionScope": "Technical implementation, validation and handoff. Human approval and publication gates tracked separately.",
+  "cloudCI": {
+    "evidence": "cloud-ci.json",
+    "runtimeCommit": "c3744d5da1aec87e112c365cd90d228044720be0",
+    "backend": "https://github.com/manhdung1126/UP/actions/runs/47666198122",
+    "openapi": "https://github.com/manhdung1126/UP/actions/runs/47666198196",
+    "pytestPassed": 67,
+    "pytestWarnings": 1,
+    "pytestSeconds": 26.49,
+    "dockerPersistedResourcesWithSameHash": 5,
+    "note": "Fresh Linux checkout. Same 67 tests as local, not 134 unique tests. Later presentation/document commits do not change runtime."
+  },
+  "presentation": {
+    "pptx": "../../slides/UP-core.pptx",
+    "pdf": "../../slides/UP-core.pdf",
+    "pageCount": 8,
+    "visualReview": "passed",
+    "evidence": "slides-render.json"
+  },
+  "humanReleaseGates": [
+    "Group/instructor ADR and content approval",
+    "Actual individual contribution evidence",
+    "Target-host acceptance/backup restore and ARM64 only if required",
+    "Repository review/merge and release tag after approvals"
+  ],
+  "deliveryBranch": "codex/core-delivery"
+}

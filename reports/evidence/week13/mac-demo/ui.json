@@ -1,0 +1,104 @@
+{
+  "checkedAt": "2026-12-02T04:35:18.302Z",
+  "browser": "150.0.7871.125",
+  "sessionId": "31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+  "checks": [
+    "Swagger loads all 29 implemented operations from live backend, using local assets.",
+    "Login A and read the exact API-demo session: completed, 500kg, add-set form hidden.",
+    "Reload requires a fresh login; same session and volume persist.",
+    "390px layout does not overflow horizontally."
+  ],
+  "errors": [],
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+      "status": 200
+    }
+  ]
+}

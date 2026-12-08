@@ -1,0 +1,71 @@
+{
+  "checkedAt": "2026-12-06T14:41:08.611968+00:00",
+  "machine": {
+    "platform": "macOS-12.7.4-x86_64-i386-64bit-Mach-O",
+    "architecture": "x86_64",
+    "logicalCPUs": 4,
+    "python": "3.13.12"
+  },
+  "protocol": {
+    "caseSeconds": 5,
+    "repetitions": 1,
+    "concurrency": 1,
+    "apiWorkers": 1,
+    "clientPacingSeconds": 0.5,
+    "database": "up_benchmark_test",
+    "datasetPerUser": {
+      "tasks": 10,
+      "exerciseCatalog": 24,
+      "foodCatalog": 2
+    },
+    "niceRequestedByScript": 10,
+    "launcherNice": 10,
+    "effectiveNice": 19,
+    "priorityNote": "The recorded command applied nice 10 and the script requested an additional 10; this macOS launch sequence was checked to clamp to 19."
+  },
+  "scope": "Short paced loopback HTTP measurements, not saturation, production capacity or the plan's longer benchmark protocol. No before/after comparison because no performance optimization is claimed.",
+  "cases": [
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks?page=1&size=20",
+      "samples": 10,
+      "elapsedSeconds": 5.09,
+      "p50Ms": 18.68,
+      "p95Ms": 141.19,
+      "throughputRequestsPerSecond": 1.96,
+      "statusCounts": {
+        "200": 10
+      },
+      "errorRate": 0.0,
+      "expected409or412": 0
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/week-plans/44f5d4b5-7b5b-4226-9f90-b1929a7813a8",
+      "samples": 10,
+      "elapsedSeconds": 5.12,
+      "p50Ms": 22.0,
+      "p95Ms": 509.85,
+      "throughputRequestsPerSecond": 1.95,
+      "statusCounts": {
+        "200": 10
+      },
+      "errorRate": 0.0,
+      "expected409or412": 0
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/week-plans",
+      "samples": 10,
+      "elapsedSeconds": 5.04,
+      "p50Ms": 49.3,
+      "p95Ms": 245.91,
+      "throughputRequestsPerSecond": 1.99,
+      "statusCounts": {
+        "201": 10
+      },
+      "errorRate": 0.0,
+      "expected409or412": 0
+    }
+  ]
+}

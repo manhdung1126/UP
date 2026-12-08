@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -8,9 +8,10 @@ from pydantic import AwareDatetime, Field, model_validator
 from sqlalchemy import func, select
 
 from .common import (
-    APIModel,
     DB,
+    APIModel,
     Problem,
+    aware,
     bump_context,
     check_version,
     etag,
@@ -23,6 +24,86 @@ from .identity import Current
 from .models import Event, Task, now
 
 router = APIRouter(tags=["planner"])
+
+
+def planning_context(db, user_id, start, end):
+    """Called under the user's context lock; expose only scheduling constraints."""
+    events = db.scalars(
+        select(Event).where(
+            Event.user_id == user_id, Event.start_at < end, Event.end_at > start
+        )
+    ).all()
+    tasks = db.scalars(
+        select(Task)
+        .where(
+            Task.user_id == user_id, Task.deleted_at.is_(None), Task.status != "done"
+        )
+        .order_by(Task.id)
+    ).all()
+    return {
+        "busyWindows": [
+            {
+                "startAt": aware(e.start_at).isoformat(),
+                "endAt": aware(e.end_at).isoformat(),
+            }
+            for e in events
+        ],
+        "openTaskConstraints": [
+            {
+                "taskId": str(t.id),
+                "estimateMinutes": t.estimate_minutes,
+                "dueAt": aware(t.due_at).isoformat() if t.due_at else None,
+            }
+            for t in tasks
+        ],
+    }
+
+
+def validate_plan_task(db, user_id, item):
+    minutes = (item.end_at - item.start_at).total_seconds() / 60
+    if item.payload.estimate_minutes > minutes:
+        raise Problem(422, "Khung giờ công việc ngắn hơn estimateMinutes.")
+    task_id = item.payload.task_id
+    if task_id is not None:
+        task = db.scalar(
+            select(Task).where(
+                Task.id == task_id, Task.user_id == user_id, Task.deleted_at.is_(None)
+            )
+        )
+        if task is None or task.status == "done":
+            raise Problem(422, "Task tham chiếu không khả dụng cho kế hoạch này.")
+        if task.due_at and item.end_at > task.due_at:
+            raise Problem(422, "Lịch công việc vượt deadline.")
+
+
+def create_plan_task_event(db, user_id, item):
+    """Caller owns the context lock and transaction; never commits here."""
+    validate_plan_task(db, user_id, item)
+    refs = []
+    task_id = item.payload.task_id
+    if task_id is None:
+        task = Task(
+            user_id=user_id,
+            title=item.title,
+            priority=item.payload.priority,
+            estimate_minutes=item.payload.estimate_minutes,
+        )
+        db.add(task)
+        db.flush()
+        task_id = task.id
+        refs.append((task.id, f"/api/v1/tasks/{task.id}"))
+    event = Event(
+        user_id=user_id,
+        title=item.title,
+        category="week-plan",
+        task_id=task_id,
+        start_at=item.start_at,
+        end_at=item.end_at,
+    )
+    db.add(event)
+    db.flush()
+    refs.append((event.id, f"/api/v1/events/{event.id}"))
+    return refs
 
 
 class TaskCreate(APIModel):
@@ -246,12 +327,10 @@ def list_events(
     query = select(Event).where(Event.user_id == user.id)
     if local_date:
         zone = ZoneInfo(user.timezone)
-        day_start = datetime.combine(local_date, time.min, zone).astimezone(
-            timezone.utc
-        )
+        day_start = datetime.combine(local_date, time.min, zone).astimezone(UTC)
         day_end = datetime.combine(
             local_date + timedelta(days=1), time.min, zone
-        ).astimezone(timezone.utc)
+        ).astimezone(UTC)
         query = query.where(Event.end_at > day_start, Event.start_at < day_end)
     if from_:
         query = query.where(Event.end_at > from_)

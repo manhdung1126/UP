@@ -1,13 +1,13 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from fastapi.testclient import TestClient
-from sqlalchemy import func, select
-
+import pytest
 from app.fitness import create_planned_session
-from app.models import Exercise, PlanningContext, WorkoutSet
+from app.models import Exercise, PlanningContext, WorkoutSession, WorkoutSet
 from app.seed import EXERCISE_ID, seed
+from fastapi.testclient import TestClient
+from sqlalchemy import event, func, select
 
 
 def credentials(client):
@@ -34,6 +34,29 @@ def start_session(client, auth, **extra):
     )
     assert response.status_code == 201, response.text
     return response
+
+
+def read_while_committing(client, path, auth, parent, write):
+    """Commit a competing API write after the reader's parent SELECT runs."""
+    engine = client.app.state.engine
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        writer = None
+
+        def after_select(conn, cursor, statement, parameters, context, many):
+            nonlocal writer
+            compiled = getattr(context.compiled, "statement", None)
+            columns = getattr(compiled, "column_descriptions", ())
+            if writer is None and any(column["type"] is parent for column in columns):
+                writer = pool.submit(write)
+                writer.result(timeout=10)
+
+        event.listen(engine, "after_cursor_execute", after_select)
+        try:
+            response = client.get(path, headers=auth)
+        finally:
+            event.remove(engine, "after_cursor_execute", after_select)
+        assert writer is not None, "Reader did not select the parent"
+        return response, writer.result()
 
 
 def test_auth_refresh_replay_revokes_whole_family(client):
@@ -204,6 +227,76 @@ def test_parallel_set_writes_have_one_winner(client, auth, db):
     assert client.get(location, headers=auth).json()["totalVolumeKg"] == 500
 
 
+@pytest.mark.parametrize("read_list", [False, True], ids=["detail", "list"])
+def test_workout_read_keeps_version_and_sets_in_one_snapshot(client, auth, read_list):
+    created = start_session(client, auth)
+    location = created.headers["location"]
+
+    def write():
+        return client.post(
+            location + "/sets",
+            headers={**auth, "If-Match": '"1"'},
+            json={"exerciseId": str(EXERCISE_ID), "reps": 3, "weightKg": "12.25"},
+        )
+
+    path = "/api/v1/workout-sessions" if read_list else location
+    response, written = read_while_committing(client, path, auth, WorkoutSession, write)
+    assert written.status_code == 201, written.text
+    assert written.headers["etag"] == '"2"'
+    assert response.status_code == 200, response.text
+    if not read_list:
+        assert response.headers["etag"] == '"1"'
+    snapshot = response.json()["items"][0] if read_list else response.json()
+    assert snapshot["version"] == 1
+    assert snapshot["sets"] == []
+    assert snapshot["totalVolumeKg"] == 0
+
+    latest = client.get(path, headers=auth)
+    assert latest.status_code == 200, latest.text
+    if not read_list:
+        assert latest.headers["etag"] == '"2"'
+    snapshot = latest.json()["items"][0] if read_list else latest.json()
+    assert snapshot["version"] == 2
+    assert [item["id"] for item in snapshot["sets"]] == [written.json()["id"]]
+    assert snapshot["totalVolumeKg"] == 36.75
+
+
+def test_workout_list_paginates_sessions_before_sets(client, auth):
+    first = start_session(client, auth)
+    second = start_session(client, auth, startedAt="2026-12-07T23:59:00Z")
+    start_session(client, auth, startedAt="2026-12-08T00:00:00Z")
+    location = first.headers["location"]
+    tag = first.headers["etag"]
+    for reps, weight in [(3, "0.1"), (1, "0.3")]:
+        added = client.post(
+            location + "/sets",
+            headers={**auth, "If-Match": tag},
+            json={"exerciseId": str(EXERCISE_ID), "reps": reps, "weightKg": weight},
+        )
+        assert added.status_code == 201, added.text
+        tag = added.headers["etag"]
+
+    path = (
+        "/api/v1/workout-sessions?size=1&sort=createdAt"
+        "&from=2026-12-07T11:00:00Z&to=2026-12-08T00:00:00Z"
+    )
+    first_page = client.get(path, headers=auth).json()
+    assert first_page["total"] == 2 and len(first_page["items"]) == 1
+    item = first_page["items"][0]
+    assert item["id"] == first.json()["id"]
+    assert [s["setNumber"] for s in item["sets"]] == [1, 2]
+    assert item["totalVolumeKg"] == 0.6
+    second_page = client.get(path + "&page=2", headers=auth).json()
+    assert [s["id"] for s in second_page["items"]] == [second.json()["id"]]
+    assert second_page["items"][0]["sets"] == []
+    assert client.get(path + "&page=3", headers=auth).json() == {
+        "items": [],
+        "page": 3,
+        "size": 1,
+        "total": 2,
+    }
+
+
 def test_planned_snapshot_and_transitions(client, auth, db):
     user_id = UUID(client.get("/api/v1/users/me", headers=auth).json()["id"])
     content = {"exercises": [{"exerciseId": str(EXERCISE_ID), "sets": 3, "reps": 10}]}
@@ -211,7 +304,7 @@ def test_planned_snapshot_and_transitions(client, auth, db):
         db,
         user_id,
         "Dự kiến",
-        datetime(2026, 12, 7, 11, tzinfo=timezone.utc),
+        datetime(2026, 12, 7, 11, tzinfo=UTC),
         60,
         content,
     )
@@ -252,7 +345,7 @@ def test_skip_planned_and_manual_completed_create(client, auth, db):
         db,
         user_id,
         "Dự kiến",
-        datetime(2026, 12, 7, 11, tzinfo=timezone.utc),
+        datetime(2026, 12, 7, 11, tzinfo=UTC),
         60,
         {"exercises": [{"exerciseId": str(EXERCISE_ID), "sets": 3, "reps": 10}]},
     )
@@ -347,9 +440,8 @@ def test_cross_user_private_resources(client, auth):
         ).status_code
         == 404
     )
-    assert (
-        client.get("/api/v1/workout-sessions", headers=other_auth).json()["total"] == 0
-    )
+    private = client.get("/api/v1/workout-sessions", headers=other_auth).json()
+    assert private["total"] == 0 and private["items"] == []
 
 
 def test_timezones_intervals_and_stable_read(client, auth):
@@ -380,9 +472,6 @@ def test_timezones_intervals_and_stable_read(client, auth):
 
 
 def test_database_rolls_back_fault_after_set_insert(client, auth, db):
-    import pytest
-    from sqlalchemy import event
-
     created = start_session(client, auth)
     location = created.headers["location"]
     user_id = UUID(client.get("/api/v1/users/me", headers=auth).json()["id"])

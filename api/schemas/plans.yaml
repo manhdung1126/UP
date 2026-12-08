@@ -1,4 +1,4 @@
-# Course Core contract. Week13 persists mock/BYOAI drafts; accept/import/reject are planned for Week14.
+# Course Core contract: persisted drafts, BYOAI import and transactional confirmation.
 WeekPlanGoals:
   type: object
   additionalProperties: false
@@ -76,6 +76,7 @@ WorkoutPlanPayload:
     exercises:
       type: array
       minItems: 1
+      maxItems: 50
       items:
         $ref: './fitness.yaml#/PlannedWorkoutExercise'
 MealPlanPayload:
@@ -186,8 +187,8 @@ WeekPlanItem:
 WeekPlan:
   type: object
   description: >-
-    Draft đã lưu. Week13 chỉ tạo/đọc draft mock hoặc awaiting-input BYOAI;
-    GET không sinh kế hoạch, đổi state hay version. Vòng đời Course Core Tuần14:
+    Draft đã lưu. Mock tạo draft, BYOAI export tạo awaiting-input.
+    GET không sinh kế hoạch, đổi state hay version. Vòng đời Course Core:
     awaiting-input → draft → accepted/partially_accepted/rejected.
     Chỉ accept mới tạo Task/Event, planned WorkoutSession và PlannedMeal;
     không tạo WorkoutSet hoặc MealLog giả.
@@ -258,6 +259,7 @@ WeekPlanImportRequest:
     items:
       type: array
       minItems: 1
+      maxItems: 200
       items:
         $ref: '#/WeekPlanProposalItem'
 WeekPlanAcceptRequest:
@@ -283,6 +285,7 @@ WeekPlanAcceptRequest:
         itemIds:
           type: array
           minItems: 1
+          maxItems: 200
           uniqueItems: true
           items:
             type: string

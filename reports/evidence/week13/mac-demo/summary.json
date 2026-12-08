@@ -1,0 +1,55 @@
+{
+  "checkedAt": "2026-12-02T11:37:30.098410+07:00",
+  "machine": {
+    "macOS": "12.7.4",
+    "architecture": "x86_64",
+    "python": "3.13.12"
+  },
+  "application": "Week13 existing FastAPI backend; 1 worker; loopback ports 8000/55432",
+  "database": {
+    "engine": "PostgreSQL",
+    "version": "17.7",
+    "migration": "0001",
+    "name": "up_week13_demo",
+    "seed": {
+      "exercises": 24,
+      "foods": 2
+    }
+  },
+  "walkthrough": {
+    "liveRequests": 15,
+    "passed": 15,
+    "evidence": "requests.json"
+  },
+  "postmanCollection": {
+    "runner": "Newman 6.2.1",
+    "requests": 15,
+    "assertions": 26,
+    "failures": 0,
+    "evidence": "newman.txt",
+    "fix": "Renamed top-level const data to sessionBody to avoid sandbox variable collision."
+  },
+  "ui": {
+    "browser": "150.0.7871.125",
+    "checks": [
+      "Swagger loads all 29 implemented operations from live backend, using local assets.",
+      "Login A and read the exact API-demo session: completed, 500kg, add-set form hidden.",
+      "Reload requires a fresh login; same session and volume persist.",
+      "390px layout does not overflow horizontally."
+    ],
+    "apiRequests": 18,
+    "pageErrors": [],
+    "evidence": "ui.json",
+    "screenshot": "fitness-desktop.png"
+  },
+  "persistence": {
+    "action": "Stop and restart both local API and PostgreSQL; fresh login then GET the same saved session ID",
+    "sessionId": "31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+    "sets": 1,
+    "totalVolumeKg": 500.0,
+    "status": "completed",
+    "evidence": "persistence.json",
+    "directSQL": "database.txt"
+  },
+  "scope": "Focused functional demo checks; not a load benchmark; the existing 30 pytest were not rerun."
+}

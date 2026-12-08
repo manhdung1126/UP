@@ -2,8 +2,6 @@ from datetime import datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
-
 from app.models import (
     Event,
     Food,
@@ -15,6 +13,7 @@ from app.models import (
     WeekPlan,
     WorkoutSession,
 )
+from sqlalchemy import func, select
 
 REQUEST = {
     "weekStart": "2026-12-07",
@@ -65,11 +64,14 @@ def test_mock_plan_persists_typed_draft_without_actuals_or_context_bump(
             )
             == 0
         )
-    assert client.post(
-        f"/api/v1/week-plans/{body['id']}:accept",
-        headers=auth,
-        json={"acceptAll": True},
-    ).status_code in {404, 405}
+    assert (
+        client.post(
+            f"/api/v1/week-plans/{body['id']}:accept",
+            headers=auth,
+            json={"acceptAll": True},
+        ).status_code
+        == 400
+    )
 
 
 def test_export_prompt_has_structured_context_without_identity_or_free_text(

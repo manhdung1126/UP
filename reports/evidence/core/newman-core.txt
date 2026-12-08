@@ -1,0 +1,83 @@
+(node:73681) [DEP0176] DeprecationWarning: fs.F_OK is deprecated, use fs.constants.F_OK instead
+(Use `node --trace-deprecation ...` to show where the warning was created)
+newman
+
+UP Course Core WeekPlan
+
+→ 01 Register
+  POST http://127.0.0.1:8000/api/v1/auth/register [201 Created, 435B, 251ms]
+  ✓  HTTP 201
+
+→ 02 Login
+  POST http://127.0.0.1:8000/api/v1/auth/login [200 OK, 733B, 72ms]
+  ✓  HTTP 200
+
+→ 03 Create mock draft
+  POST http://127.0.0.1:8000/api/v1/week-plans [201 Created, 2.25kB, 56ms]
+  ✓  HTTP 201
+  ✓  Three unaccepted proposals
+
+→ 04 Accept all atomically
+  POST http://127.0.0.1:8000/api/v1/week-plans/e618a892-2322-4227-ab4f-58d4ee9fe272:accept [200 OK, 1.16kB, 106ms]
+  ✓  HTTP 200
+  ✓  Three items and four resource refs
+
+→ 05 Replay original request
+  POST http://127.0.0.1:8000/api/v1/week-plans/e618a892-2322-4227-ab4f-58d4ee9fe272:accept [200 OK, 1.16kB, 32ms]
+  ✓  HTTP 200
+  ✓  Exact replay
+
+→ 06 Read confirmed plan
+  GET http://127.0.0.1:8000/api/v1/week-plans/e618a892-2322-4227-ab4f-58d4ee9fe272 [200 OK, 2.93kB, 14ms]
+  ✓  HTTP 200
+  ✓  Accepted items persist refs
+
+→ 07 Planned workout has no fake sets
+  GET http://127.0.0.1:8000/api/v1/workout-sessions/f3609c89-2030-4c71-b5d6-a23ffa9977d2 [200 OK, 734B, 13ms]
+  ✓  HTTP 200
+  ✓  Planned is not actual
+
+→ 08 Planned meal
+  GET http://127.0.0.1:8000/api/v1/planned-meals/3127b395-742a-453b-8d58-e5bf72ecc54f [200 OK, 675B, 13ms]
+  ✓  HTTP 200
+  ✓  Meal remains planned
+
+→ 09 Export BYOAI prompt
+  POST http://127.0.0.1:8000/api/v1/week-plans [201 Created, 4.13kB, 29ms]
+  ✓  HTTP 201
+  ✓  Awaiting user input
+
+→ 10 Import typed JSON
+  POST http://127.0.0.1:8000/api/v1/week-plans/568c7e1e-2e0c-42c0-bcc8-05eb09821eb3:import [200 OK, 4.31kB, 26ms]
+  ✓  HTTP 200
+  ✓  Draft only
+
+→ 11 Reject unaccepted draft
+  POST http://127.0.0.1:8000/api/v1/week-plans/568c7e1e-2e0c-42c0-bcc8-05eb09821eb3:reject [200 OK, 4.32kB, 21ms]
+  ✓  HTTP 200
+  ✓  Rejected
+
+→ 12 Repeated reject is a state conflict
+  POST http://127.0.0.1:8000/api/v1/week-plans/568c7e1e-2e0c-42c0-bcc8-05eb09821eb3:reject [409 Conflict, 479B, 14ms]
+  ✓  HTTP 409
+  ✓  Problem Details
+
+┌─────────────────────────┬───────────────────┬───────────────────┐
+│                         │          executed │            failed │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│              iterations │                 1 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│                requests │                12 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│            test-scripts │                12 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│      prerequest-scripts │                 1 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│              assertions │                22 │                 0 │
+├─────────────────────────┴───────────────────┴───────────────────┤
+│ total run duration: 1104ms                                      │
+├─────────────────────────────────────────────────────────────────┤
+│ total data received: 20.11kB (approx)                           │
+├─────────────────────────────────────────────────────────────────┤
+│ average response time: 53ms [min: 13ms, max: 251ms, s.d.: 65ms] │
+└─────────────────────────────────────────────────────────────────┘

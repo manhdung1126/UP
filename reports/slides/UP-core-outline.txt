@@ -1,0 +1,61 @@
+UP COURSE CORE — NỘI DUNG 8 SLIDE BÀN GIAO
+Phiên bản 1.2.0-core — 06/12/2026
+Nguồn: reports/report-core.md và reports/evidence/core/.
+Có file UP-core.pptx chỉnh sửa và UP-core.pdf render từ chính PPTX bằng LibreOffice trên runner Linux; tám trang được kiểm layout.
+
+SLIDE 1 — Course Core đã có đủ 32 API
+UP quản lý công việc, tập luyện và dinh dưỡng.
+WeekPlan đi từ đề xuất tới lịch dự kiến do người dùng xác nhận.
+Bản giao được kiểm trên Mac Intel và PostgreSQL thật.
+
+SLIDE 2 — WeekPlan hoàn thiện phần còn thiếu của Tuần 13
+Trước: 29 API runtime, chỉ tạo/đọc draft và xuất prompt.
+Hiện tại: 32 API, thêm import, accept toàn bộ/từng phần và reject.
+Frontend cho xem trước, chọn mục và mở tài nguyên đã lưu.
+Mock vẫn là fixture minh họa thứ Hai, chưa phải tối ưu tuần.
+
+SLIDE 3 — Các domain giữ luật nghiệp vụ riêng
+Web/Swagger → REST API v1 → FastAPI modular monolith.
+Identity, Planner, Fitness, Nutrition và WeekPlan Orchestrator.
+Orchestrator gọi service domain, cùng request session và Unit of Work.
+PostgreSQL: 16 bảng; PlanningContext và IdempotencyRecord bảo vệ xác nhận.
+UTC trên đường truyền; kiểm ngày/tuần bằng timezone của user.
+
+SLIDE 4 — Người dùng duyệt trước khi ghi cam kết
+BYOAI export → awaiting-input → import JSON → draft.
+Draft → accept chọn item → partially_accepted hoặc accepted.
+Reject chỉ đóng phần chưa nhận; giữ dữ liệu từ phần đã nhận.
+Task mới tạo Task + Event; Task cũ chỉ thêm Event liên kết.
+Workout/meal chỉ tạo dự kiến; không sinh WorkoutSet hoặc MealLog giả.
+
+SLIDE 5 — Bốn lớp bảo vệ có vai trò riêng
+ETag + If-Match: chống ghi đè phiên bản resource.
+PlanningContext revision: phát hiện dữ liệu nguồn đã đổi.
+Idempotency-Key: retry cùng request trả kết quả cũ, không tạo trùng.
+Transaction ACID: dữ liệu, refs, version/revision và replay cùng commit.
+Khóa context trước resource; không gọi AI/network khi giữ lock.
+
+SLIDE 6 — Kiểm chứng bằng nhiều lớp độc lập
+67 pytest PostgreSQL pass; migration preservation/guard chạy riêng cũng pass.
+Contract 32/32, không có difference trong phạm vi checker.
+Browser: 12 nhóm, 104 request, desktop và mobile 390px.
+Newman: Core 12 request/22 assertion; Fitness 15 request/26 assertion.
+Prism: 21 ca mock; không coi mock là bằng chứng database.
+Restart PostgreSQL/API: 8 URI cùng JSON hash, demo cũ còn nguyên.
+
+SLIDE 7 — Đo ngắn cho biết độ trễ local
+Một client, một worker, 5 giây/case, một lần, 10 mẫu/case.
+GET tasks: p50 18.68 ms, p95 141.19 ms.
+GET week-plan: p50 22.00 ms, p95 509.85 ms.
+POST week-plan: p50 49.30 ms, p95 245.91 ms.
+Không có lỗi; throughput khoảng 2 request/giây gồm pacing 0.5 giây.
+Không suy ra tải bão hòa hoặc kết quả production từ mẫu ngắn này.
+
+SLIDE 8 — Bản giao có thể review và chạy lại
+Demo: backend/demo/01-start.command; app localhost:8000, Swagger /docs.
+Test: backend/run_tests.py --local-demo dùng DB _test riêng.
+Source/lock/migration, hai collection, demo script và evidence được chuẩn bị.
+Docker đã build/confirm/replay/restart trên runner Linux; năm URI giữ cùng hash sau login mới.
+Review ADR và đóng góp từng người; nghiệm thu máy đích được chỉ định trước release.
+Timeline/Rescue, MCP/provider và extensions vẫn ngoài checklist Core.
+Tình trạng PPTX: đã tạo bằng công cụ thay thế theo yêu cầu của Khach; PDF được xuất trực tiếp từ PPTX trên CI.

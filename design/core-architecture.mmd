@@ -1,0 +1,18 @@
+flowchart TD
+  Web[Frontend and Swagger] --> REST[REST API v1]
+  REST --> Identity[Identity]
+  REST --> Planner[Planner]
+  REST --> Fitness[Fitness]
+  REST --> Nutrition[Nutrition]
+  REST --> Plans[WeekPlan Orchestrator]
+  Plans -->|domain service calls| Planner
+  Plans -->|domain service calls| Fitness
+  Plans -->|domain service calls| Nutrition
+  Identity --> UOW[Shared request Unit of Work]
+  Planner --> UOW
+  Fitness --> UOW
+  Nutrition --> UOW
+  Plans --> UOW
+  UOW --> DB[(PostgreSQL)]
+  DB --- Context[PlanningContext revision and locks]
+  DB --- Replay[IdempotencyRecord and item resource refs]

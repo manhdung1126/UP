@@ -137,6 +137,8 @@
           schema:
             $ref: '../schemas/nutrition.yaml#/MealLogCreate'
     responses:
+      '413':
+        $ref: '../components.yaml#/responses/PayloadTooLarge'
       '201':
         description: Đã tạo nhật ký bữa ăn.
         headers:
@@ -201,6 +203,8 @@
           schema:
             $ref: '../schemas/nutrition.yaml#/NutritionProfileInput'
     responses:
+      '413':
+        $ref: '../components.yaml#/responses/PayloadTooLarge'
       '200':
         description: Hồ sơ dinh dưỡng sau khi lưu.
         headers:
@@ -264,6 +268,8 @@
               maxStudyHoursPerDay: 4
               notes: Tối thứ Tư và thứ Sáu rảnh sau 18:00
     responses:
+      '413':
+        $ref: '../components.yaml#/responses/PayloadTooLarge'
       '401':
         $ref: '../components.yaml#/responses/Unauthorized'
       '422':
@@ -408,7 +414,7 @@
     tags: [week-plans]
     operationId: acceptWeekPlan
     summary: Nhận bản nháp kịch bản tuần đã kiểm tra
-    description: Course Core Tuần14, chưa được triển khai ở Tuần13.
+    description: Course Core, đã triển khai luồng xác nhận đồng bộ.
       draft/partially_accepted với If-Match + Idempotency-Key. Nhận tất cả mục
       chưa nhận hoặc danh sách itemIds unique, không trộn acceptAll=true và
       itemIds. Lock PlanningContext trước plan/resource; kiểm
@@ -430,6 +436,8 @@
           example:
             acceptAll: true
     responses:
+      '413':
+        $ref: '../components.yaml#/responses/PayloadTooLarge'
       '200':
         description: Đã nhận bản nháp và tạo các bản ghi nghiệp vụ tương ứng trong transaction.
         content:
@@ -488,7 +496,7 @@
         $ref: ../components.yaml#/responses/BadRequest
       "428":
         $ref: ../components.yaml#/responses/PreconditionRequired
-    x-implementation-status: planned
+    x-implementation-status: implemented
     x-delivery-week: 14
 "/meal-logs/{id}":
   parameters:
@@ -575,7 +583,7 @@
       contextRevision, UUID catalog/private ownership và ràng buộc. Server cấp
       item IDs, accepted=false, chuyển draft và tăng version cùng giao dịch.
       Không tạo cam kết domain hoặc actuals; lỗi rollback toàn bộ.
-    x-implementation-status: planned
+    x-implementation-status: implemented
     x-delivery-week: 14
     parameters:
       - $ref: ../components.yaml#/parameters/IfMatch
@@ -586,6 +594,8 @@
           schema:
             $ref: ../schemas/plans.yaml#/WeekPlanImportRequest
     responses:
+      '413':
+        $ref: '../components.yaml#/responses/PayloadTooLarge'
       "200":
         description: WeekPlan sau thao tác.
         headers:
@@ -625,11 +635,13 @@
     description: Chỉ awaiting-input/draft/partially_accepted. If-Match bắt buộc.
       Đánh dấu rejected và tăng version; không undo tài nguyên từ item đã nhận.
       Không chấp nhận plan đã nhận hết hoặc đã rejected.
-    x-implementation-status: planned
+    x-implementation-status: implemented
     x-delivery-week: 14
     parameters:
       - $ref: ../components.yaml#/parameters/IfMatch
     responses:
+      '413':
+        $ref: '../components.yaml#/responses/PayloadTooLarge'
       "200":
         description: WeekPlan sau thao tác.
         headers:

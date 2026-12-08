@@ -1,5 +1,8 @@
 .git
 .venv
+.venv-up
+.local-demo
+**/.DS_Store
 **/__pycache__
 .env
 web

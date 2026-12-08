@@ -1,25 +1,25 @@
 import json
+import logging
 import os
 import time
-import logging
 from collections import defaultdict, deque
+from pathlib import Path
 from threading import Lock
 from uuid import uuid4
-from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.openapi.utils import get_openapi
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.staticfiles import StaticFiles
+from fastapi.openapi.utils import get_openapi
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 from starlette.exceptions import HTTPException
 
 from . import fitness, identity, nutrition, planner, plans
-from .common import Problem, problem_response
+from .common import Problem, RequestBodyLimit, problem_response
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -31,8 +31,10 @@ def create_app(database_url=None, jwt_secret=None):
         raise RuntimeError("Set UP_DATABASE_URL to a PostgreSQL psycopg URL.")
     if len(jwt_secret) < 32:
         raise RuntimeError("UP_JWT_SECRET must contain at least 32 characters.")
-    app = FastAPI(title="UP API", version="1.1.0-week13", docs_url=None, redoc_url=None)
-    app.state.engine = create_engine(database_url, pool_pre_ping=True)
+    app = FastAPI(title="UP API", version="1.2.0-core", docs_url=None, redoc_url=None)
+    app.state.engine = create_engine(
+        database_url, pool_pre_ping=True, connect_args={"options": "-c timezone=UTC"}
+    )
     app.state.sessions = sessionmaker(app.state.engine, expire_on_commit=False)
     app.state.jwt_secret = jwt_secret
     app.state.dummy_password = identity.password_hash("invalid-password-placeholder")
@@ -68,6 +70,9 @@ def create_app(database_url=None, jwt_secret=None):
                 return result
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        if request.url.path.startswith("/api/v1/"):
+            response.headers["Cache-Control"] = "private, no-store"
         logging.getLogger("up.requests").info(
             "%s %s %s %.1fms %s",
             request.method,
@@ -77,6 +82,8 @@ def create_app(database_url=None, jwt_secret=None):
             request_id,
         )
         return response
+
+    app.add_middleware(RequestBodyLimit)
 
     @app.exception_handler(Problem)
     def problem(request: Request, error: Problem):
@@ -120,7 +127,12 @@ def create_app(database_url=None, jwt_secret=None):
     def ready():
         try:
             with app.state.engine.connect() as connection:
-                connection.execute(text("SELECT 1 FROM users LIMIT 1"))
+                connection.execute(text("SELECT 1 FROM users LIMIT 0"))
+                # Probe both schema changes required from migration 0002.
+                connection.execute(
+                    text("SELECT created_resources FROM week_plan_items LIMIT 0")
+                )
+                connection.execute(text("SELECT id FROM idempotency_records LIMIT 0"))
         except Exception:
             return problem_response(503, "Database chưa sẵn sàng.", "/ready")
         return {"status": "ready"}
@@ -192,6 +204,18 @@ def create_app(database_url=None, jwt_secret=None):
                     operation["operationId"] = source["operationId"]
                 if not relative.startswith("/auth/"):
                     operation["security"] = [{"bearerAuth": []}]
+                if relative.startswith("/week-plans/") and ":" in relative:
+                    # Missing conditional headers have custom 428/400 semantics;
+                    # route defaults let those guards run instead of FastAPI's 422.
+                    for parameter in operation.get("parameters", []):
+                        if parameter["in"] == "header" and parameter["name"] in {
+                            "If-Match",
+                            "Idempotency-Key",
+                        }:
+                            parameter["required"] = True
+                            parameter["schema"] = {"type": "string"}
+                            if parameter["name"] == "Idempotency-Key":
+                                parameter["schema"].update(minLength=1, maxLength=128)
                 for status in [
                     "400",
                     "401",
@@ -199,6 +223,7 @@ def create_app(database_url=None, jwt_secret=None):
                     "404",
                     "409",
                     "412",
+                    "413",
                     "422",
                     "428",
                     "429",

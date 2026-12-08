@@ -19,6 +19,11 @@
     exercises: [],
     foods: [],
     mealItems: [],
+    mealFormDefaults: null,
+    plannedMeal: null,
+    plan: null,
+    planEtag: null,
+    pendingPlanAccept: null,
   };
   const pageSize = 10;
   const busy = new WeakSet();
@@ -34,12 +39,20 @@
     completed: "Đã hoàn tất",
     planned: "Dự kiến",
     skipped: "Đã bỏ qua",
+    logged: "Đã ghi nhật ký",
     breakfast: "Bữa sáng",
     lunch: "Bữa trưa",
     dinner: "Bữa tối",
     snack: "Bữa phụ",
     draft: "Bản nháp",
-    "awaiting-input": "Đã xuất prompt",
+    accepted: "Đã nhận toàn bộ",
+    partially_accepted: "Đã nhận một phần",
+    rejected: "Đã từ chối phần còn lại",
+    "awaiting-input": "Chờ nhập JSON",
+    mock: "Kế hoạch có sẵn",
+    "byoai-import": "Nhập từ trợ lý AI",
+    "official-connector": "Trình kết nối",
+    "local-llm": "AI cục bộ",
     pending: "Đang xử lý",
     task: "Công việc",
     workout: "Tập luyện",
@@ -104,7 +117,7 @@
   }
   async function api(
     path,
-    { method = "GET", body, etag, authenticated = true } = {},
+    { method = "GET", body, etag, idempotencyKey, authenticated = true } = {},
   ) {
     const generation = state.generation;
     const headers = { Accept: "application/json, application/problem+json" };
@@ -112,6 +125,7 @@
     if (authenticated && state.token)
       headers.Authorization = `Bearer ${state.token}`;
     if (etag) headers["If-Match"] = etag;
+    if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
     let response;
     try {
       response = await fetch(`/api/v1${path}`, {
@@ -166,7 +180,7 @@
     if (control && busy.has(control)) return;
     if (control) busy.add(control);
     const controls = control
-      ? control.tagName === "FORM"
+      ? ["FORM", "DIV"].includes(control.tagName)
         ? [...control.querySelectorAll("button")]
         : [control]
       : [];
@@ -267,7 +281,13 @@
     state.sessionEtag = null;
     state.taskEdit = null;
     state.profileEtag = null;
+    state.plan = null;
+    state.planEtag = null;
+    state.pendingPlanAccept = null;
     state.mealItems = [];
+    state.mealFormDefaults = null;
+    state.plannedMeal = null;
+    renderMealLink();
     state.exercises = [];
     state.foods = [];
     for (const name of [
@@ -282,7 +302,6 @@
     $("app-view").hidden = true;
     $("auth-view").hidden = false;
     $("account").hidden = true;
-    $("guest-badge").hidden = false;
     $("user-name").textContent = "";
     document.querySelectorAll("form").forEach((form) => form.reset());
     [
@@ -320,7 +339,7 @@
   }
   function setDefaults() {
     field($("session-form"), "startedAt").value = localInput();
-    field($("meal-form"), "loggedAt").value = localInput();
+    setMealFormDefaults();
     const monday = new Date();
     monday.setDate(monday.getDate() + ((8 - monday.getDay()) % 7 || 7));
     field($("plan-form"), "weekStart").value = localDate(monday);
@@ -379,7 +398,6 @@
     $("auth-view").hidden = true;
     $("app-view").hidden = false;
     $("account").hidden = false;
-    $("guest-badge").hidden = true;
     field(form, "password").value = "";
     setDefaults();
     await openPage("planner");
@@ -459,17 +477,7 @@
               const result = await api(`/tasks/${task.id}`);
               state.taskEdit = { id: task.id, etag: result.etag };
               const form = $("task-form");
-              for (const name of [
-                "title",
-                "status",
-                "priority",
-                "description",
-                "estimateMinutes",
-              ])
-                field(form, name).value = result.data[name] ?? "";
-              field(form, "dueAt").value = result.data.dueAt
-                ? localInput(result.data.dueAt)
-                : "";
+              fillTaskForm(result.data);
               $("task-form-title").textContent = "Sửa công việc";
               $("task-submit").textContent = "Lưu thay đổi";
               $("cancel-task-edit").hidden = false;
@@ -482,10 +490,9 @@
             (event) =>
               run("planner-message", event.currentTarget, async () => {
                 if (!window.confirm(`Xóa công việc “${task.title}”?`)) return;
-                const current = await api(`/tasks/${task.id}`);
                 await api(`/tasks/${task.id}`, {
                   method: "DELETE",
-                  etag: current.etag,
+                  etag: `"${task.version}"`,
                 });
                 if (state.taskEdit?.id === task.id) cancelTaskEdit();
                 state.taskPage = 1;
@@ -503,6 +510,18 @@
         return card;
       }),
     );
+  }
+  function fillTaskForm(task) {
+    const form = $("task-form");
+    for (const name of [
+      "title",
+      "status",
+      "priority",
+      "description",
+      "estimateMinutes",
+    ])
+      field(form, name).value = task[name] ?? "";
+    field(form, "dueAt").value = task.dueAt ? localInput(task.dueAt) : "";
   }
   function cancelTaskEdit() {
     state.taskEdit = null;
@@ -595,18 +614,7 @@
       if (edit) {
         const result = await api(`/tasks/${edit.id}`);
         state.taskEdit = { id: edit.id, etag: result.etag };
-        const form = $("task-form");
-        for (const name of [
-          "title",
-          "status",
-          "priority",
-          "description",
-          "estimateMinutes",
-        ])
-          field(form, name).value = result.data[name] ?? "";
-        field(form, "dueAt").value = result.data.dueAt
-          ? localInput(result.data.dueAt)
-          : "";
+        fillTaskForm(result.data);
         message(
           "planner-message",
           "Đã tải bản mới nhất. Kiểm tra công việc rồi sửa lại nếu cần.",
@@ -624,13 +632,6 @@
   });
 
   // Fitness: server computes volume; each set write uses the currently viewed session ETag.
-  const sessionStatus = (session) =>
-    session.status ||
-    (session.endedAt
-      ? "completed"
-      : session.startedAt
-        ? "in_progress"
-        : "planned");
   async function loadSessions() {
     loading("session-list");
     const { data } = await api(
@@ -651,7 +652,7 @@
           );
           card.dataset.sessionId = session.id;
           const head = node("div", null, "item-head");
-          const status = sessionStatus(session);
+          const status = session.status;
           head.append(
             node("h3", session.title),
             node(
@@ -698,7 +699,7 @@
     const session = state.session;
     if (!session) return;
     const target = $("session-detail");
-    const status = sessionStatus(session);
+    const status = session.status;
     const head = node("div", null, "item-head");
     head.append(
       node("h3", session.title),
@@ -758,14 +759,18 @@
     $("set-form").hidden = status !== "in_progress";
     $("complete-session").hidden = status !== "in_progress";
     $("complete-session").disabled = false;
-    if (status === "planned")
-      target.append(
-        node(
-          "p",
-          "Buổi dự kiến chưa bắt đầu; giao diện Tuần 13 chỉ ghi buổi tập thủ công.",
-          "small muted below",
-        ),
-      );
+    if (status === "planned") {
+      const controls = node("div", null, "actions below");
+      for (const [label, body] of [["Bắt đầu buổi tập", () => ({status: "in_progress", startedAt: new Date().toISOString()})],
+        ["Bỏ qua buổi dự kiến", () => ({status: "skipped"})]]) {
+        controls.append(button(label, (event) => run("fitness-message", controls, async () => {
+          await api(`/workout-sessions/${session.id}`, {method: "PATCH", etag: state.sessionEtag, body: body()});
+          await loadSession(session.id);
+          await loadSessions();
+        })));
+      }
+      target.append(controls);
+    }
   }
   formAction("session-form", "fitness-message", async (form) => {
     const { data } = await api("/workout-sessions", {
@@ -955,6 +960,9 @@
       "Đã lưu hồ sơ và tính lại mục tiêu dinh dưỡng.",
     );
   });
+  function displayFoodName(name) {
+    return name.replace(/ — mẫu demo$/, "");
+  }
   async function loadFoodOptions() {
     const { data } = await api("/foods?page=1&size=100");
     state.foods = data.items;
@@ -962,7 +970,7 @@
       "meal-food",
       data.items.map((food) => ({
         id: food.id,
-        name: `${food.name} · ${food.servingSize} ${food.servingUnit}/phần`,
+        name: `${displayFoodName(food.name)} · ${food.servingSize} ${food.servingUnit}/phần`,
       })),
     );
     $("add-meal-item").disabled = !data.items.length;
@@ -979,7 +987,7 @@
         ...data.items.map((food) => {
           const card = node("article");
           card.append(
-            node("h3", food.name),
+            node("h3", displayFoodName(food.name)),
             node(
               "p",
               `${food.servingSize} ${food.servingUnit} / phần · ${num(food.caloriesKcal)} kcal`,
@@ -1027,7 +1035,7 @@
       return message("nutrition-message", "Một bữa ăn tối đa 30 món.", true);
     state.mealItems.push({
       foodId: food.id,
-      foodName: food.name,
+      foodName: displayFoodName(food.name),
       servings: Number(input.value),
     });
     renderMealDraft();
@@ -1054,6 +1062,64 @@
       }),
     );
   }
+  function renderMealLink() {
+    const meal = state.plannedMeal;
+    $("meal-plan-link").hidden = !meal;
+    $("meal-plan-summary").textContent = meal
+      ? `Bữa dự kiến: ${meal.title} · ${when(meal.scheduledAt)}`
+      : "";
+  }
+
+  $("unlink-planned-meal").addEventListener("click", () => {
+    state.plannedMeal = null;
+    renderMealLink();
+    field($("meal-form"), "mealType").focus();
+  });
+
+  function setMealFormDefaults(mealType) {
+    const form = $("meal-form");
+    field(form, "loggedAt").value = localInput();
+    if (mealType) field(form, "mealType").value = mealType;
+    state.mealFormDefaults = {
+      loggedAt: value(form, "loggedAt"),
+      mealType: value(form, "mealType"),
+    };
+  }
+
+  function resetMealForm(plannedMeal = null) {
+    state.mealItems = [];
+    state.plannedMeal = plannedMeal;
+    renderMealDraft();
+    renderMealLink();
+    $("meal-form").reset();
+    setMealFormDefaults(plannedMeal?.mealType);
+  }
+
+  async function openPlannedMealForm(meal) {
+    const form = $("meal-form");
+    if (busy.has(form))
+      throw new Error("Đang lưu bữa ăn. Hãy chờ lưu xong rồi thử lại.");
+    if (state.plannedMeal?.id !== meal.id) {
+      const defaults = state.mealFormDefaults;
+      const hasDraft =
+        state.mealItems.length ||
+        value(form, "note") ||
+        value(form, "loggedAt") !== defaults.loggedAt ||
+        value(form, "mealType") !== defaults.mealType;
+      if (
+        hasDraft &&
+        !confirm("Thay bữa ăn đang nhập bằng form cho bữa dự kiến này?")
+      )
+        return;
+      resetMealForm(meal);
+    }
+    await openPage("nutrition");
+    if (state.page === "nutrition" && state.token) {
+      form.scrollIntoView({ block: "center", behavior: "auto" });
+      $("meal-food").focus();
+    }
+  }
+
   formAction("meal-form", "nutrition-message", async (form) => {
     if (!state.mealItems.length)
       throw new Error("Chọn thực phẩm và bấm Thêm món trước khi lưu bữa ăn.");
@@ -1063,16 +1129,14 @@
         mealType: value(form, "mealType"),
         loggedAt: iso(form, "loggedAt"),
         note: value(form, "note") || null,
+        ...(state.plannedMeal ? { plannedMealId: state.plannedMeal.id } : {}),
         items: state.mealItems.map(({ foodId, servings }) => ({
           foodId,
           servings,
         })),
       },
     });
-    state.mealItems = [];
-    renderMealDraft();
-    form.reset();
-    field(form, "loggedAt").value = localInput();
+    resetMealForm();
     state.mealPage = 1;
     await loadMeals();
     message(
@@ -1102,7 +1166,7 @@
             node(
               "p",
               meal.items
-                .map((item) => `${item.foodName} (${num(item.servings)} phần)`)
+                .map((item) => `${displayFoodName(item.foodName)} (${num(item.servings)} phần)`)
                 .join(" · "),
             ),
             node(
@@ -1126,7 +1190,7 @@
     run("nutrition-message", event.currentTarget, loadNutrition),
   );
 
-  // Week 13 persists and reads drafts; no confirmation/import actions are advertised as implemented.
+  // Proposals become scheduled resources only after explicit user confirmation.
   formAction("plan-form", "weekplan-message", async (form) => {
     const weekStart = value(form, "weekStart");
     if (new Date(`${weekStart}T12:00:00`).getDay() !== 1)
@@ -1156,19 +1220,22 @@
     await readPlan(value(form, "id"));
   });
   async function readPlan(id) {
-    const { data: plan } = await api(`/week-plans/${encodeURIComponent(id)}`);
+    const { data: plan, etag } = await api(`/week-plans/${encodeURIComponent(id)}`);
+    if (state.plan?.id !== plan.id || state.planEtag !== etag)
+      state.pendingPlanAccept = null;
+    state.plan = plan;
+    state.planEtag = etag;
     $("plan-id").value = plan.id;
+    renderPlan(plan);
+  }
+
+  function renderPlan(plan) {
     const target = $("plan-detail");
     target.replaceChildren();
     const head = node("div", null, "item-head");
-    const isMock = plan.source === "mock";
     head.append(
       node("h3", `Tuần ${plan.weekStart}`),
-      node(
-        "span",
-        isMock ? "MOCK · Mẫu kiểm thử" : "BYOAI · Prompt xuất",
-        "badge",
-      ),
+      node("span", labels[plan.source] || plan.source, "badge"),
     );
     target.append(
       head,
@@ -1178,12 +1245,15 @@
         "detail-meta",
       ),
       node("p", `ID: ${plan.id}`, "plan-id"),
+      button("Làm mới kế hoạch", (event) =>
+        run("weekplan-message", event.currentTarget, () => readPlan(plan.id)),
+      ),
     );
     if (plan.rationale) target.append(node("p", plan.rationale, "small muted"));
     if (plan.failureReason)
       target.append(node("p", plan.failureReason, "message error"));
     if (plan.exportPrompt) {
-      const label = node("label", "Prompt BYOAI");
+      const label = node("label", "Hướng dẫn cho trợ lý AI");
       const prompt = node("textarea", null, "export-prompt");
       prompt.value = plan.exportPrompt;
       prompt.readOnly = true;
@@ -1191,20 +1261,20 @@
       label.append(prompt);
       target.append(
         label,
-        button("Sao chép prompt", (event) =>
+        button("Sao chép hướng dẫn", (event) =>
           run("weekplan-message", event.currentTarget, async () => {
             try {
               await navigator.clipboard.writeText(plan.exportPrompt);
               message(
                 "weekplan-message",
-                "Đã sao chép prompt. Bạn có thể dán vào trợ lý AI của mình.",
+                "Đã sao chép hướng dẫn để dán vào trợ lý AI.",
               );
             } catch {
               prompt.focus();
               prompt.select();
               message(
                 "weekplan-message",
-                "Trình duyệt chưa cho phép sao chép. Prompt đã được chọn; nhấn Ctrl+C hoặc ⌘C.",
+                "Hướng dẫn đã được chọn. Nhấn Ctrl+C hoặc ⌘C để sao chép.",
               );
             }
           }),
@@ -1213,13 +1283,45 @@
     }
     if (!plan.items.length && !plan.exportPrompt)
       target.append(node("p", "Bản nháp chưa có mục đề xuất.", "empty below"));
+    if (plan.status === "awaiting-input") {
+      const form = node("form", null, "below");
+      form.id = "import-plan-form";
+      const label = node("label", "JSON từ trợ lý AI");
+      const input = node("textarea");
+      input.id = "plan-json";
+      input.name = "json";
+      input.rows = 10;
+      input.required = true;
+      input.maxLength = 250000;
+      input.placeholder = '{"items": [{"kind": "task", "dayDate": "…", "startAt": "…", "endAt": "…", "title": "…", "payload": {"priority": "high", "estimateMinutes": 60}}]}';
+      label.append(input);
+      const submit = node("button", "Nhập JSON để xem trước", "primary");
+      submit.type = "submit";
+      form.append(label, submit);
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        run("weekplan-message", form, () => importPlan(plan.id, input.value));
+      });
+      target.append(form);
+    }
+    const canAccept = ["draft", "partially_accepted"].includes(plan.status);
     for (const item of plan.items) {
       const block = node("article", null, "plan-item");
+      block.dataset.planItemId = item.id;
+      if (canAccept && !item.accepted) {
+        const label = node("label", null, "plan-selection");
+        const check = node("input");
+        check.type = "checkbox";
+        check.name = "plan-item";
+        check.value = item.id;
+        label.append(check, node("span", `Chọn ${item.title}`));
+        block.append(label);
+      }
       block.append(
         node("span", labels[item.kind] || item.kind, "pill"),
         node(
           "p",
-          `${item.dayDate}${item.startAt ? ` · ${when(item.startAt)}` : ""}`,
+          `${when(item.startAt)} → ${when(item.endAt)}`,
         ),
         node("strong", item.title),
       );
@@ -1230,15 +1332,117 @@
         node("pre", JSON.stringify(item.payload, null, 2)),
       );
       block.append(details);
+      if (item.accepted) {
+        block.append(node("p", "Đã nhận · Dữ liệu đã lưu", "pill done"));
+        const refs = node("div", null, "resource-links");
+        for (const ref of item.createdResources || []) {
+          const label = ref.resourceUri.includes("/events/")
+            ? "Lịch công việc"
+            : ref.resourceUri.includes("/tasks/")
+              ? "Công việc"
+              : labels[ref.kind];
+          refs.append(
+            button(`Xem ${label}`, (event) =>
+              run("weekplan-message", event.currentTarget, () =>
+                showPlanResource(ref, block),
+              ),
+            ),
+          );
+        }
+        block.append(refs);
+      }
       target.append(block);
     }
-    target.append(
-      node(
-        "p",
-        "Chỉ là bản nháp. Chức năng nhập/nhận/từ chối kế hoạch chưa có trong bản Tuần 13.",
-        "small muted below",
-      ),
+    if (canAccept) {
+      const controls = node("div", null, "actions below");
+      controls.append(
+        button("Nhận các mục đã chọn", () => confirmPlan(false), "primary"),
+        button("Nhận tất cả mục còn lại", () => confirmPlan(true), "primary"),
+      );
+      target.append(controls);
+    }
+    if (["awaiting-input", "draft", "partially_accepted"].includes(plan.status)) {
+      const reject = button("Từ chối phần còn lại", (event) =>
+        run("weekplan-message", event.currentTarget, () => rejectPlan(plan.id)),
+      );
+      reject.id = "reject-plan";
+      target.append(reject);
+    }
+    target.append(node("p", "Nhận kế hoạch tạo lịch dự kiến. Chỉ ghi hiệp tập hoặc nhật ký bữa ăn sau khi thực hiện.", "small muted below"));
+  }
+
+  async function importPlan(id, json) {
+    let body;
+    try {
+      body = JSON.parse(json);
+    } catch {
+      throw new Error("JSON chưa hợp lệ. Kiểm tra dấu ngoặc và dấu phẩy.");
+    }
+    await api(`/week-plans/${id}:import`, {
+      method: "POST",
+      body,
+      etag: state.planEtag,
+    });
+    await readPlan(id);
+    message(
+      "weekplan-message",
+      "Đã nhập bản nháp. Xem từng mục trước khi nhận; chưa tạo lịch hoặc nhật ký.",
     );
+  }
+
+  async function rejectPlan(id) {
+    if (!confirm("Từ chối các mục chưa nhận? Các mục đã nhận vẫn được giữ.")) return;
+    await api(`/week-plans/${id}:reject`, {
+      method: "POST",
+      etag: state.planEtag,
+    });
+    await readPlan(id);
+    message(
+      "weekplan-message",
+      "Đã từ chối phần chưa nhận. Dữ liệu từ các mục đã nhận vẫn được giữ.",
+    );
+  }
+
+  async function showPlanResource(ref, block) {
+    const path = ref.resourceUri.replace(/^\/api\/v1/, "");
+    if (path.startsWith("/workout-sessions/")) {
+      await openPage("fitness");
+      await loadSession(ref.resourceId);
+      return;
+    }
+    const { data } = await api(path);
+    const isPlannedMeal = path.startsWith("/planned-meals/");
+    if (isPlannedMeal && data.status === "planned") {
+      await openPlannedMealForm(data);
+      return;
+    }
+    let output = block.querySelector(".saved-resource");
+    if (!output) {
+      output = node("pre", null, "saved-resource");
+      block.append(output);
+    }
+    output.textContent = isPlannedMeal
+      ? `${data.title} · ${labels[data.status] || data.status}`
+      : JSON.stringify(data, null, 2);
+  }
+
+  function confirmPlan(acceptAll) {
+    run("weekplan-message", $("plan-detail"), async () => {
+      const plan = state.plan;
+      const ids = [...document.querySelectorAll('#plan-detail input[name="plan-item"]:checked')].map(el => el.value);
+      if (!acceptAll && !ids.length) throw new Error("Hãy chọn ít nhất một mục.");
+      const body = acceptAll ? {acceptAll: true} : {acceptAll: false, itemIds: ids};
+      if (!confirm(acceptAll ? "Nhận tất cả mục chưa nhận và tạo lịch dự kiến?" : `Nhận ${ids.length} mục đã chọn và tạo lịch dự kiến?`)) return;
+      const signature = JSON.stringify({id: plan.id, etag: state.planEtag, body});
+      if (state.pendingPlanAccept?.signature !== signature) {
+        state.pendingPlanAccept = {signature, key: crypto.randomUUID(), etag: state.planEtag, body};
+      }
+      const pending = state.pendingPlanAccept;
+      const result = await api(`/week-plans/${plan.id}:accept`, {method: "POST", body: pending.body,
+        etag: pending.etag, idempotencyKey: pending.key});
+      await readPlan(plan.id);
+      message("weekplan-message", `Đã nhận ${result.data.acceptedCount} mục và lưu lịch dự kiến. Chưa tạo nhật ký thực tế.`);
+    });
   }
 
   async function loadTogether(loaders) {

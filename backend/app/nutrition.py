@@ -1,5 +1,6 @@
-from datetime import date, datetime, time, timedelta, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from copy import deepcopy
+from datetime import UTC, date, datetime, time, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -10,8 +11,8 @@ from sqlalchemy import cast, func, select
 from sqlalchemy.dialects.postgresql import JSONB
 
 from .common import (
-    APIModel,
     DB,
+    APIModel,
     Problem,
     aware,
     bump_context,
@@ -28,6 +29,93 @@ from .models import Food, MealLog, MealLogItem, NutritionProfile, PlannedMeal, n
 router = APIRouter(tags=["nutrition"])
 MealType = Literal["breakfast", "lunch", "dinner", "snack"]
 Activity = Literal["sedentary", "light", "moderate", "active", "very_active"]
+
+
+def planning_profile(db, user_id):
+    profile = db.scalar(
+        select(NutritionProfile).where(NutritionProfile.user_id == user_id)
+    )
+    if profile is None:
+        return None
+    return {
+        "allergies": list(profile.allergies),
+        "dietaryRestrictions": list(profile.dietary_restrictions),
+        "targetCaloriesKcal": nutrition_targets(profile).target_calories_kcal,
+    }
+
+
+def food_catalog(db):
+    return [
+        {
+            "foodId": str(f.id),
+            "servingSize": float(f.serving_size),
+            "servingUnit": f.serving_unit,
+            "allergenDataKnown": f.allergen_data_known,
+        }
+        for f in db.scalars(select(Food).order_by(Food.id))
+    ]
+
+
+def planning_windows(db, user_id, start, end):
+    meals = db.scalars(
+        select(PlannedMeal).where(
+            PlannedMeal.user_id == user_id,
+            PlannedMeal.status == "planned",
+            PlannedMeal.scheduled_at < end,
+        )
+    ).all()
+    return [
+        {
+            "startAt": aware(m.scheduled_at).isoformat(),
+            "endAt": aware(
+                m.scheduled_at + timedelta(minutes=m.estimated_duration_minutes)
+            ).isoformat(),
+        }
+        for m in meals
+        if m.scheduled_at + timedelta(minutes=m.estimated_duration_minutes) > start
+    ]
+
+
+def validate_plan_meal(db, user_id, portions):
+    ids = {UUID(str(i.food_id)) for i in portions}
+    foods = db.scalars(select(Food).where(Food.id.in_(ids))).all()
+    if {f.id for f in foods} != ids:
+        raise Problem(422, "foodId không tồn tại trong thư viện.")
+    profile = planning_profile(db, user_id)
+    if profile:
+        allergies = {a.strip().casefold() for a in profile["allergies"] if a.strip()}
+        if allergies and any(
+            not f.allergen_data_known
+            or allergies.intersection(a.casefold() for a in f.allergens)
+            for f in foods
+        ):
+            raise Problem(
+                422,
+                "Không thể chọn món: dữ liệu dị ứng chưa đủ hoặc có chất cần tránh.",
+            )
+        if any(r.strip() for r in profile["dietaryRestrictions"]):
+            raise Problem(
+                422, "Catalog chưa có dữ liệu để kiểm chứng chế độ ăn đã khai báo."
+            )
+
+
+def create_planned_meal(db, user_id, title, scheduled_at, duration, content):
+    """Caller holds the context lock and owns the shared transaction."""
+    portions = [MealItemInput.model_validate(p) for p in content["items"]]
+    validate_plan_meal(db, user_id, portions)
+    if duration < 1:
+        raise Problem(422, "Bữa dự kiến cần thời lượng dương.")
+    meal = PlannedMeal(
+        user_id=user_id,
+        title=title,
+        scheduled_at=scheduled_at,
+        estimated_duration_minutes=duration,
+        snapshot=deepcopy(content),
+        status="planned",
+    )
+    db.add(meal)
+    db.flush()
+    return meal
 
 
 class FoodOut(APIModel):
@@ -150,8 +238,8 @@ class PlannedMealOut(APIModel):
     updated_at: datetime
 
 
-def round_kcal(value):
-    return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+def round_int_half_up(value):
+    return int(value.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 def nutrition_targets(profile):
@@ -173,14 +261,18 @@ def nutrition_targets(profile):
     fat = calories * Decimal("0.3") / 9
     carbs = (calories - protein * 4 - fat * 9) / 4
     return TargetOut(
-        bmr_kcal=round_kcal(bmr),
-        tdee_kcal=round_kcal(tdee),
-        target_calories_kcal=round_kcal(calories),
-        protein_g=round_kcal(protein),
-        fat_g=round_kcal(fat),
-        carbs_g=round_kcal(carbs),
+        bmr_kcal=round_int_half_up(bmr),
+        tdee_kcal=round_int_half_up(tdee),
+        target_calories_kcal=round_int_half_up(calories),
+        protein_g=round_int_half_up(protein),
+        fat_g=round_int_half_up(fat),
+        carbs_g=round_int_half_up(carbs),
         formula="Mifflin-St Jeor (1990)",
-        disclaimer="Ước tính tham khảo; hệ số vận động, +/-300 kcal và tỷ lệ macro là chính sách demo, không thay thế tư vấn dinh dưỡng.",
+        disclaimer=(
+            "UP ước tính nhu cầu theo mức vận động, điều chỉnh ±300 kcal theo mục tiêu "
+            "cân nặng và đặt mức tối thiểu 1.200 kcal/ngày. Các mức đạm, carb và chất béo "
+            "là giá trị tham khảo. Kết quả không thay thế tư vấn dinh dưỡng."
+        ),
         calculated_at=now(),
     )
 
@@ -208,14 +300,14 @@ def meal_output(db, meal):
                 serving_size=i.serving_size,
                 serving_unit=i.serving_unit,
                 servings=i.servings,
-                calories_kcal=round_kcal(i.calories_kcal),
+                calories_kcal=round_int_half_up(i.calories_kcal),
                 protein_g=i.protein_g,
                 carbs_g=i.carbs_g,
                 fat_g=i.fat_g,
             )
             for i in items
         ],
-        total_calories_kcal=round_kcal(
+        total_calories_kcal=round_int_half_up(
             sum((i.calories_kcal for i in items), Decimal(0))
         ),
         total_protein_g=sum((i.protein_g for i in items), Decimal(0)),
@@ -271,8 +363,8 @@ def list_meals(
         start = datetime.combine(local_date, time.min, zone)
         end = datetime.combine(local_date + timedelta(days=1), time.min, zone)
         query = query.where(
-            MealLog.logged_at >= start.astimezone(timezone.utc),
-            MealLog.logged_at < end.astimezone(timezone.utc),
+            MealLog.logged_at >= start.astimezone(UTC),
+            MealLog.logged_at < end.astimezone(UTC),
         )
     if meal_type:
         query = query.where(MealLog.meal_type == meal_type)

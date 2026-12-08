@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -22,7 +22,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 def now():
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Base(DeclarativeBase):
@@ -249,7 +249,20 @@ class WeekPlanItem(Record, Base):
     summary: Mapped[str | None] = mapped_column(Text)
     accepted: Mapped[bool] = mapped_column(Boolean, default=False)
     payload: Mapped[dict] = mapped_column(JSON)
+    created_resources: Mapped[list] = mapped_column(JSON, default=list)
     __table_args__ = (
         CheckConstraint("kind IN ('task','workout','meal')"),
         CheckConstraint("end_at > start_at"),
     )
+
+
+class IdempotencyRecord(Record, Base):
+    __tablename__ = "idempotency_records"
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    scope: Mapped[str] = mapped_column(String(200))
+    key: Mapped[str] = mapped_column(String(200))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    response_body: Mapped[dict] = mapped_column(JSON)
+    response_etag: Mapped[str] = mapped_column(String(40))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    __table_args__ = (UniqueConstraint("user_id", "scope", "key"),)

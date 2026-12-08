@@ -1,0 +1,40 @@
+{
+  "checkedAt": "2026-12-06T14:47:02.476881+00:00",
+  "action": "Stop/start both PostgreSQL and API; fresh login and GET each same URI",
+  "migration": "0002",
+  "sameResourceCount": 8,
+  "unchangedHashes": {
+    "/api/v1/week-plans/63dafba4-cb26-43c3-8e2c-348395b7e134": "43a51d18043596b0b1600f4c663935bc409823e60d4745b86639279ef27e14e3",
+    "/api/v1/tasks/ce3be712-5d8e-4151-92c2-8fd47fdecd62": "3bb2ff90054059db4da2a01048169b268dbadb2df5f5e6bb990ce3eaad632200",
+    "/api/v1/events/cddfd57b-7ebb-4b31-bf77-b2bbe4cf4714": "7091575b8fae5e5112e4b018547864ecb877d1726548343448b6a380c50f9fd7",
+    "/api/v1/planned-meals/75c7ea04-bca5-4da9-850a-47b8aed3ca91": "00716aae69ce521a5a5a23893a11e8b50cdbc5709e5c22a5ef741f99f0ec1397",
+    "/api/v1/workout-sessions/00cacfbf-e2dd-4cf5-bb6c-332e18a54b64": "8ba19fd20dd3be74de1ee1242ecd35cef70ef6cfb5b66aa86bdc41bc633e34bb",
+    "/api/v1/week-plans/f12e8dab-a707-4e37-82f9-262eadfd7d4f": "4294843f2c9d9e6bf14c5ba60027800fa4addde0bb8476f71b8996e67c4fb3d8",
+    "/api/v1/tasks/88cbf041-8d5a-476e-b2c5-a8389996a570": "628be7755cf9afae9afdd02278188a6799820cf6d1fa66b8b22cde3fa4b12bae",
+    "/api/v1/events/424c7943-1a22-4c05-a29d-6a130fc2c7d7": "98398db9eaa69a1a4e7cd7b05307d239983027cbf3557c1d3b98a48803d57520"
+  },
+  "originalDemoSessionPreserved": [
+    "31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+    "completed",
+    3
+  ],
+  "baselineCounts": {
+    "users": 8,
+    "tasks": 0,
+    "events": 0,
+    "workout_sessions": 5,
+    "workout_sets": 3,
+    "meal_logs": 0,
+    "week_plans": 0
+  },
+  "currentCounts": {
+    "users": 15,
+    "tasks": 13,
+    "events": 10,
+    "workout_sessions": 13,
+    "workout_sets": 7,
+    "meal_logs": 3,
+    "week_plans": 16
+  },
+  "allOriginalCountsPreserved": true
+}

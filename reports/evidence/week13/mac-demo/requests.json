@@ -1,0 +1,499 @@
+{
+  "startedAt": "2026-12-02T04:30:32.830277+00:00",
+  "source": "reports/UP-week13.postman_collection.json",
+  "mode": "live HTTP; real PostgreSQL",
+  "requests": [
+    {
+      "step": 1,
+      "name": "01 · Đăng ký user A",
+      "method": "POST",
+      "url": "http://127.0.0.1:8000/api/v1/auth/register",
+      "requestHeaders": {
+        "Content-Type": "application/json"
+      },
+      "requestBody": {
+        "email": "soa-a-20261202-043032-509b@example.test",
+        "password": "<ẩn>",
+        "displayName": "Demo tuần 13 A"
+      },
+      "status": 201,
+      "expectedStatus": 201,
+      "etag": null,
+      "contentType": "application/json",
+      "elapsedMs": 661.8,
+      "response": {
+        "id": "16ad6382-a2a9-46ed-89b8-015cacbb385a",
+        "email": "soa-a-20261202-043032-509b@example.test",
+        "displayName": "Demo tuần 13 A",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "createdAt": "2026-12-02T04:30:33.342254Z"
+      },
+      "passed": true
+    },
+    {
+      "step": 2,
+      "name": "02 · Login A",
+      "method": "POST",
+      "url": "http://127.0.0.1:8000/api/v1/auth/login",
+      "requestHeaders": {
+        "Content-Type": "application/json"
+      },
+      "requestBody": {
+        "email": "soa-a-20261202-043032-509b@example.test",
+        "password": "<ẩn>"
+      },
+      "status": 200,
+      "expectedStatus": 200,
+      "etag": null,
+      "contentType": "application/json",
+      "elapsedMs": 477.5,
+      "response": {
+        "accessToken": "<ẩn>",
+        "refreshToken": "<ẩn>",
+        "tokenType": "Bearer",
+        "expiresIn": 900
+      },
+      "passed": true
+    },
+    {
+      "step": 3,
+      "name": "03 · Lấy Exercise UUID từ catalog",
+      "method": "GET",
+      "url": "http://127.0.0.1:8000/api/v1/exercises?q=Barbell&muscle=chest&size=1",
+      "requestHeaders": {
+        "Authorization": "Bearer <token đã lưu>"
+      },
+      "requestBody": null,
+      "status": 200,
+      "expectedStatus": 200,
+      "etag": null,
+      "contentType": "application/json",
+      "elapsedMs": 123.2,
+      "response": {
+        "items": [
+          {
+            "id": "5af44b30-3f2e-4c55-86d1-64df1c89bc01",
+            "sourceId": "Barbell_Bench_Press_-_Medium_Grip",
+            "name": "Barbell Bench Press - Medium Grip",
+            "primaryMuscles": [
+              "chest"
+            ],
+            "equipment": "barbell",
+            "instructions": [
+              "Lie back on a flat bench. Using a medium width grip (a grip that creates a 90-degree angle in the middle of the movement between the forearms and the upper arms), lift the bar from the rack and hold it straight over you with your arms locked. This will be your starting position.",
+              "From the starting position, breathe in and begin coming down slowly until the bar touches your middle chest.",
+              "After a brief pause, push the bar back to the starting position as you breathe out. Focus on pushing the bar using your chest muscles. Lock your arms and squeeze your chest in the contracted position at the top of the motion, hold for a second and then start coming down slowly again. Tip: Ideally, lowering the weight should take about twice as long as raising it.",
+              "Repeat the movement for the prescribed amount of repetitions.",
+              "When you are done, place the bar back in the rack."
+            ],
+            "source": "free-exercise-db; Unlicense; docs/DATA-SOURCES.md"
+          }
+        ],
+        "page": 1,
+        "size": 1,
+        "total": 2
+      },
+      "passed": true
+    },
+    {
+      "step": 4,
+      "name": "04 · Tạo buổi tập",
+      "method": "POST",
+      "url": "http://127.0.0.1:8000/api/v1/workout-sessions",
+      "requestHeaders": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer <token đã lưu>"
+      },
+      "requestBody": {
+        "title": "Demo tuần 13 - Fitness",
+        "startedAt": "2026-12-02T04:30:32.830277+00:00"
+      },
+      "status": 201,
+      "expectedStatus": 201,
+      "etag": "\"1\"",
+      "contentType": "application/json",
+      "elapsedMs": 78.9,
+      "response": {
+        "id": "31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+        "title": "Demo tuần 13 - Fitness",
+        "status": "in_progress",
+        "startedAt": "2026-12-02T04:30:32.830277Z",
+        "scheduledAt": null,
+        "estimatedDurationMinutes": null,
+        "plannedContent": null,
+        "endedAt": null,
+        "note": null,
+        "source": "manual",
+        "sets": [],
+        "totalVolumeKg": 0.0,
+        "version": 1,
+        "createdAt": "2026-12-02T04:30:34.146091Z",
+        "updatedAt": "2026-12-02T04:30:34.146099Z"
+      },
+      "passed": true
+    },
+    {
+      "step": 5,
+      "name": "05 · Input lỗi reps = 0",
+      "method": "POST",
+      "url": "http://127.0.0.1:8000/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f/sets",
+      "requestHeaders": {
+        "Content-Type": "application/json",
+        "If-Match": "\"1\"",
+        "Authorization": "Bearer <token đã lưu>"
+      },
+      "requestBody": {
+        "exerciseId": "5af44b30-3f2e-4c55-86d1-64df1c89bc01",
+        "reps": 0,
+        "weightKg": 50,
+        "rpe": 7
+      },
+      "status": 422,
+      "expectedStatus": 422,
+      "etag": null,
+      "contentType": "application/problem+json",
+      "elapsedMs": 373.4,
+      "response": {
+        "type": "https://up.example/problems/422",
+        "title": "Dữ liệu không hợp lệ",
+        "status": 422,
+        "detail": "Dữ liệu không hợp lệ.",
+        "instance": "/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f/sets",
+        "errors": [
+          {
+            "field": "reps",
+            "message": "Input should be greater than or equal to 1"
+          }
+        ]
+      },
+      "passed": true
+    },
+    {
+      "step": 6,
+      "name": "06 · Thêm một hiệp 10 x 50 kg",
+      "method": "POST",
+      "url": "http://127.0.0.1:8000/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f/sets",
+      "requestHeaders": {
+        "Content-Type": "application/json",
+        "If-Match": "\"1\"",
+        "Authorization": "Bearer <token đã lưu>"
+      },
+      "requestBody": {
+        "exerciseId": "5af44b30-3f2e-4c55-86d1-64df1c89bc01",
+        "reps": 10,
+        "weightKg": 50,
+        "rpe": 7
+      },
+      "status": 201,
+      "expectedStatus": 201,
+      "etag": "\"2\"",
+      "contentType": "application/json",
+      "elapsedMs": 57.1,
+      "response": {
+        "id": "dd9c0baa-2e83-4fa9-ae41-614f2296a69e",
+        "sessionId": "31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+        "exerciseId": "5af44b30-3f2e-4c55-86d1-64df1c89bc01",
+        "setNumber": 1,
+        "reps": 10,
+        "weightKg": 50.0,
+        "rpe": 7.0,
+        "createdAt": "2026-12-02T04:30:34.653881Z"
+      },
+      "passed": true
+    },
+    {
+      "step": 7,
+      "name": "07 · Đọc lại và kiểm tra volume",
+      "method": "GET",
+      "url": "http://127.0.0.1:8000/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+      "requestHeaders": {
+        "Authorization": "Bearer <token đã lưu>"
+      },
+      "requestBody": null,
+      "status": 200,
+      "expectedStatus": 200,
+      "etag": "\"2\"",
+      "contentType": "application/json",
+      "elapsedMs": 30.8,
+      "response": {
+        "id": "31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+        "title": "Demo tuần 13 - Fitness",
+        "status": "in_progress",
+        "startedAt": "2026-12-02T11:30:32.830277+07:00",
+        "scheduledAt": null,
+        "estimatedDurationMinutes": null,
+        "plannedContent": null,
+        "endedAt": null,
+        "note": null,
+        "source": "manual",
+        "sets": [
+          {
+            "id": "dd9c0baa-2e83-4fa9-ae41-614f2296a69e",
+            "sessionId": "31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+            "exerciseId": "5af44b30-3f2e-4c55-86d1-64df1c89bc01",
+            "setNumber": 1,
+            "reps": 10,
+            "weightKg": 50.0,
+            "rpe": 7.0,
+            "createdAt": "2026-12-02T11:30:34.653881+07:00"
+          }
+        ],
+        "totalVolumeKg": 500.0,
+        "version": 2,
+        "createdAt": "2026-12-02T11:30:34.146091+07:00",
+        "updatedAt": "2026-12-02T11:30:34.646830+07:00"
+      },
+      "passed": true
+    },
+    {
+      "step": 8,
+      "name": "08 · Phiên bản cũ bị chặn",
+      "method": "POST",
+      "url": "http://127.0.0.1:8000/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f/sets",
+      "requestHeaders": {
+        "Content-Type": "application/json",
+        "If-Match": "\"1\"",
+        "Authorization": "Bearer <token đã lưu>"
+      },
+      "requestBody": {
+        "exerciseId": "5af44b30-3f2e-4c55-86d1-64df1c89bc01",
+        "reps": 10,
+        "weightKg": 50,
+        "rpe": 7
+      },
+      "status": 412,
+      "expectedStatus": 412,
+      "etag": null,
+      "contentType": "application/problem+json",
+      "elapsedMs": 27.1,
+      "response": {
+        "type": "https://up.example/problems/412",
+        "title": "Phiên bản đã cũ",
+        "status": 412,
+        "detail": "Tài nguyên đã thay đổi. Hãy tải lại dữ liệu.",
+        "instance": "/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f/sets"
+      },
+      "passed": true
+    },
+    {
+      "step": 9,
+      "name": "09 · Thiếu xác thực",
+      "method": "GET",
+      "url": "http://127.0.0.1:8000/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+      "requestHeaders": {},
+      "requestBody": null,
+      "status": 401,
+      "expectedStatus": 401,
+      "etag": null,
+      "contentType": "application/problem+json",
+      "elapsedMs": 21.0,
+      "response": {
+        "type": "https://up.example/problems/401",
+        "title": "Chưa xác thực",
+        "status": 401,
+        "detail": "Cần đăng nhập để sử dụng API.",
+        "instance": "/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f"
+      },
+      "passed": true
+    },
+    {
+      "step": 10,
+      "name": "10 · Đăng ký user B",
+      "method": "POST",
+      "url": "http://127.0.0.1:8000/api/v1/auth/register",
+      "requestHeaders": {
+        "Content-Type": "application/json"
+      },
+      "requestBody": {
+        "email": "soa-b-20261202-043032-509b@example.test",
+        "password": "<ẩn>",
+        "displayName": "Demo tuần 13 B"
+      },
+      "status": 201,
+      "expectedStatus": 201,
+      "etag": null,
+      "contentType": "application/json",
+      "elapsedMs": 267.3,
+      "response": {
+        "id": "dcd8f0ba-c3ce-477b-8c0f-a8ad39a39937",
+        "email": "soa-b-20261202-043032-509b@example.test",
+        "displayName": "Demo tuần 13 B",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "createdAt": "2026-12-02T04:30:35.019004Z"
+      },
+      "passed": true
+    },
+    {
+      "step": 11,
+      "name": "11 · Login B",
+      "method": "POST",
+      "url": "http://127.0.0.1:8000/api/v1/auth/login",
+      "requestHeaders": {
+        "Content-Type": "application/json"
+      },
+      "requestBody": {
+        "email": "soa-b-20261202-043032-509b@example.test",
+        "password": "<ẩn>"
+      },
+      "status": 200,
+      "expectedStatus": 200,
+      "etag": null,
+      "contentType": "application/json",
+      "elapsedMs": 108.4,
+      "response": {
+        "accessToken": "<ẩn>",
+        "refreshToken": "<ẩn>",
+        "tokenType": "Bearer",
+        "expiresIn": 900
+      },
+      "passed": true
+    },
+    {
+      "step": 12,
+      "name": "12 · B không đọc được buổi tập của A",
+      "method": "GET",
+      "url": "http://127.0.0.1:8000/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+      "requestHeaders": {
+        "Authorization": "Bearer <token đã lưu>"
+      },
+      "requestBody": null,
+      "status": 404,
+      "expectedStatus": 404,
+      "etag": null,
+      "contentType": "application/problem+json",
+      "elapsedMs": 13.4,
+      "response": {
+        "type": "https://up.example/problems/404",
+        "title": "Không tìm thấy",
+        "status": 404,
+        "detail": "Không có tài nguyên với id này.",
+        "instance": "/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f"
+      },
+      "passed": true
+    },
+    {
+      "step": 13,
+      "name": "13 · Hoàn tất buổi tập",
+      "method": "PATCH",
+      "url": "http://127.0.0.1:8000/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+      "requestHeaders": {
+        "Content-Type": "application/json",
+        "If-Match": "\"2\"",
+        "Authorization": "Bearer <token đã lưu>"
+      },
+      "requestBody": {
+        "endedAt": "2026-12-02T05:00:32.830277+00:00"
+      },
+      "status": 200,
+      "expectedStatus": 200,
+      "etag": "\"3\"",
+      "contentType": "application/json",
+      "elapsedMs": 25.6,
+      "response": {
+        "id": "31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+        "title": "Demo tuần 13 - Fitness",
+        "status": "completed",
+        "startedAt": "2026-12-02T11:30:32.830277+07:00",
+        "scheduledAt": null,
+        "estimatedDurationMinutes": null,
+        "plannedContent": null,
+        "endedAt": "2026-12-02T05:00:32.830277Z",
+        "note": null,
+        "source": "manual",
+        "sets": [
+          {
+            "id": "dd9c0baa-2e83-4fa9-ae41-614f2296a69e",
+            "sessionId": "31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+            "exerciseId": "5af44b30-3f2e-4c55-86d1-64df1c89bc01",
+            "setNumber": 1,
+            "reps": 10,
+            "weightKg": 50.0,
+            "rpe": 7.0,
+            "createdAt": "2026-12-02T11:30:34.653881+07:00"
+          }
+        ],
+        "totalVolumeKg": 500.0,
+        "version": 3,
+        "createdAt": "2026-12-02T11:30:34.146091+07:00",
+        "updatedAt": "2026-12-02T04:30:35.190693Z"
+      },
+      "passed": true
+    },
+    {
+      "step": 14,
+      "name": "14 · Không thêm hiệp khi completed",
+      "method": "POST",
+      "url": "http://127.0.0.1:8000/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f/sets",
+      "requestHeaders": {
+        "Content-Type": "application/json",
+        "If-Match": "\"3\"",
+        "Authorization": "Bearer <token đã lưu>"
+      },
+      "requestBody": {
+        "exerciseId": "5af44b30-3f2e-4c55-86d1-64df1c89bc01",
+        "reps": 10,
+        "weightKg": 50,
+        "rpe": 7
+      },
+      "status": 409,
+      "expectedStatus": 409,
+      "etag": null,
+      "contentType": "application/problem+json",
+      "elapsedMs": 12.0,
+      "response": {
+        "type": "https://up.example/problems/409",
+        "title": "Xung đột",
+        "status": 409,
+        "detail": "Chỉ được ghi hiệp khi buổi tập đang diễn ra.",
+        "instance": "/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f/sets"
+      },
+      "passed": true
+    },
+    {
+      "step": 15,
+      "name": "15 · Dữ liệu đúng sau các request lỗi",
+      "method": "GET",
+      "url": "http://127.0.0.1:8000/api/v1/workout-sessions/31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+      "requestHeaders": {
+        "Authorization": "Bearer <token đã lưu>"
+      },
+      "requestBody": null,
+      "status": 200,
+      "expectedStatus": 200,
+      "etag": "\"3\"",
+      "contentType": "application/json",
+      "elapsedMs": 12.0,
+      "response": {
+        "id": "31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+        "title": "Demo tuần 13 - Fitness",
+        "status": "completed",
+        "startedAt": "2026-12-02T11:30:32.830277+07:00",
+        "scheduledAt": null,
+        "estimatedDurationMinutes": null,
+        "plannedContent": null,
+        "endedAt": "2026-12-02T12:00:32.830277+07:00",
+        "note": null,
+        "source": "manual",
+        "sets": [
+          {
+            "id": "dd9c0baa-2e83-4fa9-ae41-614f2296a69e",
+            "sessionId": "31ec2cc4-042d-48a1-b83e-8cafb7effc0f",
+            "exerciseId": "5af44b30-3f2e-4c55-86d1-64df1c89bc01",
+            "setNumber": 1,
+            "reps": 10,
+            "weightKg": 50.0,
+            "rpe": 7.0,
+            "createdAt": "2026-12-02T11:30:34.653881+07:00"
+          }
+        ],
+        "totalVolumeKg": 500.0,
+        "version": 3,
+        "createdAt": "2026-12-02T11:30:34.146091+07:00",
+        "updatedAt": "2026-12-02T11:30:35.190693+07:00"
+      },
+      "passed": true
+    }
+  ],
+  "completedAt": "2026-12-02T04:30:35.235129+00:00",
+  "passed": 15
+}

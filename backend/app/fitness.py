@@ -1,17 +1,20 @@
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
+from itertools import groupby
 from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import AwareDatetime, Field, model_validator
 from sqlalchemy import func, select
+from sqlalchemy.orm import aliased
 
 from .common import (
-    APIModel,
     DB,
+    APIModel,
     Problem,
+    aware,
     bump_context,
     check_version,
     etag,
@@ -24,6 +27,55 @@ from .identity import Current
 from .models import Exercise, WorkoutSession, WorkoutSet
 
 router = APIRouter(tags=["fitness"])
+
+
+def exercise_catalog(db):
+    return [
+        {"exerciseId": str(e.id)}
+        for e in db.scalars(select(Exercise).order_by(Exercise.id))
+    ]
+
+
+def validate_plan_workout(db, item):
+    if len(item.title) > 120:
+        raise Problem(422, "Tên buổi tập tối đa 120 ký tự.")
+    if item.end_at - item.start_at != timedelta(
+        minutes=item.payload.estimated_duration_minutes
+    ):
+        raise Problem(422, "Thời lượng buổi tập phải khớp startAt/endAt.")
+    ids = {e.exercise_id for e in item.payload.exercises}
+    found = set(db.scalars(select(Exercise.id).where(Exercise.id.in_(ids))))
+    if ids != found:
+        raise Problem(422, "exerciseId không tồn tại trong thư viện.")
+
+
+def planning_windows(db, user_id, start, end):
+    sessions = db.scalars(
+        select(WorkoutSession).where(
+            WorkoutSession.user_id == user_id,
+            WorkoutSession.status.in_(["planned", "in_progress"]),
+            func.coalesce(WorkoutSession.started_at, WorkoutSession.scheduled_at) < end,
+        )
+    ).all()
+    windows = []
+    for session in sessions:
+        at = (
+            session.started_at
+            if session.status == "in_progress"
+            else session.scheduled_at
+        )
+        if session.status == "in_progress":
+            # An ongoing activity has no known actual end. Do not assume free time.
+            until = end
+        elif at and session.estimated_duration_minutes:
+            until = at + timedelta(minutes=session.estimated_duration_minutes)
+        else:
+            continue
+        if at and until > start:
+            windows.append(
+                {"startAt": aware(at).isoformat(), "endAt": aware(until).isoformat()}
+            )
+    return windows
 
 
 class ExerciseOut(APIModel):
@@ -129,12 +181,15 @@ class SessionList(APIModel):
     total: int
 
 
-def session_result(db, session):
-    sets = db.scalars(
+def session_sets(db, session_id):
+    return db.scalars(
         select(WorkoutSet)
-        .where(WorkoutSet.session_id == session.id)
+        .where(WorkoutSet.session_id == session_id)
         .order_by(WorkoutSet.set_number)
     ).all()
+
+
+def session_result(session, sets):
     result = {
         key: getattr(session, key)
         for key in SessionOut.model_fields
@@ -145,6 +200,25 @@ def session_result(db, session):
         (item.reps * item.weight_kg for item in sets), Decimal(0)
     )
     return result
+
+
+def session_order(session, sort):
+    created_at = session.created_at
+    return (created_at.desc() if sort == "-createdAt" else created_at, session.id)
+
+
+def read_sessions(db, parents, sort):
+    # Limit the parent rows first, then load their sets in the same snapshot.
+    session = aliased(WorkoutSession, parents.subquery())
+    rows = db.execute(
+        select(session, WorkoutSet)
+        .outerjoin(WorkoutSet, WorkoutSet.session_id == session.id)
+        .order_by(*session_order(session, sort), WorkoutSet.set_number)
+    )
+    return [
+        (parent, [item for _, item in group if item is not None])
+        for parent, group in groupby(rows, key=lambda row: row[0])
+    ]
 
 
 def create_planned_session(db, user_id, title, scheduled_at, duration, content):
@@ -233,16 +307,16 @@ def list_sessions(
     if to:
         query = query.where(timestamp < to)
     total = db.scalar(select(func.count()).select_from(query.subquery()))
-    column = (
-        WorkoutSession.created_at.desc()
-        if sort.startswith("-")
-        else WorkoutSession.created_at
+    parents = (
+        query.order_by(*session_order(WorkoutSession, sort))
+        .offset((page - 1) * size)
+        .limit(size)
     )
-    sessions = db.scalars(
-        query.order_by(column, WorkoutSession.id).offset((page - 1) * size).limit(size)
-    ).all()
     return {
-        "items": [session_result(db, s) for s in sessions],
+        "items": [
+            session_result(session, sets)
+            for session, sets in read_sessions(db, parents, sort)
+        ],
         "page": page,
         "size": size,
         "total": total,
@@ -263,14 +337,20 @@ def create_session(body: SessionCreate, response: Response, db: DB, user: Curren
     db.flush()
     response.headers["Location"] = f"/api/v1/workout-sessions/{session.id}"
     etag(response, session)
-    return session_result(db, session)
+    return session_result(session, session_sets(db, session.id))
 
 
 @router.get("/workout-sessions/{id}", response_model=SessionOut)
 def get_session(id: UUID, response: Response, db: DB, user: Current):
-    session = owned(db, WorkoutSession, id, user.id)
+    parents = select(WorkoutSession).where(
+        WorkoutSession.id == id, WorkoutSession.user_id == user.id
+    )
+    sessions = read_sessions(db, parents, "createdAt")
+    if not sessions:
+        raise Problem(404, "Không có tài nguyên với id này.")
+    session, sets = sessions[0]
     etag(response, session)
-    return session_result(db, session)
+    return session_result(session, sets)
 
 
 @router.patch(
@@ -337,7 +417,7 @@ def patch_session(
     bump_context(context)
     db.flush()
     etag(response, session)
-    return session_result(db, session)
+    return session_result(session, session_sets(db, session.id))
 
 
 @router.post(

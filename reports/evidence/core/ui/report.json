@@ -1,0 +1,679 @@
+{
+  "checkedAt": "2026-12-06T14:45:31.784Z",
+  "checks": [
+    "Register 201, login 200, /users/me 200; no automatic sign-in after registration.",
+    "Task create/edit/delete with ETag, linked Event create and local-day filter pass.",
+    "Fitness create session → add 10×20kg set → server volume 200kg → complete; set form hides.",
+    "Nutrition: profile saved → target 2565kcal from server; 1.5 portions chicken → meal total 248kcal.",
+    "WeekPlan POST+GET stores Mock draft and BYOAI prompt; import and confirmation controls available.",
+    "BYOAI malformed JSON → valid import → confirm; lost committed response retries with the same key and no duplicate.",
+    "Partial accept creates one planned meal; cancel reject leaves state; confirmed reject preserves accepted resource link.",
+    "Full mock accept creates four refs; planned workout opens, starts explicitly, and completes without invented sets.",
+    "Concurrent plan version change produces visible 412; reload reconciles the rejected state.",
+    "Reload requires login; saved task, completed session, meal and draft persist; refresh rotation succeeds through UI.",
+    "390px mobile: all four tabs remain within viewport; screenshots captured.",
+    "Logout clears private list contents and linked task options from DOM."
+  ],
+  "errors": [
+    {
+      "type": "console",
+      "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:8000/api/v1/nutrition-profile"
+    },
+    {
+      "type": "console",
+      "message": "Failed to load resource: net::ERR_FAILED",
+      "url": "http://127.0.0.1:8000/api/v1/week-plans/f12e8dab-a707-4e37-82f9-262eadfd7d4f:accept"
+    },
+    {
+      "type": "console",
+      "message": "Failed to load resource: the server responded with a status of 412 (Precondition Failed)",
+      "url": "http://127.0.0.1:8000/api/v1/week-plans/28e3fbbe-0cce-4127-97a2-f4c1e2dae18d:accept"
+    }
+  ],
+  "apiRequests": 104,
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tasks",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks/fa67dbbe-ae46-4b0c-a01d-7d704b97efb4",
+      "status": 200
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tasks/fa67dbbe-ae46-4b0c-a01d-7d704b97efb4",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/events",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tasks",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks/a174e80b-4987-4246-a5c9-ed79e55426a8",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/tasks/a174e80b-4987-4246-a5c9-ed79e55426a8",
+      "status": 204
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workout-sessions",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions/48d9d273-601b-45c5-ad29-bc496efc93fa",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workout-sessions/48d9d273-601b-45c5-ad29-bc496efc93fa/sets",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions/48d9d273-601b-45c5-ad29-bc496efc93fa",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions",
+      "status": 200
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/workout-sessions/48d9d273-601b-45c5-ad29-bc496efc93fa",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions/48d9d273-601b-45c5-ad29-bc496efc93fa",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/meal-logs",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/foods",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/nutrition-profile",
+      "status": 404
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/foods",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/nutrition-profile",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/nutrition-profile/targets",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/meal-logs",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/meal-logs",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/week-plans",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/week-plans/c4c15b2f-9dc4-438d-99b9-a17dc0492909",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/week-plans",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/week-plans/f12e8dab-a707-4e37-82f9-262eadfd7d4f",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/week-plans/f12e8dab-a707-4e37-82f9-262eadfd7d4f:import",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/week-plans/f12e8dab-a707-4e37-82f9-262eadfd7d4f",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/week-plans/f12e8dab-a707-4e37-82f9-262eadfd7d4f:accept",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/week-plans/f12e8dab-a707-4e37-82f9-262eadfd7d4f",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/week-plans",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/week-plans/7b562e08-b3d0-44c9-be7e-c38b8953f307",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/week-plans/7b562e08-b3d0-44c9-be7e-c38b8953f307:accept",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/week-plans/7b562e08-b3d0-44c9-be7e-c38b8953f307",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/week-plans/7b562e08-b3d0-44c9-be7e-c38b8953f307:reject",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/week-plans/7b562e08-b3d0-44c9-be7e-c38b8953f307",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/week-plans",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/week-plans/63dafba4-cb26-43c3-8e2c-348395b7e134",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/week-plans/63dafba4-cb26-43c3-8e2c-348395b7e134:accept",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/week-plans/63dafba4-cb26-43c3-8e2c-348395b7e134",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions/48d9d273-601b-45c5-ad29-bc496efc93fa",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions/00cacfbf-e2dd-4cf5-bb6c-332e18a54b64",
+      "status": 200
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/workout-sessions/00cacfbf-e2dd-4cf5-bb6c-332e18a54b64",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions/00cacfbf-e2dd-4cf5-bb6c-332e18a54b64",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions",
+      "status": 200
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/workout-sessions/00cacfbf-e2dd-4cf5-bb6c-332e18a54b64",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions/00cacfbf-e2dd-4cf5-bb6c-332e18a54b64",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/week-plans",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/week-plans/28e3fbbe-0cce-4127-97a2-f4c1e2dae18d",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/week-plans/28e3fbbe-0cce-4127-97a2-f4c1e2dae18d:accept",
+      "status": 412
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/week-plans/28e3fbbe-0cce-4127-97a2-f4c1e2dae18d",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/nutrition-profile",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/foods",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/meal-logs",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/foods",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/nutrition-profile/targets",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/week-plans/7b562e08-b3d0-44c9-be7e-c38b8953f307",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/nutrition-profile",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/meal-logs",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/foods",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/foods",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/nutrition-profile/targets",
+      "status": 200
+    }
+  ],
+  "planId": "7b562e08-b3d0-44c9-be7e-c38b8953f307",
+  "importedPlanId": "f12e8dab-a707-4e37-82f9-262eadfd7d4f",
+  "fullPlanId": "63dafba4-cb26-43c3-8e2c-348395b7e134",
+  "screenshotStates": [
+    {
+      "name": "01-auth-desktop",
+      "focused": "BODY",
+      "skip": {
+        "top": -80,
+        "height": 46.5,
+        "cssTop": "-80px"
+      }
+    },
+    {
+      "name": "02-planner-desktop",
+      "focused": "event-filter",
+      "skip": {
+        "top": -80,
+        "height": 46.5,
+        "cssTop": "-80px"
+      }
+    },
+    {
+      "name": "03-fitness-desktop",
+      "focused": "BODY",
+      "skip": {
+        "top": -80,
+        "height": 46.5,
+        "cssTop": "-80px"
+      }
+    },
+    {
+      "name": "04-nutrition-desktop",
+      "focused": "BODY",
+      "skip": {
+        "top": -80,
+        "height": 46.5,
+        "cssTop": "-80px"
+      }
+    },
+    {
+      "name": "05-weekplan-mock-desktop",
+      "focused": "BODY",
+      "skip": {
+        "top": -80,
+        "height": 46.5,
+        "cssTop": "-80px"
+      }
+    },
+    {
+      "name": "06-weekplan-byoai-desktop",
+      "focused": "BODY",
+      "skip": {
+        "top": -80,
+        "height": 46.5,
+        "cssTop": "-80px"
+      }
+    },
+    {
+      "name": "06b-weekplan-accepted-desktop",
+      "focused": "BODY",
+      "skip": {
+        "top": -80,
+        "height": 46.5,
+        "cssTop": "-80px"
+      }
+    },
+    {
+      "name": "06c-weekplan-partial-reject",
+      "focused": "BODY",
+      "skip": {
+        "top": -80,
+        "height": 46.5,
+        "cssTop": "-80px"
+      }
+    },
+    {
+      "name": "07-mobile-planner",
+      "focused": "BUTTON",
+      "skip": {
+        "top": -80,
+        "height": 46.5,
+        "cssTop": "-80px"
+      }
+    },
+    {
+      "name": "07-mobile-fitness",
+      "focused": "BUTTON",
+      "skip": {
+        "top": -80,
+        "height": 46.5,
+        "cssTop": "-80px"
+      }
+    },
+    {
+      "name": "07-mobile-nutrition",
+      "focused": "BUTTON",
+      "skip": {
+        "top": -80,
+        "height": 46.5,
+        "cssTop": "-80px"
+      }
+    },
+    {
+      "name": "07-mobile-weekplan",
+      "focused": "BUTTON",
+      "skip": {
+        "top": -80,
+        "height": 46.5,
+        "cssTop": "-80px"
+      }
+    },
+    {
+      "name": "08-auth-mobile",
+      "focused": "INPUT",
+      "skip": {
+        "top": -80,
+        "height": 46.5,
+        "cssTop": "-80px"
+      }
+    }
+  ]
+}

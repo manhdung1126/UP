@@ -14,6 +14,8 @@
           schema:
             $ref: '../schemas/identity.yaml#/RegisterRequest'
     responses:
+      '413':
+        $ref: '../components.yaml#/responses/PayloadTooLarge'
       '201':
         description: Đã tạo tài khoản.
         headers:
@@ -44,6 +46,8 @@
           schema:
             $ref: '../schemas/identity.yaml#/LoginRequest'
     responses:
+      '413':
+        $ref: '../components.yaml#/responses/PayloadTooLarge'
       '200':
         description: Đăng nhập thành công.
         content:
@@ -70,6 +74,8 @@
           schema:
             $ref: '../schemas/identity.yaml#/RefreshRequest'
     responses:
+      '413':
+        $ref: '../components.yaml#/responses/PayloadTooLarge'
       '200':
         description: Cặp token mới.
         content:
@@ -159,6 +165,8 @@
           schema:
             $ref: '../schemas/planner.yaml#/TaskCreate'
     responses:
+      '413':
+        $ref: '../components.yaml#/responses/PayloadTooLarge'
       '201':
         description: Đã tạo.
         headers:
@@ -218,6 +226,8 @@
           schema:
             $ref: '../schemas/planner.yaml#/TaskUpdate'
     responses:
+      '413':
+        $ref: '../components.yaml#/responses/PayloadTooLarge'
       '200':
         description: Công việc sau khi sửa.
         headers:
@@ -318,6 +328,8 @@
           schema:
             $ref: '../schemas/planner.yaml#/EventCreate'
     responses:
+      '413':
+        $ref: '../components.yaml#/responses/PayloadTooLarge'
       '201':
         description: Đã tạo.
         headers:

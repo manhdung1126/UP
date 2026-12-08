@@ -1,0 +1,166 @@
+{
+  "checkedAt": "2026-12-06T15:21:55.893902+00:00",
+  "runs": [
+    {
+      "id": 47666198122,
+      "name": "Backend PostgreSQL",
+      "html_url": "https://github.com/manhdung1126/UP/actions/runs/47666198122",
+      "head_sha": "c3744d5da1aec87e112c365cd90d228044720be0",
+      "conclusion": "success",
+      "run_started_at": "2026-12-06T15:19:26Z",
+      "updated_at": "2026-12-06T15:21:18Z",
+      "jobs": [
+        {
+          "name": "test",
+          "conclusion": "success",
+          "steps": [
+            {
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "name": "Initialize containers",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/setup-python@v5",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python -m pip install pip==26.2 && pip install -r backend/requirements.lock",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python backend/check_contract.py",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pytest backend/tests -q",
+              "conclusion": "success"
+            },
+            {
+              "name": "Configure isolated Docker deployment",
+              "conclusion": "success"
+            },
+            {
+              "name": "Build and start Docker deployment",
+              "conclusion": "success"
+            },
+            {
+              "name": "Verify confirmation and idempotency over HTTP",
+              "conclusion": "success"
+            },
+            {
+              "name": "Restart both containers without deleting data",
+              "conclusion": "success"
+            },
+            {
+              "name": "Verify fresh login and persisted resources",
+              "conclusion": "success"
+            },
+            {
+              "name": "Docker diagnostics on failure",
+              "conclusion": "skipped"
+            },
+            {
+              "name": "Upload sanitized deployment evidence",
+              "conclusion": "success"
+            },
+            {
+              "name": "Remove only the isolated CI deployment",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/setup-python@v5",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "name": "Stop containers",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ],
+      "pytestResult": "67 passed, 1 warning in 26.49s",
+      "deploymentResults": [
+        {
+          "phase": "before-restart",
+          "passed": true,
+          "persistedResources": 5,
+          "freshLogin": true
+        },
+        {
+          "phase": "after-restart",
+          "passed": true,
+          "persistedResources": 5,
+          "freshLogin": true
+        }
+      ]
+    },
+    {
+      "id": 47666198196,
+      "name": "Lint OpenAPI",
+      "html_url": "https://github.com/manhdung1126/UP/actions/runs/47666198196",
+      "head_sha": "c3744d5da1aec87e112c365cd90d228044720be0",
+      "conclusion": "success",
+      "run_started_at": "2026-12-06T15:19:26Z",
+      "updated_at": "2026-12-06T15:19:55Z",
+      "jobs": [
+        {
+          "name": "spectral",
+          "conclusion": "success",
+          "steps": [
+            {
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/setup-node@v4",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run npx --yes @stoplight/spectral-cli@6.17.1 lint api/openapi.yaml --fail-severity=error",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run npx --yes @redocly/cli@1.34.5 bundle api/openapi.yaml --output api/openapi.bundle.json --ext json",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run git diff --exit-code api/openapi.bundle.json",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/setup-node@v4",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/checkout@v4",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

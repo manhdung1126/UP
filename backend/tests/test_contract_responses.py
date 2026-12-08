@@ -1,14 +1,13 @@
 import json
+from datetime import UTC, datetime
 from pathlib import Path
-from datetime import datetime, timezone
 from uuid import UUID, uuid4
-
-from jsonschema import Draft4Validator, FormatChecker
-from referencing import Registry, Resource
-from referencing.jsonschema import DRAFT4
 
 from app.models import PlannedMeal
 from app.seed import EXERCISE_ID
+from jsonschema import Draft4Validator, FormatChecker
+from referencing import Registry, Resource
+from referencing.jsonschema import DRAFT4
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -24,7 +23,7 @@ def normalize(value):
     return result
 
 
-def test_all_29_implemented_operations_return_contract_responses(client, db):
+def test_all_32_implemented_operations_return_contract_responses(client, db):
     contract = normalize(json.loads((ROOT / "api/openapi.bundle.json").read_text()))
     registry = Registry().with_resource(
         "urn:up", Resource.from_contents(contract, default_specification=DRAFT4)
@@ -138,7 +137,7 @@ def test_all_29_implemented_operations_return_contract_responses(client, db):
         user_id=UUID(user["id"]),
         title="Planned meal",
         status="planned",
-        scheduled_at=datetime(2026, 12, 7, 5, 30, tzinfo=timezone.utc),
+        scheduled_at=datetime(2026, 12, 7, 5, 30, tzinfo=UTC),
         estimated_duration_minutes=30,
         snapshot={
             "mealType": "lunch",
@@ -174,10 +173,55 @@ def test_all_29_implemented_operations_return_contract_responses(client, db):
         "POST",
         "/api/v1/week-plans",
         {
-            "weekStart": "2026-12-07",
+            "weekStart": "2026-12-14",
             "goals": {"focus": "Study", "workoutDaysPerWeek": 3},
         },
         auth,
     )
     call("GET", plan.headers["location"], headers=auth, route="/week-plans/{id}")
-    assert len(checked) == 29
+    call(
+        "POST",
+        plan.headers["location"] + ":accept",
+        {"acceptAll": True},
+        {
+            **auth,
+            "If-Match": plan.headers["etag"],
+            "Idempotency-Key": "contract-accept",
+        },
+        "/week-plans/{id}:accept",
+    )
+    exported = call(
+        "POST",
+        "/api/v1/week-plans",
+        {
+            "weekStart": "2026-12-14",
+            "mode": "byoai-export",
+            "goals": {"focus": "Contract import", "workoutDaysPerWeek": 0},
+        },
+        auth,
+    )
+    imported = call(
+        "POST",
+        exported.headers["location"] + ":import",
+        {
+            "items": [
+                {
+                    "kind": "task",
+                    "title": "Imported",
+                    "dayDate": "2026-12-15",
+                    "startAt": "2026-12-15T02:00:00Z",
+                    "endAt": "2026-12-15T03:00:00Z",
+                    "payload": {"priority": "medium", "estimateMinutes": 60},
+                }
+            ]
+        },
+        {**auth, "If-Match": exported.headers["etag"]},
+        "/week-plans/{id}:import",
+    )
+    call(
+        "POST",
+        exported.headers["location"] + ":reject",
+        headers={**auth, "If-Match": imported.headers["etag"]},
+        route="/week-plans/{id}:reject",
+    )
+    assert len(checked) == 32

@@ -24,7 +24,6 @@
         </button>
         <button class="text-button" id="logout" type="button">Đăng xuất</button>
       </div>
-      <span id="guest-badge" class="badge">Bản thực hành · Tuần 13</span>
     </header>
     <main id="main">
       <section
@@ -43,8 +42,8 @@
             <p>Khám phá bản nháp kế hoạch tuần</p>
           </div>
           <p class="muted small">
-            Dữ liệu lưu trên máy chủ. Bản Tuần 13 hỗ trợ kế hoạch Mock và xuất
-            prompt BYOAI.
+            Dữ liệu lưu trên máy chủ. Bạn có thể xem trước và chọn những mục
+            phù hợp trong kế hoạch tuần.
           </p>
         </div>
         <div class="card auth-card">
@@ -112,8 +111,6 @@
           <button type="button" data-page="nutrition">Dinh dưỡng</button>
           <button type="button" data-page="weekplan">Kế hoạch tuần</button>
           <div class="side-note">
-            <span class="live-dot"></span> Kế hoạch mẫu có nhãn Mock
-            <p>Mock chỉ dùng cho bản nháp kế hoạch và luôn có nhãn.</p>
             <a href="/docs" target="_blank" rel="noopener">Tài liệu API ↗</a>
           </div>
         </nav>
@@ -506,6 +503,12 @@
                 <section class="card">
                   <h2>Ghi bữa đã ăn</h2>
                   <form id="meal-form">
+                    <div id="meal-plan-link" class="actions" hidden>
+                      <p id="meal-plan-summary" class="small muted"></p>
+                      <button id="unlink-planned-meal" class="secondary" type="button">
+                        Bỏ liên kết
+                      </button>
+                    </div>
                     <div class="form-row">
                       <label
                         >Bữa ăn<select name="mealType">
@@ -594,7 +597,7 @@
                   Khởi tạo bản nháp, xem lại mục tiêu trước khi hành động.
                 </p>
               </div>
-              <span class="badge">Tuần 13 · Chỉ bản nháp</span>
+              <span class="badge">Xem trước và xác nhận</span>
             </div>
             <p
               id="weekplan-message"
@@ -603,11 +606,11 @@
               aria-live="polite"
             ></p>
             <div class="notice">
-              <strong>Bản nháp chưa tạo lịch hay nhật ký thực tế.</strong>
+              <strong>Bản nháp chỉ thành lịch khi bạn xác nhận.</strong>
               <p>
-                Mock tạo đề xuất mẫu để kiểm thử. BYOAI xuất prompt để bạn tự
-                dùng với trợ lý AI; chưa kết nối nhà cung cấp AI. Nhập JSON,
-                nhận hoặc từ chối kế hoạch thuộc phạm vi Tuần 14.
+                Kế hoạch có sẵn đề xuất lịch thứ Hai từ cấu hình của UP và
+                không dùng AI. Để nhập từ trợ lý AI, sao chép hướng dẫn rồi dán
+                JSON kết quả để xem trước. Bạn ghi kết quả thực tế sau khi thực hiện.
               </p>
             </div>
             <div class="two-columns below">
@@ -622,10 +625,8 @@
                         required /></label
                     ><label
                       >Cách tạo<select name="mode">
-                        <option value="mock">Mock — đề xuất mẫu</option>
-                        <option value="byoai-export">
-                          BYOAI — xuất prompt
-                        </option>
+                        <option value="mock">Kế hoạch có sẵn</option>
+                        <option value="byoai-export">Nhập từ trợ lý AI</option>
                       </select></label
                     >
                   </div>

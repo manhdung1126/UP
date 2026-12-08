@@ -1,10 +1,12 @@
 # UP — Roadmap phát triển dài hạn
 
 **Định hướng:** Adaptive Personal OS
-**Cập nhật:** 28/11/2026
+**Cập nhật:** 06/12/2026
 **Trạng thái:** Roadmap đề xuất theo Product Foundation và Design Review v0.4; không phải cam kết đã triển khai.
 
 [product-brief.md](product-brief.md) trình bày định vị và nghiên cứu sản phẩm. [plan.md](plan.md) xác định việc cần làm trong đồ án SOA Tuần 13–15. Roadmap này giữ tầm nhìn sau môn học; mỗi giai đoạn được mở khi có đủ bằng chứng, không chạy theo số lượng module.
+
+**Hiện trạng 06/12/2026:** Course Core đã triển khai 32/32 operation, gồm WeekPlan import/accept/reject, replay và UI xác nhận. Migration 0002 có 16 bảng; các module phối hợp qua service interface và một Unit of Work. C00–C05, Q01–Q04 đã hoàn tất kỹ thuật: kiểm local, fresh checkout/Docker CI trên Linux và bản bàn giao tám slide PPTX/PDF. Xem [báo cáo Core](reports/report-core.md), [backlog](design/backlog.md) và [release candidate](reports/release-core.md). Timeline/Rescue, Extension và Integration vẫn có điều kiện. Phê duyệt ADR, nghiệm thu máy đích được chỉ định và phát hành tag được theo dõi riêng.
 
 ## 1. Tầm nhìn
 
@@ -209,4 +211,4 @@ Vận hành theo mức sử dụng: local Compose → staging → deployment có
 | AI | Structured output hợp lệ, fallback, scope, latency, chi phí/token, không tự apply |
 | Delivery | Effort thực tế, PR review, test report, người phụ trách hiểu và giải thích code |
 
-Sau mỗi giai đoạn: kiểm kết quả, ghi ADR khi đổi thiết kế, cập nhật backlog, ưu tiên xử lý blocker trước khi bổ sung feature. Không cần lặp review lý thuyết vô hạn. Chưa đặt deadline cho các giai đoạn sau môn học vì còn phụ thuộc thời gian, người dùng và bằng chứng. Tình trạng hiện tại là v0.4 review candidate: chưa có contract merge/lint đầy đủ, PostgreSQL integration, MCP/provider thật, UX pilot hay review bên ngoài. Đó là các bước phải kiểm chứng trước khi gọi UP là sản phẩm ổn định.
+Sau mỗi giai đoạn: kiểm kết quả, ghi ADR khi đổi thiết kế, cập nhật backlog, ưu tiên xử lý blocker trước khi bổ sung feature. Chưa đặt deadline cho các giai đoạn sau môn học vì còn phụ thuộc thời gian, người dùng và bằng chứng. Course Core đã có vòng đời WeekPlan đầy đủ và evidence Quality local; bước tiếp theo là review release candidate và kiểm chứng triển khai trên môi trường bàn giao. ADR-001 vẫn Proposed. Timeline/Rescue, MCP/provider thật, UX pilot và review bên ngoài còn là các mốc tiếp theo; số liệu Hybrid/reference ở mục 5 không phải kết quả runtime hiện tại.
