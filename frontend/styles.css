@@ -201,9 +201,6 @@ p {
   padding: 7px 12px;
   white-space: nowrap;
 }
-#guest-badge {
-  margin-left: auto;
-}
 .auth-layout {
   max-width: 1130px;
   margin: 0 auto;
@@ -375,19 +372,6 @@ p {
   margin: 48px 13px 0;
   font-size: 11px;
   color: #66745e;
-}
-.side-note p {
-  margin: 8px 0 15px;
-  font-size: 11px;
-  color: #8a9483;
-}
-.live-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #78a475;
-  margin-right: 5px;
 }
 .content {
   padding: 36px 38px 0;

@@ -1,8 +1,8 @@
-# Demo trên Mac Intel của Khach
+# Demo native trên Mac Intel
 
 Course Core hiện có 32 API và luồng WeekPlan đầy đủ. Xem [demo WeekPlan](../../reports/demo-core.txt), [collection Core](../../reports/UP-core.postman_collection.json) và [báo cáo nghiệm thu](../../reports/report-core.md). Walkthrough Fitness 15 bước bên dưới vẫn dùng được; các bằng chứng ngày 02/12 thuộc mốc Tuần 13.
 
-Chạy FastAPI và PostgreSQL **17.7 thật** trực tiếp trên macOS Intel. Python 3.13 đã có trên máy; bộ khởi động dùng một API worker và hạ ưu tiên tiến trình. Lần thiết lập đầu tải khoảng 51 MB PostgreSQL và các Python wheel. Các lần sau dùng lại thư viện, khóa và database đã lưu.
+Chạy FastAPI và PostgreSQL **17.7 thật** trực tiếp trên macOS Intel. Cần Python 3.13; bộ khởi động dùng một API worker và hạ ưu tiên tiến trình. Lần thiết lập đầu tải khoảng 51 MB PostgreSQL và các Python wheel. Các lần sau dùng lại thư viện, khóa và database đã lưu.
 
 ## 1. Khởi động
 
@@ -11,14 +11,13 @@ Trong Finder, mở thư mục `backend/demo`, nhấp đúp **01-start.command**.
 - Giao diện: <http://127.0.0.1:8000/>.
 - Swagger của backend thật: <http://127.0.0.1:8000/docs>.
 
-Hoặc mở Terminal và chạy:
+Hoặc chạy từ thư mục gốc repository:
 
 ```sh
-cd /Users/khach/Documents/HOBO/SOA_GroupProject_UP/UP
-.venv-up/bin/python backend/demo/local.py start
+zsh backend/demo/01-start.command
 ```
 
-Địa chỉ kiểm tra: <http://127.0.0.1:8000/ready>, kết quả `{"status":"ready"}`.
+Địa chỉ kiểm tra là <http://127.0.0.1:8000/ready>. Kết quả mong đợi là `{"status":"ready"}`. Trên máy khác, dùng [Docker Compose](../../README.md#chạy-course-core-với-docker-compose).
 
 ## 2. Demo từng request
 

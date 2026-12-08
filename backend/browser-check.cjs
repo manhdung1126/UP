@@ -125,7 +125,7 @@ let browser;
   checks.push('Nutrition: profile saved → target 2565kcal from server; 1.5 portions chicken → meal total 248kcal.');
   await open('weekplan');
   await formFill('plan-form', { weekStart: '2026-12-07', focus: 'Hoàn thành bản demo UI, giữ thói quen tập luyện.' }); await submit('plan-form');
-  await waitText('#plan-detail', 'MOCK');
+  await waitText('#plan-detail .badge', 'Kế hoạch có sẵn');
   let planId = await page.locator('#plan-id').inputValue();
   assert.match(planId, /^[0-9a-f-]{36}$/);
   await shot('05-weekplan-mock-desktop');
@@ -170,8 +170,8 @@ let browser;
   await page.locator('#plan-form [name=mode]').selectOption('mock'); await submit('plan-form');
   await waitText('#weekplan-message', 'Đã lưu bản nháp');
   planId = await page.locator('#plan-id').inputValue();
-  await waitText('#plan-detail', 'MOCK');
-  const mealCard = page.locator('#plan-detail article').filter({hasText: 'Bữa trưa minh họa'});
+  await waitText('#plan-detail .badge', 'Kế hoạch có sẵn');
+  const mealCard = page.locator('#plan-detail article').filter({hasText: 'Bữa trưa'});
   await mealCard.locator('input[type=checkbox]').check();
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', {name: 'Nhận các mục đã chọn', exact: true}).click();
@@ -186,6 +186,68 @@ let browser;
   assert.equal(await page.locator('#plan-detail .resource-links button').count(), 1);
   await shot('06c-weekplan-partial-reject');
   checks.push('Partial accept creates one planned meal; cancel reject leaves state; confirmed reject preserves accepted resource link.');
+  const savedPlan = await page.request.get(base + '/api/v1/week-plans/' + planId, {headers});
+  assert.equal(savedPlan.status(), 200);
+  const plannedRef = (await savedPlan.json()).items.flatMap(item => item.createdResources)
+    .find(ref => ref.kind === 'meal');
+  const plannedUrl = base + plannedRef.resourceUri;
+  const mealWrites = () => responses.filter(r => r.method === 'POST' && r.path === '/api/v1/meal-logs').length;
+  const previousMeals = mealWrites();
+  const linkedMealButton = mealCard.getByRole('button', {name: 'Xem Bữa ăn', exact: true});
+  const loggedAt = page.locator('#meal-form [name=loggedAt]');
+  const mealType = page.locator('#meal-form [name=mealType]');
+  await open('nutrition');
+  const defaultTime = await loggedAt.inputValue();
+  const defaultType = await mealType.inputValue();
+  const editedTime = '2027-01-04T12:25';
+  for (const [time, type] of [[editedTime, defaultType], [defaultTime, 'dinner'], [editedTime, 'dinner']]) {
+    await loggedAt.fill(time);
+    await mealType.selectOption(type);
+    await open('weekplan');
+    await Promise.all([
+      page.waitForEvent('dialog', {timeout: 5000}).then(dialog => dialog.dismiss()),
+      linkedMealButton.click(),
+    ]);
+    await open('nutrition');
+    assert.equal(await loggedAt.inputValue(), time);
+    assert.equal(await mealType.inputValue(), type);
+    assert.equal(await page.locator('#meal-plan-link').isVisible(), false);
+  }
+  await open('weekplan');
+  await Promise.all([
+    page.waitForEvent('dialog', {timeout: 5000}).then(dialog => dialog.accept()),
+    linkedMealButton.click(),
+  ]);
+  await waitText('#meal-plan-summary', 'Bữa trưa');
+  assert.notEqual(await loggedAt.inputValue(), editedTime);
+  assert.equal(await mealType.inputValue(), 'lunch');
+  checks.push('Cancel keeps a time-only, type-only, or combined meal edit; confirming replaces the draft.');
+  assert.equal(await page.locator('#meal-draft').textContent(), '');
+  assert.equal(mealWrites(), previousMeals);
+  assert.equal((await (await page.request.get(plannedUrl, {headers})).json()).status, 'planned');
+  const foodId = '1a2b3c4d-1111-4a2b-8c3d-000000000102';
+  await page.locator('#meal-food').selectOption(foodId);
+  await page.locator('#meal-servings').fill('1.2');
+  await page.locator('#add-meal-item').click();
+  await formFill('meal-form', {loggedAt: '2026-12-08T12:05', note: 'Món thực tế khác bản dự kiến.'});
+  const linkedMealWrite = page.waitForResponse(r =>
+    r.url().endsWith('/api/v1/meal-logs') && r.request().method() === 'POST');
+  await submit('meal-form');
+  const linkedMeal = await linkedMealWrite;
+  assert.equal(linkedMeal.status(), 201);
+  const actual = linkedMeal.request().postDataJSON();
+  assert.equal(actual.plannedMealId, plannedRef.resourceId);
+  assert.equal(actual.loggedAt, '2026-12-08T05:05:00.000Z');
+  assert.deepEqual(actual.items, [{foodId, servings: 1.2}]);
+  assert.equal((await linkedMeal.json()).plannedMealId, plannedRef.resourceId);
+  assert.equal((await (await page.request.get(plannedUrl, {headers})).json()).status, 'logged');
+  await waitText('#meal-list', 'Món thực tế khác bản dự kiến.');
+  assert.equal(await page.locator('#meal-plan-link').isVisible(), false);
+  await open('weekplan');
+  await mealCard.getByRole('button', {name: 'Xem Bữa ăn', exact: true}).click();
+  await waitText('#plan-detail .saved-resource', 'Đã ghi nhật ký');
+  assert.equal(mealWrites(), previousMeals + 1);
+  checks.push('Planned meal opens an empty actual meal form, saves only confirmed inputs, and becomes logged.');
   // Full mock acceptance in another week exercises planned workout navigation.
   await formFill('plan-form', {weekStart: '2026-12-14'});
   await page.locator('#plan-form [name=mode]').selectOption('mock'); await submit('plan-form');
@@ -225,7 +287,7 @@ let browser;
   await waitText('#meal-list', '248 kcal');
   await open('weekplan');
   await page.locator('#plan-id').fill(planId); await submit('read-plan-form');
-  await waitText('#plan-detail', 'MOCK');
+  await waitText('#plan-detail .badge', 'Kế hoạch có sẵn');
   await page.locator('#refresh-auth').click();
   await waitText('#global-message', 'Đã gia hạn');
   checks.push('Reload requires login; saved task, completed session, meal and draft persist; refresh rotation succeeds through UI.');

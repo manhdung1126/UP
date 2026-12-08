@@ -39,8 +39,8 @@ def seed(db):
             )
         )
     for suffix, name, serving_size, kcal, protein, carbs, fat in [
-        ("101", "Ức gà — mẫu demo", 100, 165, 31, 0, "3.6"),
-        ("102", "Cơm — mẫu demo", 150, 195, 4, 42, "0.4"),
+        ("101", "Ức gà", 100, 165, 31, 0, "3.6"),
+        ("102", "Cơm", 150, 195, 4, 42, "0.4"),
     ]:
         identifier = UUID("1a2b3c4d-1111-4a2b-8c3d-000000000" + suffix)
         if db.get(Food, identifier):

@@ -238,7 +238,7 @@ class PlannedMealOut(APIModel):
     updated_at: datetime
 
 
-def round_kcal(value):
+def round_int_half_up(value):
     return int(value.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
@@ -261,14 +261,18 @@ def nutrition_targets(profile):
     fat = calories * Decimal("0.3") / 9
     carbs = (calories - protein * 4 - fat * 9) / 4
     return TargetOut(
-        bmr_kcal=round_kcal(bmr),
-        tdee_kcal=round_kcal(tdee),
-        target_calories_kcal=round_kcal(calories),
-        protein_g=round_kcal(protein),
-        fat_g=round_kcal(fat),
-        carbs_g=round_kcal(carbs),
+        bmr_kcal=round_int_half_up(bmr),
+        tdee_kcal=round_int_half_up(tdee),
+        target_calories_kcal=round_int_half_up(calories),
+        protein_g=round_int_half_up(protein),
+        fat_g=round_int_half_up(fat),
+        carbs_g=round_int_half_up(carbs),
         formula="Mifflin-St Jeor (1990)",
-        disclaimer="Ước tính tham khảo; hệ số vận động, +/-300 kcal và tỷ lệ macro là chính sách demo, không thay thế tư vấn dinh dưỡng.",
+        disclaimer=(
+            "UP ước tính nhu cầu theo mức vận động, điều chỉnh ±300 kcal theo mục tiêu "
+            "cân nặng và đặt mức tối thiểu 1.200 kcal/ngày. Các mức đạm, carb và chất béo "
+            "là giá trị tham khảo. Kết quả không thay thế tư vấn dinh dưỡng."
+        ),
         calculated_at=now(),
     )
 
@@ -296,14 +300,14 @@ def meal_output(db, meal):
                 serving_size=i.serving_size,
                 serving_unit=i.serving_unit,
                 servings=i.servings,
-                calories_kcal=round_kcal(i.calories_kcal),
+                calories_kcal=round_int_half_up(i.calories_kcal),
                 protein_g=i.protein_g,
                 carbs_g=i.carbs_g,
                 fat_g=i.fat_g,
             )
             for i in items
         ],
-        total_calories_kcal=round_kcal(
+        total_calories_kcal=round_int_half_up(
             sum((i.calories_kcal for i in items), Decimal(0))
         ),
         total_protein_g=sum((i.protein_g for i in items), Decimal(0)),

@@ -69,16 +69,9 @@ class TaskPayload(APIModel):
     task_id: UUID | None = None
 
 
-class PlannedExercise(APIModel):
-    exercise_id: UUID
-    sets: int = Field(ge=1, strict=True)
-    reps: int = Field(ge=1, strict=True)
-    weight_kg: float | None = Field(default=None, ge=0)
-
-
 class WorkoutPayload(APIModel):
     estimated_duration_minutes: int = Field(ge=1, strict=True)
-    exercises: list[PlannedExercise] = Field(min_length=1, max_length=50)
+    exercises: list[fitness.PlannedWorkoutExercise] = Field(min_length=1, max_length=50)
 
 
 class MealPayload(APIModel):
@@ -257,7 +250,7 @@ def plan_output(plan, items):
     )
 
 
-def mock_items(db, user, body, profile):
+def mock_items(db, user, body):
     zone = ZoneInfo(user.timezone)
 
     def clock(hour):
@@ -271,7 +264,7 @@ def mock_items(db, user, body, profile):
             "day_date": body.week_start,
             "start_at": clock(hour),
             "end_at": clock(hour) + timedelta(minutes=minutes),
-            "summary": "[MOCK] Mục minh họa, cần người dùng duyệt.",
+            "summary": "Kiểm tra thời gian và nội dung trước khi thêm mục này vào lịch.",
             "accepted": False,
             "payload": payload,
         }
@@ -283,7 +276,7 @@ def mock_items(db, user, body, profile):
             TaskItem(
                 **item(
                     "task",
-                    "Khối học tập minh họa",
+                    "Khối học tập",
                     9,
                     study_minutes,
                     TaskPayload(priority="high", estimate_minutes=study_minutes),
@@ -292,20 +285,20 @@ def mock_items(db, user, body, profile):
         )
     if body.goals.workout_days_per_week > 0:
         if str(EXERCISE) not in {e["exerciseId"] for e in fitness.exercise_catalog(db)}:
-            raise Problem(
-                409, "Thiếu Exercise demo. Hãy chạy seed trước khi tạo draft mock."
-            )
+            raise Problem(409, "Bài tập cần cho kế hoạch hiện không có trong thư viện.")
         items.append(
             WorkoutItem(
                 **item(
                     "workout",
-                    "Buổi tập minh họa",
+                    "Buổi tập",
                     18,
                     60,
                     WorkoutPayload(
                         estimated_duration_minutes=60,
                         exercises=[
-                            PlannedExercise(exercise_id=EXERCISE, sets=3, reps=10)
+                            fitness.PlannedWorkoutExercise(
+                                exercise_id=EXERCISE, sets=3, reps=10
+                            )
                         ],
                     ),
                 )
@@ -313,7 +306,7 @@ def mock_items(db, user, body, profile):
         )
     food_ids = {f["foodId"] for f in nutrition.food_catalog(db)}
     if any(str(f) not in food_ids for f in [CHICKEN, RICE]):
-        raise Problem(409, "Thiếu Food demo. Hãy chạy seed trước khi tạo draft mock.")
+        raise Problem(409, "Thực phẩm cần cho kế hoạch hiện không có trong thư viện.")
     nutrition.validate_plan_meal(
         db, user.id, [FoodPortionOut(food_id=f, servings=1) for f in [CHICKEN, RICE]]
     )
@@ -321,7 +314,7 @@ def mock_items(db, user, body, profile):
         MealItem(
             **item(
                 "meal",
-                "Bữa trưa minh họa",
+                "Bữa trưa",
                 12,
                 30,
                 MealPayload(
@@ -435,15 +428,17 @@ def create_plan(body: PlanCreate, db: DB, user: Current, response: Response):
             )
         goals["dailyCalorieTargetKcal"] = target
     if body.mode == "mock":
-        items = mock_items(db, user, body, profile)
+        items = mock_items(db, user, body)
         export_prompt = None
-        rationale = "[MOCK] Lát cắt minh họa thứ Hai với UUID thật; chưa tối ưu đủ mục tiêu cả tuần. Các mục chỉ thành lịch dự kiến khi bạn nhận; không sinh nhật ký thực tế. Chi phí và dữ liệu dị ứng có thể chưa biết."
+        rationale = (
+            "Kế hoạch có sẵn gồm các mục cho thứ Hai, chưa tối ưu cho cả tuần. "
+            "Các mục được thêm vào lịch dự kiến sau khi bạn xác nhận. "
+            "Chi phí và dữ liệu dị ứng có thể chưa rõ."
+        )
     else:
         items = []
         export_prompt = export_context(db, user, body, context.revision, profile, goals)
-        rationale = (
-            "[BYOAI] Đang chờ nhập JSON; hãy xem trước và xác nhận các mục phù hợp."
-        )
+        rationale = "Dán JSON từ trợ lý AI để xem trước và chọn các mục phù hợp."
     plan = WeekPlan(
         user_id=user.id,
         week_start=body.week_start,

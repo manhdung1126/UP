@@ -1,14 +1,14 @@
 # UP Báo cáo hoàn thiện checklist bắt buộc
 
-**Ngày:** 06/12/2026. **Phiên bản bản giao:** 1.2.0-core. **Môi trường:** Mac Intel x86_64, macOS 12.7.4, Python 3.13.12, PostgreSQL 17.7, một API worker.
+Bản ghi kiểm chứng ngày **06/12/2026** cho **1.2.0-core**. Môi trường đo local dùng Mac Intel, macOS 12.7.4, Python 3.13.12, PostgreSQL 17.7 và một API worker.
 
-Đã hoàn tất phần kỹ thuật và kiểm chứng của **C00–C05, Q01–Q04** mà Khach chọn, gồm bộ bàn giao và tám slide PowerPoint/PDF. Course Core hiện có **32/32 API runtime**, gồm WeekPlan import, accept toàn bộ/từng phần và reject. UI cho phép xem trước và xác nhận; retry không tạo trùng; dữ liệu kế hoạch được giữ sau restart. Ngoài kiểm thử trên Mac, GitHub Actions đã cài dependency từ lock trên runner Linux mới, chạy PostgreSQL tests và build/kiểm Docker Compose thực. Bản bàn giao và các bước review/phát hành ở [release-core.md](release-core.md); phê duyệt của nhóm/giảng viên vẫn cần người có thẩm quyền thực hiện.
+Bản bàn giao ghi kết quả kỹ thuật của **C00–C05, Q01–Q04**, gồm tám slide PowerPoint/PDF. Tại mốc này, Course Core có **32/32 API runtime**, gồm WeekPlan import, accept toàn bộ/từng phần và reject. UI cho phép xem trước và xác nhận; retry không tạo trùng; dữ liệu kế hoạch được giữ sau restart. Ngoài kiểm thử trên Mac, GitHub Actions đã cài dependency từ lock trên runner Linux mới, chạy PostgreSQL tests và build/kiểm Docker Compose thực. Bản bàn giao và các bước review/phát hành ở [release-core.md](release-core.md); phê duyệt của nhóm/giảng viên vẫn cần người có thẩm quyền thực hiện.
 
 ## Kết quả theo checklist
 
 | Gói | Kết quả |
 | --- | --- |
-| C00 | Rà bộ launcher/demo/collection; giữ dữ liệu và cấu hình local; loại .DS_Store khỏi Git và .local-demo/.venv-up khỏi Docker context. Đã commit và push nhánh riêng `codex/core-delivery`; không ghi nhận reviewer hoặc đóng góp cá nhân thay người khác. |
+| C00 | Rà bộ launcher/demo/collection; giữ dữ liệu và cấu hình local; loại .DS_Store khỏi Git và .local-demo/.venv-up khỏi Docker context. Bản bàn giao nằm trên nhánh `codex/core-delivery`. Reviewer và đóng góp cá nhân cần bằng chứng xác nhận thực tế. |
 | C01 | Planner/Fitness/Nutrition cung cấp interface đọc context và tạo tài nguyên nghiệp vụ; WeekPlan phối hợp trên cùng session và context lock. |
 | C02 | Migration 0002 thêm IdempotencyRecord và createdResources trên item. Replay đúng body + If-Match trả lại kết quả cũ; key khác fingerprint bị chặn. Migration chặn downgrade làm mất dữ liệu đã confirm. |
 | C03 | Import typed JSON vào awaiting-input; kiểm schema, giới hạn, tham chiếu, owner, thời gian, context và ràng buộc. Lỗi không để lại draft dở. |
@@ -49,7 +49,7 @@ Body JSON tối đa 256 KiB, kể cả streamed body; import/selected IDs tối 
 | Dependency audit | Từ 34 advisory entries ở 3 package (có alias/trùng, không phải 34 CVE riêng) xuống **0 advisory được báo** cho môi trường đã quét. [before summary](evidence/core/dependencies-before.json), [current audit](evidence/core/dependencies.json), [pip check](evidence/core/pip-check.txt) |
 | Cú pháp và diff | Ruff phạm vi E9/F/I, node --check frontend/browser scripts, zsh -n launchers và git diff --check đạt. [Python lint](evidence/core/lint-python.txt) |
 
-Một test selection từng nhận 401 trong lượt chạy trung gian với dependency cũ; chạy riêng nhóm đó sau nâng dependency và toàn bộ lượt cuối đều pass. Các lượt lỗi trung gian không được cộng vào kết quả pass cuối. Warning TestClient/httpx là deprecation từ thư viện, chưa ảnh hưởng assertion; chưa tự đổi HTTP client chỉ để xóa warning.
+Một test selection từng nhận 401 trong lượt chạy trung gian với dependency cũ; chạy riêng nhóm đó sau nâng dependency và toàn bộ lượt cuối đều pass. Các lượt lỗi trung gian không được cộng vào kết quả pass cuối. Warning TestClient/httpx là deprecation từ thư viện, chưa ảnh hưởng assertion.
 
 Checker không phải chứng minh schema equivalence đầy đủ: numeric/string bounds, pattern và validator nghiệp vụ còn cần runtime tests. Các ca input, ownership, state, concurrency và rollback ở pytest bổ sung bằng chứng này. Browser có console error dự kiến từ empty profile 404, request accept cố ý bị abort và stale 412; harness kiểm không có error ngoài những ca đó.
 
@@ -67,14 +67,14 @@ Protocol: 5 giây/case, một lần, concurrency 1, một worker, nice hiệu d�
 | GET week-plan | 22.00 | 509.85 | 1.95 | 0% |
 | POST week-plan | 49.30 | 245.91 | 1.99 | 0% |
 
-Đây là phép đo HTTP loopback ngắn, có pacing và số mẫu nhỏ; không suy ra tải bão hòa, năng lực production hay p95 ổn định. Không trộn với protocol 60 giây/mức tải trong plan và không tuyên bố cải thiện trước/sau khi chưa làm tối ưu tương ứng. Tiến trình benchmark tạm được dừng sau đo.
+Đây là phép đo HTTP loopback ngắn, có pacing và số mẫu nhỏ; không suy ra tải bão hòa, năng lực production hay p95 ổn định. Không trộn với protocol 60 giây/mức tải trong plan và không tuyên bố cải thiện trước/sau khi chưa làm tối ưu tương ứng.
 
 ## Bàn giao và giới hạn còn lại
 
-Mở app tại **http://127.0.0.1:8000/** và Swagger tại **http://127.0.0.1:8000/docs**. Dịch vụ demo ban đầu đang chạy được giữ ở trạng thái chạy sau kiểm tra; dữ liệu không reset. Hướng dẫn ở [demo-core.txt](demo-core.txt), [collection Core](UP-core.postman_collection.json), [release-core.md](release-core.md) và README.
+Mở app tại **http://127.0.0.1:8000/** và Swagger tại **http://127.0.0.1:8000/docs**. Hướng dẫn ở [demo-core.txt](demo-core.txt), [collection Core](UP-core.postman_collection.json), [release-core.md](release-core.md) và README.
 
 Timeline/Rescue, routine/template/preferences/recurrence, MCP và provider thật còn ngoài checklist bắt buộc này. Cấu hình hiện tại là một worker với rate limit trong process; chưa có scoped token cho MCP hay distributed rate limit. Food/catalog và policy dinh dưỡng giữ phạm vi demo.
 
-Nội dung thuyết trình nằm trong [UP-core-outline.txt](slides/UP-core-outline.txt); có [PowerPoint chỉnh sửa](slides/UP-core.pptx) và [PDF dễ mở](slides/UP-core.pdf). Theo yêu cầu tiếp tục bằng công cụ thay thế của Khach, slide được tạo bằng python-pptx và render chính PPTX bằng LibreOffice trên runner Linux; không cần cài Office/VM mới trên Mac. Source tái tạo là [build-core.py](slides/build-core.py), dùng python-pptx 1.0.2 trong môi trường riêng. PDF được render thành ảnh để kiểm đủ tám trang; đây không phải bằng chứng render của Microsoft PowerPoint.
+Nội dung thuyết trình nằm trong [UP-core-outline.txt](slides/UP-core-outline.txt); có [PowerPoint chỉnh sửa](slides/UP-core.pptx) và [PDF dễ mở](slides/UP-core.pdf). Slide được tạo bằng python-pptx và render từ PPTX bằng LibreOffice trên runner Linux. Source tái tạo là [build-core.py](slides/build-core.py), dùng python-pptx 1.0.2 trong môi trường riêng. PDF được render thành ảnh để kiểm đủ tám trang; đây không phải bằng chứng render của Microsoft PowerPoint.
 
-Mac không cài Docker; Docker được kiểm trên GitHub Actions Linux thay vì tạo VM trên máy còn khoảng 9 GB trống. Backend/OpenAPI CI kiểm commit `c3744d5`; các commit slide/tài liệu sau đó không đổi runtime. Đây là kiểm tra fresh checkout/deploy trên runner, chưa phải nghiệm thu máy đích của giảng viên hoặc chứng nhận ARM64. ADR/phê duyệt nhóm/giảng viên, external review và minh chứng đóng góp từng người vẫn cần xác nhận thực tế. Chưa publish tag hoặc merge vào nhánh chính. Backup/restore trên môi trường triển khai thật cũng cần được kiểm tại nơi triển khai trước release.
+Bằng chứng Docker sử dụng GitHub Actions trên Linux. Backend/OpenAPI CI kiểm commit `c3744d5`; các commit slide/tài liệu sau đó không đổi runtime. Đây là kiểm tra fresh checkout/deploy trên runner, chưa phải nghiệm thu máy đích của giảng viên hoặc chứng nhận ARM64. ADR/phê duyệt nhóm/giảng viên, external review và minh chứng đóng góp từng người vẫn cần xác nhận thực tế. Chưa publish tag hoặc merge vào nhánh chính. Backup/restore trên môi trường triển khai thật cũng cần được kiểm tại nơi triển khai trước release.
