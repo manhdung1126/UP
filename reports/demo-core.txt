@@ -2,12 +2,12 @@ UP COURSE CORE — DEMO WEEKPLAN
 
 1. Chạy Docker Compose theo README, hoặc mở backend/demo/01-start.command trên Mac Intel. Đợi /ready báo ready rồi vào http://127.0.0.1:8000/.
 2. Đăng ký và đăng nhập tài khoản demo mới, rồi chọn Kế hoạch tuần.
-3. Chọn thứ Hai của một tuần chưa có lịch và tạo Mock. Các mục mẫu minh họa cho thứ Hai.
-4. Chọn Bữa trưa minh họa, bấm Nhận các mục đã chọn rồi xác nhận. Xem trạng thái Đã nhận một phần và liên kết bữa dự kiến.
+3. Chọn thứ Hai của một tuần chưa có lịch, chọn Kế hoạch có sẵn và tạo bản nháp. Các mục mẫu minh họa cho thứ Hai, không dùng AI.
+4. Chọn Bữa trưa, bấm Nhận các mục đã chọn rồi xác nhận. Xem trạng thái Đã nhận một phần và liên kết bữa dự kiến.
 5. Nhận phần còn lại hoặc từ chối phần còn lại. Bữa dự kiến đã nhận vẫn được giữ.
 6. Nếu đã nhận buổi tập, mở Xem Tập luyện. Buổi tập ở trạng thái planned, chưa có set và startedAt. Chỉ bấm Bắt đầu khi tập.
 7. Quay lại Kế hoạch tuần và bấm Xem Bữa ăn. Form đã liên kết bữa dự kiến. Điền giờ ăn, chọn món và số khẩu phần thực tế rồi bấm Lưu bữa ăn. Mở lại liên kết để xem trạng thái Đã ghi nhật ký.
-8. Tạo BYOAI export cho một tuần khác, sao chép prompt và dán object JSON gồm items và rationale tùy chọn.
+8. Chọn Nhập từ trợ lý AI cho một tuần khác, sao chép hướng dẫn và dán object JSON gồm items và rationale tùy chọn.
 9. Nhập JSON để xem trước. Dữ liệu sai bị chặn. Dữ liệu hợp lệ được lưu dưới dạng draft.
 10. Nhận kế hoạch, xem Task/Event đã tạo. Tải lại trang, đăng nhập và nhập cùng plan ID để mở lại.
 11. Trong Swagger hoặc Postman, thử If-Match cũ (412), context cũ (409) và key đổi body (422).

@@ -1,0 +1,37 @@
+{
+  "checkedAt": "2026-12-08T11:04:08.437450+00:00",
+  "pullRequest": "https://github.com/manhdung1126/UP/pull/12",
+  "reviewedRuntimeCommit": "a45387c159d1ac6d6f97a04830db8ac8af0a8f88",
+  "browserScriptSHA256": "9541484263b569c7dc74f355954573cc7d18ab6f61ed7f2ebda05b0ddbd83928",
+  "localBrowser": {
+    "passed": true,
+    "exitCode": 0,
+    "checkGroups": 15,
+    "apiRequests": 139,
+    "database": "up_pr12_review_20261208_test",
+    "apiPort": 18012,
+    "createdPrivateDirectoryMode": "0700",
+    "savedCredentialsMode": "0600",
+    "privateCredentialsExcludedFromEvidence": true,
+    "evidence": "browser.json",
+    "expectedConsoleErrors": "Empty profile 404, intentional stale 412, intentionally aborted committed accept response.",
+    "privateDirectoryExistedBeforeRun": false
+  },
+  "regressionBeforeFix": {
+    "exitCode": 1,
+    "errorCode": "ENOENT",
+    "path": ".local-demo/core-ui-saved.json",
+    "failureAfterFunctionalAssertions": true
+  },
+  "priorCloudCI": {
+    "commit": "a45387c159d1ac6d6f97a04830db8ac8af0a8f88",
+    "pytestPassed": 77,
+    "pytestWarnings": 1,
+    "seconds": 23.71,
+    "dockerRestartPreservedResources": 5,
+    "backendURL": "https://github.com/manhdung1126/UP/actions/runs/48033150741",
+    "note": "Prior runtime verification. Newly added browser CI is checked separately on the fix commit."
+  },
+  "currentPRChecks": "https://github.com/manhdung1126/UP/pull/12/checks",
+  "localDemoPreserved": true
+}

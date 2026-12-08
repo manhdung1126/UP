@@ -311,6 +311,7 @@ let browser;
     (e.url.endsWith(':accept') && (e.message.includes('412') || e.message.includes('ERR_FAILED'))))));
   assert.deepEqual(unexpected, [], 'Unexpected browser errors');
   const privateState = path.resolve(__dirname, '../.local-demo/core-ui-saved.json');
+  fs.mkdirSync(path.dirname(privateState), { recursive: true, mode: 0o700 });
   fs.writeFileSync(privateState, JSON.stringify({email, password, importedPlanId, fullPlanId, planId}), {mode: 0o600});
   const report = { checkedAt: new Date().toISOString(), checks, errors, apiRequests: responses.length, responses, planId, importedPlanId, fullPlanId, screenshotStates };
   fs.writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 2));

@@ -35,6 +35,8 @@ UP_PLAYWRIGHT_PATH="$PWD/.local-demo/tools/node_modules/playwright" node backend
 
 The browser test registers a fresh demo user and exercises all four tabs; it does not use a personal Chrome profile. Actual responses and layout screenshots go to `reports/evidence/core/ui/`.
 
+The browser check creates its private `.local-demo/` state directory when missing, including when Playwright and evidence are located outside the checkout. Saved test-account credentials stay in `.local-demo/core-ui-saved.json` with mode 0600; they are excluded from Git and CI artifacts. Backend CI now runs the same browser flows after Docker restart, verifies fresh-checkout state creation and uploads only screenshots and sanitized responses.
+
 ## Other machines and Compose
 
 Use the root README's `.env` setup once, then `docker compose up --build -d`. Docker installs the reviewed lock file and runs migration/seed before serving one API worker. Preserve existing `.env` and the named volume. [Backend CI](https://github.com/manhdung1126/UP/actions/runs/47666198122) passed on a fresh Linux checkout of runtime commit `c3744d5`: lock installation, contract check, 67 PostgreSQL tests, Compose image build, HTTP confirmation/replay and persistence of five resources after both containers stop/start. [OpenAPI CI](https://github.com/manhdung1126/UP/actions/runs/47666198196) also passed. [cloud-ci.json](evidence/core/cloud-ci.json) preserves the results. No Docker VM was installed on this low-powered Mac.
