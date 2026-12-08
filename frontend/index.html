@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#183b35" />
+    <meta name="theme-color" content="#f7f8f4" />
     <link rel="icon" href="data:," />
     <title>UP — Một nhịp sống chủ động</title>
     <link rel="stylesheet" href="/styles.css" />
@@ -11,13 +11,30 @@
   </head>
   <body>
     <a class="skip-link" href="#main">Đến nội dung chính</a>
+    <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="i-tasks" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="m8 9 1 1 2-2m2 1h3m-8 6 1 1 2-2m2 1h3"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 5h2m4 0h2"/></symbol>
+      <symbol id="i-workout" viewBox="0 0 24 24"><path d="M6 5v14M3 9v6m15-10v14m3-10v6M6 12h12"/></symbol>
+      <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M20 4c1 10-3 16-9 16a7 7 0 0 1-7-7C4 7 10 3 20 4ZM4 21 15 10"/></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 6M4 12l2 6a7 7 0 0 0 12-1"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 3h7v7m0-7L11 13M10 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-5"/></symbol>
+    </svg>
 
     <header class="topbar">
-      <a class="brand" href="/" aria-label="UP, trang chủ"
-        >UP<span class="brand-dot"></span
-      ></a>
-
+      <a class="brand" href="/" aria-label="UP, trang chủ">
+        <span class="brand-mark" aria-hidden="true">u<span>p</span><i></i></span>
+        <span>UP<span class="brand-dot">.</span></span>
+      </a>
+      <span class="tagline">Một nhịp sống chủ động</span>
+      <span class="header-note" id="header-note"><span class="status-dot"></span>Không gian cho điều quan trọng</span>
       <div class="account" id="account" hidden>
+        <span class="avatar" id="user-avatar" aria-hidden="true">U</span>
         <span id="user-name"></span>
         <button class="text-button" id="refresh-auth" type="button">
           Gia hạn phiên
@@ -32,19 +49,21 @@
         aria-labelledby="welcome-title"
       >
         <div class="welcome">
-          <h1 id="welcome-title">Dành chỗ cho<br />điều quan trọng.</h1>
-          <p>
-            Công việc, buổi tập và bữa ăn — cùng trong một không gian của bạn.
-          </p>
-          <div class="welcome-notes">
-            <p>Sắp xếp công việc và lịch trình</p>
-            <p>Ghi lại buổi tập và dinh dưỡng</p>
-            <p>Khám phá bản nháp kế hoạch tuần</p>
+          <p class="eyebrow"><span class="status-dot"></span> BẮT ĐẦU TỪ NHỮNG ĐIỀU NHỎ</p>
+          <h1 id="welcome-title">Dành chỗ cho<br />điều <em>quan trọng.</em></h1>
+          <p class="welcome-description">Một nơi cho công việc, buổi tập và bữa ăn.<br />Để mỗi ngày có thêm một chút cân bằng.</p>
+          <div class="day-preview" aria-label="Minh họa một ngày cùng UP">
+            <div class="preview-heading"><span>Một ngày cùng UP</span><span class="preview-label">Minh họa</span></div>
+            <div class="preview-entry"><span class="preview-icon"><svg class="icon" aria-hidden="true"><use href="#i-tasks"/></svg></span><div><strong>Dành thời gian để tập trung</strong><span>Hoàn thành việc quan trọng nhất</span></div><svg class="icon preview-check" aria-hidden="true"><use href="#i-check"/></svg></div>
+            <div class="preview-entry"><span class="preview-icon peach"><svg class="icon" aria-hidden="true"><use href="#i-workout"/></svg></span><div><strong>Vận động một chút</strong><span>Một buổi tập, thêm năng lượng</span></div><span class="preview-dot"></span></div>
+            <div class="preview-entry"><span class="preview-icon lilac"><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg></span><div><strong>Chăm sóc bản thân</strong><span>Ăn đủ chất, giữ nhịp sống tốt</span></div><span class="preview-dot"></span></div>
+            <span class="preview-decoration" aria-hidden="true"><svg class="icon"><use href="#i-spark"/></svg></span>
           </div>
-          <p class="muted small">
-            Dữ liệu lưu trên máy chủ. Bạn có thể xem trước và chọn những mục
-            phù hợp trong kế hoạch tuần.
-          </p>
+          <div class="welcome-notes">
+            <span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Lên kế hoạch</span>
+            <span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Giữ nhịp sống</span>
+            <span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Theo dõi tiến bộ</span>
+          </div>
         </div>
         <div class="card auth-card">
           <div class="segmented" aria-label="Tài khoản">
@@ -73,15 +92,20 @@
                 autocomplete="username"
                 required
                 maxlength="254"
+                placeholder="ban@example.com"
             /></label>
-            <label
-              >Mật khẩu<input
+            <div class="password-field">
+              <label for="auth-password">Mật khẩu</label>
+              <div class="password-input"><input
+                id="auth-password"
                 name="password"
                 type="password"
                 autocomplete="current-password"
                 required
                 maxlength="72"
-            /></label>
+                placeholder="Nhập mật khẩu của bạn"
+              /><button type="button" class="password-toggle" id="toggle-password" aria-label="Hiện mật khẩu" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button></div>
+            </div>
             <p class="small muted" id="password-help" hidden>
               Mật khẩu từ 12 đến 72 ký tự.
             </p>
@@ -96,25 +120,30 @@
             aria-live="polite"
           ></p>
           <p class="small muted auth-hint">
-            Phiên chỉ giữ trong tab hiện tại. Tải lại trang cần đăng nhập lại;
-            dữ liệu đã lưu vẫn còn.
+            Không gian của bạn, nhịp sống của bạn.<br />Dữ liệu được lưu trên máy chủ. Đăng nhập lại khi tải lại trang.
           </p>
         </div>
       </section>
 
       <div id="app-view" class="workspace" hidden>
         <nav class="side-nav" aria-label="Khu vực ứng dụng">
+          <div class="sidebar-intro"><span class="eyebrow">KHÔNG GIAN CÁ NHÂN</span><p>Mỗi ngày, tốt hơn một chút.</p></div>
           <button type="button" data-page="planner" aria-current="page">
-            Công việc & lịch
+            <svg class="icon" aria-hidden="true"><use href="#i-tasks"/></svg><span>Công việc & lịch</span>
           </button>
-          <button type="button" data-page="fitness">Tập luyện</button>
-          <button type="button" data-page="nutrition">Dinh dưỡng</button>
-          <button type="button" data-page="weekplan">Kế hoạch tuần</button>
-          <div class="side-note">
-            <a href="/docs" target="_blank" rel="noopener">Tài liệu API ↗</a>
+          <button type="button" data-page="fitness"><svg class="icon" aria-hidden="true"><use href="#i-workout"/></svg><span>Tập luyện</span></button>
+          <button type="button" data-page="nutrition"><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg><span>Dinh dưỡng</span></button>
+          <button type="button" data-page="weekplan"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg><span>Kế hoạch tuần</span></button>
+          <div class="sidebar-bottom">
+            <div class="rhythm-note"><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg><strong>Đi theo nhịp của bạn.</strong><p>Không cần làm tất cả.<br />Chỉ cần bắt đầu từ một việc nhỏ.</p></div>
+            <div class="side-note">
+              <a href="/docs" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>Tài liệu API</a>
+              <span>UP · Một nhịp sống chủ động</span>
+            </div>
           </div>
         </nav>
         <div class="content">
+          <div class="workspace-meta"><span>Không gian của bạn <span class="breadcrumb-separator">/</span> <span id="current-area">Công việc & lịch</span></span><time id="today-label"></time></div>
           <p
             id="global-message"
             class="message"
@@ -128,13 +157,14 @@
           >
             <div class="page-heading">
               <div>
+                <p class="eyebrow">SẮP XẾP NGÀY CỦA BẠN</p>
                 <h1 id="planner-heading">Công việc & lịch</h1>
                 <p class="muted">
                   Ghi lại ưu tiên, dành thời gian để thực hiện.
                 </p>
               </div>
               <button type="button" class="secondary" id="reload-planner">
-                Làm mới
+                <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Làm mới
               </button>
             </div>
             <p
@@ -143,9 +173,40 @@
               role="status"
               aria-live="polite"
             ></p>
-            <div class="two-columns">
+            <div class="planner-banner">
+              <div><span class="banner-label"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>MỘT CHÚT CHỦ ĐỘNG MỖI NGÀY</span><h2>Bắt đầu nhỏ. Tiến xa hơn.</h2><p>Chọn một việc quan trọng, dành một khoảng thời gian cho nó.</p><a class="banner-link" href="#task-form-title">Thêm một công việc <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+              <svg class="growth-art" viewBox="0 0 200 160" fill="none" aria-hidden="true"><circle cx="107" cy="76" r="62" fill="#dce5c8"/><circle cx="159" cy="29" r="9" fill="#e8c990"/><path d="M103 137V62" stroke="#41654d" stroke-width="3" stroke-linecap="round"/><path d="M103 109C70 111 57 94 57 75c28-1 46 12 46 34Z" fill="#8fa97b"/><path d="M104 90c-2-28 14-45 39-46 3 24-12 43-39 46Z" fill="#537657"/><path d="M103 70C82 69 73 56 76 40c21 1 30 13 27 30Z" fill="#a9bc8c"/><path d="M72 139h64" stroke="#41654d" stroke-width="3" stroke-linecap="round"/><path d="m40 42 3-8 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#a9bc8c"/></svg>
+            </div>
+            <div class="two-columns planner-lists">
+              <section class="list-panel" aria-labelledby="tasks-heading">
+                <div class="section-title">
+                  <h2 id="tasks-heading"><svg class="icon" aria-hidden="true"><use href="#i-tasks"/></svg>Công việc của bạn</h2>
+                  <label class="compact"
+                    >Lọc trạng thái<select id="task-filter">
+                      <option value="">Tất cả</option>
+                      <option value="todo">Cần làm</option>
+                      <option value="doing">Đang làm</option>
+                      <option value="done">Hoàn thành</option>
+                    </select></label
+                  >
+                </div>
+                <div id="task-list" class="item-list"></div>
+                <div class="pagination" id="task-pagination"></div>
+              </section>
+              <section class="list-panel" aria-labelledby="events-heading">
+                <div class="section-title">
+                  <h2 id="events-heading"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>Lịch trình</h2>
+                  <label class="compact"
+                    >Lọc ngày<input type="date" id="event-filter"
+                  /></label>
+                </div>
+                <div id="event-list" class="item-list"></div>
+                <div class="pagination" id="event-pagination"></div>
+              </section>
+            </div>
+            <div class="two-columns planner-forms">
               <section class="card" aria-labelledby="task-form-title">
-                <h2 id="task-form-title">Thêm công việc</h2>
+                <h2 id="task-form-title" tabindex="-1">Thêm công việc</h2>
                 <form id="task-form">
                   <label
                     >Tên công việc<input
@@ -244,33 +305,6 @@
                 </form>
               </section>
             </div>
-            <div class="two-columns below">
-              <section aria-labelledby="tasks-heading">
-                <div class="section-title">
-                  <h2 id="tasks-heading">Công việc của bạn</h2>
-                  <label class="compact"
-                    >Lọc trạng thái<select id="task-filter">
-                      <option value="">Tất cả</option>
-                      <option value="todo">Cần làm</option>
-                      <option value="doing">Đang làm</option>
-                      <option value="done">Hoàn thành</option>
-                    </select></label
-                  >
-                </div>
-                <div id="task-list" class="item-list"></div>
-                <div class="pagination" id="task-pagination"></div>
-              </section>
-              <section aria-labelledby="events-heading">
-                <div class="section-title">
-                  <h2 id="events-heading">Lịch trình</h2>
-                  <label class="compact"
-                    >Lọc ngày<input type="date" id="event-filter"
-                  /></label>
-                </div>
-                <div id="event-list" class="item-list"></div>
-                <div class="pagination" id="event-pagination"></div>
-              </section>
-            </div>
           </section>
 
           <section
@@ -281,13 +315,14 @@
           >
             <div class="page-heading">
               <div>
+                <p class="eyebrow">DÀNH THỜI GIAN CHO SỨC KHỎE</p>
                 <h1 id="fitness-heading">Tập luyện</h1>
                 <p class="muted">
                   Ghi hiệp đã thực hiện, theo dõi khối lượng tập thật.
                 </p>
               </div>
               <button class="secondary" type="button" id="reload-fitness">
-                Làm mới
+                <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Làm mới
               </button>
             </div>
             <p
@@ -414,13 +449,14 @@
           >
             <div class="page-heading">
               <div>
+                <p class="eyebrow">CHĂM SÓC TỪ NHỮNG BỮA ĂN</p>
                 <h1 id="nutrition-heading">Dinh dưỡng</h1>
                 <p class="muted">
                   Nhật ký bữa đã ăn và mục tiêu từ hồ sơ của bạn.
                 </p>
               </div>
               <button class="secondary" type="button" id="reload-nutrition">
-                Làm mới
+                <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Làm mới
               </button>
             </div>
             <p
@@ -592,6 +628,7 @@
           >
             <div class="page-heading">
               <div>
+                <p class="eyebrow">NHÌN XA HƠN MỘT NGÀY</p>
                 <h1 id="weekplan-heading">Kế hoạch tuần</h1>
                 <p class="muted">
                   Khởi tạo bản nháp, xem lại mục tiêu trước khi hành động.
@@ -697,7 +734,7 @@
             </div>
           </section>
           <footer>
-            UP<span>Thời gian hiển thị theo thiết bị của bạn.</span>
+            <span class="footer-brand">UP. <span>Mỗi ngày, tốt hơn một chút.</span></span><span>Thời gian hiển thị theo thiết bị của bạn.</span>
           </footer>
         </div>
       </div>

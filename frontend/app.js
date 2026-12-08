@@ -104,7 +104,21 @@
     target.setAttribute("role", error ? "alert" : "status");
   }
   function empty(id, text) {
-    $(id).replaceChildren(node("p", text, "empty"));
+    const wrap = node("div", null, "empty");
+    const icons = {
+      "task-list": "tasks",
+      "event-list": "calendar",
+      "session-list": "workout",
+      "meal-list": "leaf",
+    };
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.classList.add("icon");
+    icon.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", `#i-${icons[id] || "spark"}`);
+    icon.append(use);
+    wrap.append(icon, node("p", text));
+    $(id).replaceChildren(wrap);
   }
   function loading(id) {
     $(id).replaceChildren(node("p", "Đang tải dữ liệu…", "loading"));
@@ -271,8 +285,20 @@
       ? "Tạo không gian riêng cho mục tiêu của bạn."
       : "Đăng nhập để tiếp tục nhịp sống của bạn.";
     $("auth-submit").textContent = register ? "Tạo tài khoản" : "Đăng nhập";
+    resetPasswordVisibility();
     message("auth-message");
   }
+  function resetPasswordVisibility() {
+    $("auth-password").type = "password";
+    $("toggle-password").setAttribute("aria-pressed", "false");
+    $("toggle-password").setAttribute("aria-label", "Hiện mật khẩu");
+  }
+  $("toggle-password").addEventListener("click", () => {
+    const show = $("auth-password").type === "password";
+    $("auth-password").type = show ? "text" : "password";
+    $("toggle-password").setAttribute("aria-pressed", String(show));
+    $("toggle-password").setAttribute("aria-label", show ? "Ẩn mật khẩu" : "Hiện mật khẩu");
+  });
   function signOut(note = "Đã đăng xuất trên tab này.") {
     state.token = null;
     state.refreshToken = null;
@@ -302,6 +328,9 @@
     $("app-view").hidden = true;
     $("auth-view").hidden = false;
     $("account").hidden = true;
+    $("header-note").hidden = false;
+    document.body.classList.remove("signed-in");
+    document.title = "UP — Một nhịp sống chủ động";
     $("user-name").textContent = "";
     document.querySelectorAll("form").forEach((form) => form.reset());
     [
@@ -353,6 +382,17 @@
       if (el.dataset.page === page) el.setAttribute("aria-current", "page");
       else el.removeAttribute("aria-current");
     });
+    const heading = $(`${page}-heading`);
+    $("current-area").textContent = heading.textContent;
+    document.title = `${heading.textContent} · UP`;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
+    const today = new Date();
+    $("today-label").dateTime = localDate(today);
+    $("today-label").textContent = today.toLocaleDateString("vi-VN", {
+      weekday: "short", day: "numeric", month: "numeric", year: "numeric",
+    });
     const loaders = {
       planner: loadPlanner,
       fitness: loadFitness,
@@ -395,10 +435,14 @@
     state.generation++;
     const me = await api("/users/me");
     $("user-name").textContent = me.data.displayName;
+    $("user-avatar").textContent = [...me.data.displayName.trim()][0]?.toLocaleUpperCase("vi-VN") || "U";
     $("auth-view").hidden = true;
     $("app-view").hidden = false;
     $("account").hidden = false;
+    $("header-note").hidden = true;
+    document.body.classList.add("signed-in");
     field(form, "password").value = "";
+    resetPasswordVisibility();
     setDefaults();
     await openPage("planner");
     $("planner-heading").tabIndex = -1;
@@ -452,13 +496,14 @@
       ...items.map((task) => {
         const card = node("article", null, "item");
         card.dataset.taskId = task.id;
+        card.dataset.status = task.status;
         const head = node("div", null, "item-head");
         head.append(
           node("h3", task.title),
           node(
             "span",
             labels[task.status] || task.status,
-            `pill ${task.status === "done" ? "done" : ""}`,
+            `pill ${task.status === "done" ? "done" : task.status === "doing" ? "active" : ""}`,
           ),
         );
         card.append(
@@ -570,7 +615,7 @@
     else
       $("event-list").replaceChildren(
         ...data.items.map((event) => {
-          const card = node("article", null, "item");
+          const card = node("article", null, "item event-item");
           card.append(
             node("h3", event.title),
             node("p", `${when(event.startAt)} → ${when(event.endAt)}`),
