@@ -53,10 +53,25 @@
     "byoai-import": "Nhập từ trợ lý AI",
     "official-connector": "Trình kết nối",
     "local-llm": "AI cục bộ",
-    pending: "Đang xử lý",
     task: "Công việc",
     workout: "Tập luyện",
     meal: "Bữa ăn",
+  };
+  const sessionPillClass = {
+    in_progress: "pill is-active",
+    completed: "pill is-done",
+    planned: "pill is-planned",
+    skipped: "pill is-skipped",
+  };
+  const taskPillClass = {
+    todo: "pill is-planned",
+    doing: "pill is-active",
+    done: "pill is-done",
+  };
+  const priorityPillClass = {
+    high: "pill priority-high",
+    medium: "pill priority-medium",
+    low: "pill priority-low",
   };
   const num = (value) =>
     new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(
@@ -159,8 +174,9 @@
         signOut("Phiên đã hết hạn. Hãy đăng nhập lại để tiếp tục.");
       const details =
         typeof data?.detail === "string" ? data.detail : data?.title;
+      const sessionExpired = authenticated || path === "/auth/refresh";
       const hints = {
-        401: authenticated
+        401: sessionExpired
           ? "Phiên đã hết hạn. Vui lòng đăng nhập lại."
           : "Email hoặc mật khẩu chưa đúng.",
         409: "Dữ liệu bị xung đột. Kiểm tra thông tin rồi thử lại.",
@@ -172,6 +188,7 @@
         `${hints[response.status] || "Không thể thực hiện yêu cầu."}${details ? ` ${details}` : ""} (HTTP ${response.status})`,
       );
       error.status = response.status;
+      if (response.status === 401 && authenticated) error.cancelled = true;
       throw error;
     }
     return { data, etag: response.headers.get("ETag") };
@@ -306,16 +323,25 @@
     document.querySelectorAll("form").forEach((form) => form.reset());
     [
       "task-list",
+      "task-pagination",
       "event-list",
+      "event-pagination",
       "session-list",
-      "session-detail",
+      "session-pagination",
       "exercise-list",
+      "exercise-pagination",
       "food-list",
+      "food-pagination",
       "meal-list",
+      "meal-pagination",
       "meal-draft",
-      "plan-detail",
       "nutrition-target",
     ].forEach((id) => $(id).replaceChildren());
+    empty(
+      "session-detail",
+      "Chọn một buổi tập để xem hiệp và thêm kết quả.",
+    );
+    empty("plan-detail", "Bản nháp mới sẽ xuất hiện ở đây.");
     $("plan-id").value = "";
     fillOptions("event-task", [], "Không liên kết");
     fillOptions("set-exercise", []);
@@ -394,6 +420,13 @@
     state.refreshToken = data.refreshToken;
     state.generation++;
     const me = await api("/users/me");
+    [
+      "global-message",
+      "planner-message",
+      "fitness-message",
+      "nutrition-message",
+      "weekplan-message",
+    ].forEach((id) => message(id));
     $("user-name").textContent = me.data.displayName;
     $("auth-view").hidden = true;
     $("app-view").hidden = false;
@@ -418,8 +451,10 @@
         state.refreshToken = data.refreshToken;
         message("global-message", "Đã gia hạn phiên đăng nhập.");
       } catch (error) {
-        if (generation === state.generation && error.status === 401)
+        if (generation === state.generation && error.status === 401) {
           signOut("Phiên không còn hiệu lực. Hãy đăng nhập lại.");
+          error.cancelled = true;
+        }
         throw error;
       }
     }),
@@ -458,16 +493,20 @@
           node(
             "span",
             labels[task.status] || task.status,
-            `pill ${task.status === "done" ? "done" : ""}`,
+            taskPillClass[task.status] || "pill",
           ),
         );
-        card.append(
-          head,
+        const metaRow = node("div", null, "item-meta-row");
+        metaRow.append(
           node(
-            "p",
-            `Ưu tiên ${labels[task.priority] || task.priority}${task.estimateMinutes ? ` · ${task.estimateMinutes} phút` : ""}`,
+            "span",
+            `Ưu tiên ${labels[task.priority] || task.priority}`,
+            priorityPillClass[task.priority] || "pill",
           ),
         );
+        if (task.estimateMinutes)
+          metaRow.append(node("span", `${task.estimateMinutes} phút`, "small muted"));
+        card.append(head, metaRow);
         if (task.dueAt) card.append(node("p", `Hạn: ${when(task.dueAt)}`));
         if (task.description) card.append(node("p", task.description));
         const actions = node("div", null, "actions");
@@ -571,11 +610,13 @@
       $("event-list").replaceChildren(
         ...data.items.map((event) => {
           const card = node("article", null, "item");
+          const head = node("div", null, "item-head");
+          head.append(node("h3", event.title));
+          if (event.category) head.append(node("span", event.category, "pill"));
           card.append(
-            node("h3", event.title),
-            node("p", `${when(event.startAt)} → ${when(event.endAt)}`),
+            head,
+            node("p", `${when(event.startAt)} → ${when(event.endAt)}`, "item-time"),
           );
-          if (event.category) card.append(node("span", event.category, "pill"));
           if (event.taskId)
             card.append(node("p", "Đã liên kết với công việc."));
           return card;
@@ -658,24 +699,26 @@
             node(
               "span",
               labels[status] || status,
-              `pill ${status === "completed" ? "done" : "active"}`,
+              sessionPillClass[status] || "pill",
             ),
           );
           card.append(
             head,
-            node("p", when(session.startedAt || session.scheduledAt)),
+            node("p", when(session.startedAt || session.scheduledAt), "item-time"),
             node(
               "p",
               `${session.sets?.length ?? 0} hiệp · ${num(session.totalVolumeKg)} kg volume`,
             ),
           );
-          card.append(
+          const actions = node("div", null, "actions");
+          actions.append(
             button("Xem buổi tập", (event) =>
               run("fitness-message", event.currentTarget, () =>
                 loadSession(session.id),
               ),
             ),
           );
+          card.append(actions);
           return card;
         }),
       );
@@ -703,15 +746,15 @@
     const head = node("div", null, "item-head");
     head.append(
       node("h3", session.title),
-      node("span", labels[status] || status, "pill"),
+      node("span", labels[status] || status, sessionPillClass[status] || "pill"),
     );
+    const timeMeta =
+      status === "planned" && !session.startedAt
+        ? `Dự kiến: ${when(session.scheduledAt)}`
+        : `Bắt đầu: ${when(session.startedAt)}${session.endedAt ? ` · Kết thúc: ${when(session.endedAt)}` : ""}`;
     target.replaceChildren(
       head,
-      node(
-        "p",
-        `Bắt đầu: ${when(session.startedAt)}${session.endedAt ? ` · Kết thúc: ${when(session.endedAt)}` : ""}`,
-        "detail-meta",
-      ),
+      node("p", timeMeta, "detail-meta"),
     );
     if (session.note) target.append(node("p", session.note, "detail-meta"));
     target.append(
@@ -721,25 +764,38 @@
       ]),
     );
     if (session.sets?.length) {
-      const list = node("ol", null, "set-list");
+      const wrap = node("div", null, "set-table-wrap");
+      const table = node("table", null, "set-table");
+      const thead = node("thead");
+      const headRow = node("tr");
+      for (const [title, cls] of [
+        ["#", "col-idx"],
+        ["Bài tập", "col-ex"],
+        ["Tạ (kg)", "num"],
+        ["Reps", "num"],
+        ["RPE", "num"],
+      ]) {
+        headRow.append(node("th", title, cls));
+      }
+      thead.append(headRow);
+      const tbody = node("tbody");
       for (const [index, set] of session.sets.entries()) {
         const exercise = state.exercises.find(
           (item) => item.id === set.exerciseId,
         );
-        const row = node("li");
+        const row = node("tr");
         row.append(
-          node(
-            "strong",
-            `${index + 1}. ${set.exerciseName || exercise?.name || "Bài tập"}`,
-          ),
-          node(
-            "span",
-            ` · ${set.reps} reps × ${num(set.weightKg)} kg${set.rpe != null ? ` · RPE ${num(set.rpe)}` : ""}`,
-          ),
+          node("td", String(index + 1), "col-idx"),
+          node("td", set.exerciseName || exercise?.name || "Bài tập", "col-ex"),
+          node("td", num(set.weightKg), "num"),
+          node("td", num(set.reps), "num"),
+          node("td", set.rpe != null ? num(set.rpe) : "-", "num"),
         );
-        list.append(row);
+        tbody.append(row);
       }
-      target.append(list);
+      table.append(thead, tbody);
+      wrap.append(table);
+      target.append(wrap);
     } else
       target.append(
         node(
@@ -761,13 +817,26 @@
     $("complete-session").disabled = false;
     if (status === "planned") {
       const controls = node("div", null, "actions below");
-      for (const [label, body] of [["Bắt đầu buổi tập", () => ({status: "in_progress", startedAt: new Date().toISOString()})],
-        ["Bỏ qua buổi dự kiến", () => ({status: "skipped"})]]) {
-        controls.append(button(label, (event) => run("fitness-message", controls, async () => {
-          await api(`/workout-sessions/${session.id}`, {method: "PATCH", etag: state.sessionEtag, body: body()});
-          await loadSession(session.id);
-          await loadSessions();
-        })));
+      for (const [label, body, styleClass] of [
+        ["Bắt đầu buổi tập", () => ({ status: "in_progress", startedAt: new Date().toISOString() }), "primary"],
+        ["Bỏ qua buổi dự kiến", () => ({ status: "skipped" }), "secondary"],
+      ]) {
+        controls.append(
+          button(
+            label,
+            () =>
+              run("fitness-message", controls, async () => {
+                await api(`/workout-sessions/${session.id}`, {
+                  method: "PATCH",
+                  etag: state.sessionEtag,
+                  body: body(),
+                });
+                await loadSession(session.id);
+                await loadSessions();
+              }),
+            styleClass,
+          ),
+        );
       }
       target.append(controls);
     }
@@ -1333,7 +1402,7 @@
       );
       block.append(details);
       if (item.accepted) {
-        block.append(node("p", "Đã nhận · Dữ liệu đã lưu", "pill done"));
+        block.append(node("p", "Đã nhận · Dữ liệu đã lưu", "pill is-done"));
         const refs = node("div", null, "resource-links");
         for (const ref of item.createdResources || []) {
           const label = ref.resourceUri.includes("/events/")
@@ -1362,8 +1431,11 @@
       target.append(controls);
     }
     if (["awaiting-input", "draft", "partially_accepted"].includes(plan.status)) {
-      const reject = button("Từ chối phần còn lại", (event) =>
-        run("weekplan-message", event.currentTarget, () => rejectPlan(plan.id)),
+      const reject = button(
+        "Từ chối phần còn lại",
+        (event) =>
+          run("weekplan-message", event.currentTarget, () => rejectPlan(plan.id)),
+        "danger below-sm",
       );
       reject.id = "reject-plan";
       target.append(reject);
@@ -1407,7 +1479,8 @@
     const path = ref.resourceUri.replace(/^\/api\/v1/, "");
     if (path.startsWith("/workout-sessions/")) {
       await openPage("fitness");
-      await loadSession(ref.resourceId);
+      if (!state.token) return;
+      await run("fitness-message", null, () => loadSession(ref.resourceId));
       return;
     }
     const { data } = await api(path);
