@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/workout-sessions/{{sessionId}}"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 401", () => pm.response.to.have.status(401));
+      pm.test("Problem Details", () => { pm.expect(pm.response.headers.get("Content-Type")).to.include("application/problem+json"); pm.expect(pm.response.json().status).to.eql(401); });
+    language: text/javascript
+order: 9000

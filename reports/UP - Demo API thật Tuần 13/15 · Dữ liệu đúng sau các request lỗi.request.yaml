@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/workout-sessions/{{sessionId}}"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("State và dữ liệu vẫn đúng", () => { const data=pm.response.json(); pm.expect(data.status).to.eql("completed"); pm.expect(data.sets).to.have.lengthOf(1); pm.expect(data.totalVolumeKg).to.eql(500); });
+      for (const key of ["tokenA", "tokenB", "demoPassword"]) pm.collectionVariables.unset(key);
+    language: text/javascript
+order: 15000

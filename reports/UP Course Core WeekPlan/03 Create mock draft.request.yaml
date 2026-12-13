@@ -1,0 +1,26 @@
+$kind: http-request
+url: "{{baseUrl}}/week-plans"
+method: POST
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "weekStart": "2026-12-07",
+      "goals": {
+        "focus": "Demo Course Core",
+        "workoutDaysPerWeek": 3,
+        "maxStudyHoursPerDay": 4
+      }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 201", () => pm.response.to.have.status(201));
+      pm.collectionVariables.set('planId', pm.response.json().id);
+      pm.collectionVariables.set('originalEtag', pm.response.headers.get('ETag'));
+      pm.test('Three unaccepted proposals', () => {pm.expect(pm.response.json().items.length).to.eql(3); pm.expect(pm.response.json().items.every(i => !i.accepted)).to.eql(true);});
+    language: text/javascript
+order: 3000

@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}{{workoutPath}}"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test('Planned is not actual', () => {const s=pm.response.json();pm.expect(s.status).to.eql('planned');pm.expect(s.sets).to.deep.eql([]);pm.expect(s.startedAt).to.eql(null);pm.expect(s.totalVolumeKg).to.eql(0);});
+    language: text/javascript
+order: 7000

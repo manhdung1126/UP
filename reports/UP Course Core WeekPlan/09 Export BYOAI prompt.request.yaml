@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{baseUrl}}/week-plans"
+method: POST
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "weekStart": "2026-12-14",
+      "mode": "byoai-export",
+      "goals": {
+        "focus": "Demo Course Core",
+        "workoutDaysPerWeek": 3,
+        "maxStudyHoursPerDay": 4
+      }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 201", () => pm.response.to.have.status(201));
+      pm.collectionVariables.set('exportId', pm.response.json().id);
+      pm.collectionVariables.set('exportEtag', pm.response.headers.get('ETag'));
+      pm.test('Awaiting user input', () => pm.expect(pm.response.json().status).to.eql('awaiting-input'));
+    language: text/javascript
+order: 9000

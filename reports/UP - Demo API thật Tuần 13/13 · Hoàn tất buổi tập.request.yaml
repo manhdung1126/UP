@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/workout-sessions/{{sessionId}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+  If-Match: "{{etagV2}}"
+body:
+  type: json
+  content: |-
+    {
+      "endedAt": "{{endedAt}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.collectionVariables.set("etagV3", pm.response.headers.get("ETag"));
+      pm.test("Buổi tập completed", () => pm.expect(pm.response.json().status).to.eql("completed"));
+    language: text/javascript
+order: 13000

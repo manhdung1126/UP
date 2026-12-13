@@ -1,0 +1,29 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/register"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{emailA}}",
+      "password": "{{demoPassword}}",
+      "displayName": "Demo tuần 13 A"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    code: |-
+      const runId = pm.variables.replaceIn("{{$guid}}");
+      pm.collectionVariables.set("emailA", "up-a-" + runId + "@example.test");
+      pm.collectionVariables.set("emailB", "up-b-" + runId + "@example.test");
+      pm.collectionVariables.set("demoPassword", pm.variables.replaceIn("{{$guid}}") + "-Aa1!");
+      pm.collectionVariables.set("startedAt", new Date().toISOString());
+      pm.collectionVariables.set("endedAt", new Date(Date.now() + 30 * 60 * 1000).toISOString());
+    language: text/javascript
+  - type: afterResponse
+    code: pm.test("HTTP 201", () => pm.response.to.have.status(201));
+    language: text/javascript
+order: 1000

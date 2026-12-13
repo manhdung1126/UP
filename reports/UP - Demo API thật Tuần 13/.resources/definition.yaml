@@ -1,0 +1,16 @@
+$kind: collection
+description: "Chạy 01–15 theo thứ tự trên PostgreSQL demo riêng. Tạo hai user và một buổi tập thật. Token và mật khẩu phát sinh lúc chạy; không cần API key. Đã thực thi live trên Mac Intel với PostgreSQL 17.7 qua Newman 6.2.1: 15 request, 26 assertion đạt. Bằng chứng: reports/evidence/week13/mac-demo/. Chạy thử lại trên máy trình chiếu trước buổi báo cáo."
+variables:
+  baseUrl: http://127.0.0.1:8000/api/v1
+  emailA: ""
+  emailB: ""
+  demoPassword: ""
+  tokenA: ""
+  tokenB: ""
+  exerciseId: ""
+  sessionId: ""
+  etagV1: ""
+  etagV2: ""
+  etagV3: ""
+  startedAt: ""
+  endedAt: ""

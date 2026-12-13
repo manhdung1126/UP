@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}{{mealPath}}"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test('Meal remains planned', () => pm.expect(pm.response.json().status).to.eql('planned'));
+    language: text/javascript
+order: 8000

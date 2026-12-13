@@ -1,0 +1,26 @@
+$kind: http-request
+url: "{{baseUrl}}/workout-sessions/{{sessionId}}/sets"
+method: POST
+headers:
+  Content-Type: application/json
+  If-Match: "{{etagV1}}"
+body:
+  type: json
+  content: |-
+    {
+      "exerciseId": "{{exerciseId}}",
+      "reps": 0,
+      "weightKg": 50,
+      "rpe": 7
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 422", () => pm.response.to.have.status(422));
+      pm.test("Problem Details", () => { pm.expect(pm.response.headers.get("Content-Type")).to.include("application/problem+json"); pm.expect(pm.response.json().status).to.eql(422); });
+    language: text/javascript
+order: 5000
