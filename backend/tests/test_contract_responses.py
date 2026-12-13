@@ -23,7 +23,7 @@ def normalize(value):
     return result
 
 
-def test_all_32_implemented_operations_return_contract_responses(client, db):
+def test_all_33_implemented_operations_return_contract_responses(client, db):
     contract = normalize(json.loads((ROOT / "api/openapi.bundle.json").read_text()))
     registry = Registry().with_resource(
         "urn:up", Resource.from_contents(contract, default_specification=DRAFT4)
@@ -65,6 +65,12 @@ def test_all_32_implemented_operations_return_contract_responses(client, db):
         "POST", "/api/v1/auth/refresh", {"refreshToken": pair["refreshToken"]}
     ).json()
     auth = {"Authorization": "Bearer " + pair["accessToken"]}
+    call(
+        "GET",
+        "/api/v1/timeline?fromDate=2026-12-14&toDate=2026-12-15",
+        headers=auth,
+        route="/timeline",
+    )
     call("GET", "/api/v1/users/me", headers=auth)
     task = call("POST", "/api/v1/tasks", {"title": "Task"}, auth).json()
     call("GET", "/api/v1/tasks", headers=auth)
@@ -224,4 +230,4 @@ def test_all_32_implemented_operations_return_contract_responses(client, db):
         headers={**auth, "If-Match": imported.headers["etag"]},
         route="/week-plans/{id}:reject",
     )
-    assert len(checked) == 32
+    assert len(checked) == 33

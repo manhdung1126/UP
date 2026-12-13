@@ -25,10 +25,53 @@ from .common import (
 )
 from .identity import Current
 from .models import Food, MealLog, MealLogItem, NutritionProfile, PlannedMeal, now
+from .scheduling import ScheduleBlock
 
 router = APIRouter(tags=["nutrition"])
 MealType = Literal["breakfast", "lunch", "dinner", "snack"]
 Activity = Literal["sedentary", "light", "moderate", "active", "very_active"]
+
+
+def schedule_blocks(db, user_id, start, end, limit):
+    meals = db.execute(
+        select(
+            PlannedMeal.id,
+            PlannedMeal.title,
+            PlannedMeal.scheduled_at,
+            PlannedMeal.estimated_duration_minutes,
+        )
+        .where(
+            PlannedMeal.user_id == user_id,
+            PlannedMeal.status == "planned",
+            PlannedMeal.scheduled_at < end,
+            PlannedMeal.scheduled_at
+            + PlannedMeal.estimated_duration_minutes * timedelta(minutes=1)
+            > start,
+        )
+        .order_by(PlannedMeal.scheduled_at, PlannedMeal.id)
+        .limit(limit)
+    )
+    return [
+        ScheduleBlock(
+            "meal",
+            meal.id,
+            meal.title,
+            aware(meal.scheduled_at),
+            aware(meal.scheduled_at)
+            + timedelta(minutes=meal.estimated_duration_minutes),
+            "requires-confirmation",
+        )
+        for meal in meals
+    ]
+
+
+def has_planning_profile(db, user_id):
+    return (
+        db.scalar(
+            select(NutritionProfile.user_id).where(NutritionProfile.user_id == user_id)
+        )
+        is not None
+    )
 
 
 def planning_profile(db, user_id):

@@ -2,6 +2,8 @@
 
 Example: .venv-up/bin/python backend/benchmark.py --seconds 5
 At default settings: about 20 seconds including setup, 3 cases, 1 repetition.
+Use --only timeline for a single 5-second case with 40 Events and a deliberately
+large planned-workout snapshot. Run before/after with identical arguments.
 """
 
 import argparse
@@ -32,13 +34,15 @@ def percentile(values, fraction):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, choices=range(5, 31), default=5)
+    parser.add_argument("--only", choices=["core", "timeline"], default="core")
     parser.add_argument(
         "--output", type=Path, default=ROOT / "reports/evidence/core/benchmark.json"
     )
     args = parser.parse_args()
     os.nice(10)
+    case_count = 1 if args.only == "timeline" else 3
     print(
-        f"Estimated wall time: {3 * args.seconds + 5}s; 3 sequential cases, 1 client, 1 repetition.",
+        f"Estimated wall time: {case_count * args.seconds + 5}s; {case_count} sequential cases, 1 client, 1 repetition.",
         flush=True,
     )
     env = local_environment("up_benchmark_test")
@@ -64,7 +68,9 @@ def main():
         port_socket.bind(("127.0.0.1", 0))
         port = port_socket.getsockname()[1]
     url = f"http://127.0.0.1:{port}"
-    with (ROOT / ".local-demo/core-checkpoint/benchmark-api.log").open("w") as log:
+    log_path = ROOT / ".local-demo/core-checkpoint/benchmark-api.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with log_path.open("w") as log:
         process = subprocess.Popen(
             [
                 sys.executable,
@@ -128,12 +134,56 @@ def main():
                 }
                 plan = client.post("/api/v1/week-plans", json=body)
                 plan.raise_for_status()
-                results = []
-                for method, path, payload in [
+                cases = [
                     ("GET", "/api/v1/tasks?page=1&size=20", None),
                     ("GET", plan.headers["location"], None),
                     ("POST", "/api/v1/week-plans", body),
-                ]:
+                ]
+                if args.only == "timeline":
+                    from uuid import UUID
+
+                    from app.models import Event, WorkoutSession
+                    from sqlalchemy import create_engine
+                    from sqlalchemy.orm import Session
+
+                    user_id = UUID(client.get("/api/v1/users/me").json()["id"])
+                    start_at = datetime.combine(monday, datetime.min.time(), tzinfo=UTC)
+                    engine = create_engine(env["UP_DATABASE_URL"])
+                    with Session(engine) as db, db.begin():
+                        db.add_all(
+                            [
+                                Event(
+                                    user_id=user_id,
+                                    title=f"Timeline fixture {i}",
+                                    start_at=start_at + timedelta(minutes=15 * i),
+                                    end_at=start_at + timedelta(minutes=15 * i + 30),
+                                )
+                                for i in range(40)
+                            ]
+                        )
+                        # Stress only the internal read interface: snapshots should
+                        # never be fetched just to render titles and time windows.
+                        db.add(
+                            WorkoutSession(
+                                user_id=user_id,
+                                title="Large snapshot fixture",
+                                status="planned",
+                                source="week-plan",
+                                scheduled_at=start_at,
+                                estimated_duration_minutes=75,
+                                planned_content={"fixture": "x" * 131072},
+                            )
+                        )
+                    engine.dispose()
+                    cases = [
+                        (
+                            "GET",
+                            f"/api/v1/timeline?fromDate={monday}&toDate={monday + timedelta(days=1)}&timezone=UTC",
+                            None,
+                        )
+                    ]
+                results = []
+                for method, path, payload in cases:
                     client.request(
                         method, path, json=payload
                     ).raise_for_status()  # warmup
@@ -188,9 +238,22 @@ def main():
                             "tasks": 10,
                             "exerciseCatalog": 24,
                             "foodCatalog": 2,
+                            "events": 40 if args.only == "timeline" else 0,
+                            "plannedWorkouts": 1 if args.only == "timeline" else 0,
+                            "workoutSnapshotBytes": 131072
+                            if args.only == "timeline"
+                            else 0,
                         },
                     },
-                    "scope": "Short paced loopback HTTP measurements, not saturation, production capacity or the plan's longer benchmark protocol. No before/after comparison because no performance optimization is claimed.",
+                    "sourceCommit": subprocess.check_output(
+                        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+                    ).strip(),
+                    "workingTreeDirty": bool(
+                        subprocess.check_output(
+                            ["git", "status", "--porcelain"], cwd=ROOT
+                        )
+                    ),
+                    "scope": "Short paced loopback HTTP measurements, not saturation, production capacity or the plan's longer benchmark protocol. Timeline fixture includes a synthetic 128 KiB snapshot; observations do not establish a general speedup.",
                     "cases": results,
                 }
                 args.output.parent.mkdir(parents=True, exist_ok=True)

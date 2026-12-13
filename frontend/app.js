@@ -24,6 +24,7 @@
     plan: null,
     planEtag: null,
     pendingPlanAccept: null,
+    timelineRequest: 0,
   };
   const pageSize = 10;
   const busy = new WeakSet();
@@ -294,6 +295,7 @@
     state.token = null;
     state.refreshToken = null;
     state.generation++;
+    state.timelineRequest++;
     state.session = null;
     state.sessionEtag = null;
     state.taskEdit = null;
@@ -336,6 +338,9 @@
       "meal-pagination",
       "meal-draft",
       "nutrition-target",
+      "timeline-list",
+      "timeline-coverage",
+      "timeline-conflicts",
     ].forEach((id) => $(id).replaceChildren());
     empty(
       "session-detail",
@@ -352,6 +357,7 @@
       "fitness-message",
       "nutrition-message",
       "weekplan-message",
+      "timeline-message",
     ].forEach((id) => message(id));
     $("profile-note").textContent = "Chưa tải hồ sơ.";
     $("task-filter").value = "";
@@ -364,6 +370,7 @@
     field($("auth-form"), "email").focus();
   }
   function setDefaults() {
+    $("timeline-date").value = localDate();
     field($("session-form"), "startedAt").value = localInput();
     setMealFormDefaults();
     const monday = new Date();
@@ -643,11 +650,60 @@
     form.reset();
     state.eventPage = 1;
     await loadEvents();
+    await loadTimeline();
     message("planner-message", "Đã lưu sự kiện.");
   });
   async function loadPlanner() {
-    await loadTogether([loadTasks, loadEvents, loadTaskOptions]);
+    await loadTogether([loadTasks, loadEvents, loadTaskOptions, loadTimeline]);
   }
+  async function loadTimeline() {
+    const request = ++state.timelineRequest;
+    const date = $("timeline-date").value;
+    if (!date) {
+      empty("timeline-list", "Chọn ngày để xem lịch.");
+      $("timeline-conflicts").replaceChildren();
+      $("timeline-coverage").replaceChildren();
+      return;
+    }
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const next = new Date(`${date}T12:00:00`);
+    next.setDate(next.getDate() + 1);
+    $("timeline-zone").textContent = `Múi giờ: ${timezone}`;
+    loading("timeline-list");
+    $("timeline-conflicts").replaceChildren();
+    $("timeline-coverage").replaceChildren();
+    try {
+      const { data } = await api(`/timeline${query({ fromDate: date, toDate: localDate(next), timezone })}`);
+      if (request !== state.timelineRequest) return;
+      const names = { event: "Sự kiện", workout: "Buổi tập", meal: "Bữa dự kiến" };
+      $("timeline-coverage").textContent = "Chưa có thông tin giờ rảnh. Khoảng trống trong lịch có thể chưa phản ánh đủ cam kết của bạn.";
+      if (!data.coverage.nutritionProfileKnown)
+        $("timeline-coverage").append(node("p", "Chưa có hồ sơ dinh dưỡng. Bạn có thể bổ sung trong Dinh dưỡng."));
+      if (data.coverage.missingContext.includes("workoutEnd"))
+        $("timeline-coverage").append(node("p", "Có buổi tập đang diễn ra chưa rõ giờ kết thúc. Lịch tạm giữ chỗ đến cuối ngày."));
+      $("timeline-conflicts").replaceChildren(node("p", data.conflicts.length
+        ? `Có ${data.conflicts.length} nhóm lịch trùng giờ. Xem các mục được đánh dấu bên dưới.`
+        : "Chưa phát hiện lịch trùng giờ trong các mục đã ghi.", data.conflicts.length ? "message error" : "muted"));
+      const conflicted = new Set(data.conflicts.flatMap(group => group.blockIds));
+      const potential = new Set(data.conflicts.filter(group => group.certainty === "potential").flatMap(group => group.blockIds));
+      $("timeline-list").replaceChildren(...data.blocks.map(block => {
+        const card = node("article", null, "item");
+        card.dataset.timelineBlock = block.blockId;
+        card.append(node("span", names[block.kind], "pill"), node("h3", block.title),
+          node("p", `${when(block.startAt)} → ${when(block.endAt)}${block.endEstimated ? " (tạm tính)" : ""}`));
+        card.append(node("p", block.flexibility === "fixed" ? "Khung giờ cố định" : "Dự kiến · Mọi điều chỉnh cần bạn xác nhận", "small muted"));
+        if (conflicted.has(block.blockId)) card.append(node("p", potential.has(block.blockId) ? "Có thể trùng giờ · Cần kiểm tra giờ kết thúc buổi tập" : "Trùng giờ với mục khác", "message error"));
+        return card;
+      }));
+      if (!data.blocks.length) empty("timeline-list", "Chưa có lịch đã ghi trong ngày này.");
+      message("timeline-message");
+    } catch (error) {
+      if (request !== state.timelineRequest || error.cancelled) return;
+      empty("timeline-list", "Chưa tải được lịch. Bấm Làm mới để thử lại.");
+      message("timeline-message", error.message, true);
+    }
+  }
+  $("timeline-date").addEventListener("change", loadTimeline);
   $("reload-planner").addEventListener("click", (event) =>
     run("planner-message", event.currentTarget, async () => {
       const edit = state.taskEdit;

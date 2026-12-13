@@ -68,6 +68,47 @@ let browser;
   assert.equal(loginResponse.status(), 200);
   const staleToken = (await loginResponse.json()).accessToken;
   const headers = {Authorization: 'Bearer ' + staleToken};
+  const overlap = await page.request.post(base + '/api/v1/events', {headers, data: {
+    title: 'Lịch trùng giờ để kiểm tra Timeline', startAt: '2026-12-07T02:30:00Z', endAt: '2026-12-07T03:30:00Z',
+  }});
+  assert.equal(overlap.status(), 201);
+  await page.locator('#timeline-date').fill('2026-12-07');
+  await waitText('#timeline-list', 'Lịch trùng giờ để kiểm tra Timeline');
+  await waitText('#timeline-list', 'Khối học SOA từ giao diện');
+  await waitText('#timeline-conflicts', '1 nhóm');
+  await waitText('#timeline-coverage', 'Chưa có thông tin giờ rảnh');
+  await shot('02b-timeline-conflict-desktop');
+  // Deliver a previous day's response after the latest date has already loaded.
+  let releaseOld;
+  const oldReleased = new Promise(resolve => { releaseOld = resolve; });
+  let oldArrived;
+  const oldSeen = new Promise(resolve => { oldArrived = resolve; });
+  let oldFinished;
+  const oldDone = new Promise(resolve => { oldFinished = resolve; });
+  await page.route('**/api/v1/timeline?*', async route => {
+    if (new URL(route.request().url()).searchParams.get('fromDate') === '2026-12-08') {
+      const response = await route.fetch();
+      oldArrived();
+      await oldReleased;
+      await route.fulfill({response});
+      oldFinished();
+    } else await route.continue();
+  });
+  await page.locator('#timeline-date').fill('2026-12-08');
+  await oldSeen;
+  await page.locator('#timeline-date').fill('2026-12-07');
+  await waitText('#timeline-list', 'Lịch trùng giờ để kiểm tra Timeline');
+  releaseOld();
+  await oldDone;
+  await page.waitForLoadState('networkidle');
+  await waitText('#timeline-list', 'Lịch trùng giờ để kiểm tra Timeline');
+  await page.unroute('**/api/v1/timeline?*');
+  await page.locator('#timeline-date').fill('2026-12-08');
+  await waitText('#timeline-list', 'Chưa có lịch đã ghi');
+  assert.equal(await page.locator('#timeline-list article').count(), 0);
+  await page.locator('#timeline-date').fill('2026-12-07');
+  await waitText('#timeline-list', 'Lịch trùng giờ để kiểm tra Timeline');
+  checks.push('Timeline shows real overlap, explicit missing availability, empty-day state and ignores late responses for an older date.');
   const taskUrl = base + '/api/v1/tasks/' + taskId;
   const current = await page.request.get(taskUrl, {headers});
   const shownEtag = current.headers().etag;
@@ -256,6 +297,13 @@ let browser;
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', {name: 'Nhận tất cả mục còn lại', exact: true}).click();
   await waitText('#weekplan-message', 'Đã nhận 3 mục');
+  await open('planner');
+  await page.locator('#timeline-date').fill('2026-12-14');
+  await waitText('#timeline-list', 'Buổi tập');
+  await waitText('#timeline-list', 'Bữa dự kiến');
+  await shot('06d-timeline-three-domains');
+  checks.push('Confirmed WeekPlan resources appear together in Timeline across Planner, Fitness and Nutrition.');
+  await open('weekplan');
   await page.getByRole('button', {name: 'Xem Tập luyện', exact: true}).click();
   await waitText('#session-detail', 'Dự kiến');
   await page.getByRole('button', {name: 'Bắt đầu buổi tập', exact: true}).click();
@@ -292,17 +340,29 @@ let browser;
   await waitText('#global-message', 'Đã gia hạn');
   checks.push('Reload requires login; saved task, completed session, meal and draft persist; refresh rotation succeeds through UI.');
   await page.setViewportSize({ width: 390, height: 844 });
+  const longTitle = 'x'.repeat(200);
+  const longEvent = await page.request.post(base + '/api/v1/events', {headers, data: {
+    title: longTitle, startAt: '2026-12-07T04:00:00Z', endAt: '2026-12-07T05:00:00Z',
+  }});
+  assert.equal(longEvent.status(), 201);
   for (const tab of ['planner', 'fitness', 'nutrition', 'weekplan']) {
     await open(tab); await page.waitForLoadState('networkidle');
+    if (tab === 'planner') {
+      await page.locator('#timeline-date').fill('2026-12-07');
+      await waitText('#timeline-list', longTitle);
+      await waitText('#timeline-conflicts', '1 nhóm');
+    }
     const sizes = await page.evaluate(() => ({ content: document.documentElement.scrollWidth, viewport: innerWidth }));
     assert.ok(sizes.content <= sizes.viewport, `${tab} overflows mobile: ${JSON.stringify(sizes)}`);
     await shot(`07-mobile-${tab}`);
   }
-  checks.push('390px mobile: all four tabs remain within viewport; screenshots captured.');
+  checks.push('390px mobile: all four tabs remain within viewport, including Timeline conflicts and a 200-character unbroken title.');
   await page.locator('#logout').click();
   assert.equal(await page.locator('#auth-view').isVisible(), true);
   assert.equal(await page.locator('#event-task').textContent(), 'Không liên kết');
   assert.equal(await page.locator('#task-list').textContent(), '');
+  assert.equal(await page.locator('#timeline-list').textContent(), '');
+  assert.equal(await page.locator('#timeline-conflicts').textContent(), '');
   await shot('08-auth-mobile');
   checks.push('Logout clears private list contents and linked task options from DOM.');
   const unexpected = errors.filter(e => !(e.type === 'console' && (

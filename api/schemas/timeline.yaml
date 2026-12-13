@@ -1,0 +1,156 @@
+TimelineBlock:
+  additionalProperties: false
+  properties:
+    blockId:
+      title: Blockid
+      type: string
+    kind:
+      enum:
+      - event
+      - workout
+      - meal
+      title: Kind
+      type: string
+    resourceId:
+      format: uuid
+      title: Resourceid
+      type: string
+    resourceUri:
+      title: Resourceuri
+      type: string
+    title:
+      title: Title
+      type: string
+    startAt:
+      format: date-time
+      title: Startat
+      type: string
+    endAt:
+      format: date-time
+      title: Endat
+      type: string
+    flexibility:
+      enum:
+      - fixed
+      - requires-confirmation
+      title: Flexibility
+      type: string
+    endEstimated:
+      title: Endestimated
+      type: boolean
+  required:
+  - blockId
+  - kind
+  - resourceId
+  - resourceUri
+  - title
+  - startAt
+  - endAt
+  - flexibility
+  - endEstimated
+  title: TimelineBlock
+  type: object
+TimelineConflict:
+  additionalProperties: false
+  properties:
+    blockIds:
+      items:
+        type: string
+      title: Blockids
+      type: array
+    startAt:
+      format: date-time
+      title: Startat
+      type: string
+    endAt:
+      format: date-time
+      title: Endat
+      type: string
+    certainty:
+      enum:
+      - confirmed
+      - potential
+      title: Certainty
+      type: string
+  required:
+  - blockIds
+  - startAt
+  - endAt
+  - certainty
+  title: TimelineConflict
+  type: object
+TimelineCoverage:
+  additionalProperties: false
+  properties:
+    availabilityKnown:
+      title: Availabilityknown
+      type: boolean
+    nutritionProfileKnown:
+      title: Nutritionprofileknown
+      type: boolean
+    missingContext:
+      items:
+        enum:
+        - availability
+        - nutritionProfile
+        - workoutEnd
+        type: string
+      title: Missingcontext
+      type: array
+  required:
+  - availabilityKnown
+  - nutritionProfileKnown
+  - missingContext
+  title: TimelineCoverage
+  type: object
+TimelineOut:
+  additionalProperties: false
+  properties:
+    fromDate:
+      format: date
+      title: Fromdate
+      type: string
+    toDate:
+      format: date
+      title: Todate
+      type: string
+    timezone:
+      title: Timezone
+      type: string
+    startAt:
+      format: date-time
+      title: Startat
+      type: string
+    endAt:
+      format: date-time
+      title: Endat
+      type: string
+    contextRevision:
+      minimum: 0
+      title: Contextrevision
+      type: integer
+    blocks:
+      items:
+        $ref: '#/TimelineBlock'
+      maxItems: 500
+      title: Blocks
+      type: array
+    conflicts:
+      items:
+        $ref: '#/TimelineConflict'
+      title: Conflicts
+      type: array
+    coverage:
+      $ref: '#/TimelineCoverage'
+  required:
+  - fromDate
+  - toDate
+  - timezone
+  - startAt
+  - endAt
+  - contextRevision
+  - blocks
+  - conflicts
+  - coverage
+  title: TimelineOut
+  type: object
