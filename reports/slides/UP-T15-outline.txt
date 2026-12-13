@@ -17,10 +17,13 @@ Không dùng file này làm bằng chứng bộ slide final đã hoàn tất.
    7 ngày địa phương, 500 khối, read-only; thiếu availability được nêu rõ.
    Dùng ảnh evidence/week15/ui/06d-timeline-three-domains.png.
 
-4. 95 test đạt, phạm vi được kiểm rõ ràng
+4. Phạm vi kiểm thử được ghi theo từng lần chạy
    Confirmation 32; Core 17; Nutrition/Plans/Lifecycle mỗi nhóm 7;
-   Security 5; Migration/Contract mỗi nhóm 1; Timeline 18.
-   95 pass, 0 fail, 1 warning, 66,23s; coverage chưa đo.
+   Security 5; Migration/Contract mỗi nhóm 1; Timeline 19.
+   Full local ban đầu 95 pass, 0 fail, 1 warning, 66,23s.
+   Sau fix tzdata: 19/19 Timeline local; full-suite Linux CI bản fix đạt 96/96, 1 warning, 23,67s.
+   Dùng kết quả CI bản fix trong verification.json, không cộng các lượt chồng lấp.
+   Coverage chưa đo.
    Response validator đủ 33 API; checker 0 difference có giới hạn.
 
 5. Retry, stale và owner đã có kiểm chứng

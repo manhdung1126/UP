@@ -20,6 +20,6 @@ Event và buổi đang tập là `fixed`; workout/meal planned là `requires-con
 
 **Sửa portability sau CI:** lượt đầu Linux đạt 95 pytest và Docker restart nhưng browser nhận 422 với `Asia/Saigon`. Image slim có canonical timezone dùng trong Core nhưng thiếu alias browser gửi. Pin `tzdata==2026.6` trong cả requirements và lock để `ZoneInfo` có fallback, theo [hướng dẫn Python](https://docs.python.org/3/library/zoneinfo.html#data-sources) và [package do Python duy trì](https://pypi.org/project/tzdata/2026.6/). Một regression test tắt toàn bộ system TZPATH và xóa cache, kiểm alias Asia/Saigon/Ho_Chi_Minh và US/Eastern qua ngày DST. Không đổi timezone do browser gửi thành UTC hoặc bỏ kiểm tra input.
 
-18 ca mới gồm thuật toán, ba domain, A/B, range/DST, 500/501, ongoing, không ghi actual/revision, SQL projection/query count và reader chờ writer PostgreSQL. Response success của toàn bộ 33 operation được validate bằng contract. Xem [Quality tuần 15](../reports/quality-T15.md).
+19 ca mới gồm thuật toán, ba domain, A/B, range/DST, 500/501, ongoing, không ghi actual/revision, SQL projection/query count và reader chờ writer PostgreSQL. Response success của toàn bộ 33 operation được validate bằng contract. Xem [Quality tuần 15](../reports/quality-T15.md).
 
 G02–G05 (routine/template, Hybrid, RescueProposal, Decision Preview) còn mở. Chưa có opt-in/availability đầy đủ nên không dùng Timeline để tự sửa lịch. MCP/provider thật và các extension tiếp tục theo gate riêng.

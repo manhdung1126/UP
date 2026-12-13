@@ -1,0 +1,118 @@
+{
+  "checkedAt": "2026-12-13T09:53:57.719030+00:00",
+  "verifiedSourceCommit": "689f584f007607de25d43513ffeb5896c62b732f",
+  "runs": [
+    {
+      "id": 49094856308,
+      "name": "Backend PostgreSQL",
+      "event": "pull_request",
+      "head_sha": "689f584f007607de25d43513ffeb5896c62b732f",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/manhdung1126/UP/actions/runs/49094856308"
+    },
+    {
+      "id": 49094856262,
+      "name": "Lint OpenAPI",
+      "event": "pull_request",
+      "head_sha": "689f584f007607de25d43513ffeb5896c62b732f",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/manhdung1126/UP/actions/runs/49094856262"
+    },
+    {
+      "id": 49094852500,
+      "name": "Backend PostgreSQL",
+      "event": "push",
+      "head_sha": "689f584f007607de25d43513ffeb5896c62b732f",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/manhdung1126/UP/actions/runs/49094852500"
+    }
+  ],
+  "job": {
+    "id": 151019410703,
+    "conclusion": "success",
+    "successfulSteps": [
+      "Set up job",
+      "Initialize containers",
+      "Run actions/checkout@v4",
+      "Run actions/setup-python@v5",
+      "Run python -m pip install pip==26.2 && pip install -r backend/requirements.lock",
+      "Run python backend/check_contract.py",
+      "Run pytest backend/tests -q",
+      "Configure isolated Docker deployment",
+      "Build and start Docker deployment",
+      "Verify confirmation and idempotency over HTTP",
+      "Restart both containers without deleting data",
+      "Verify fresh login and persisted resources",
+      "Run actions/setup-node@v4",
+      "Install browser test runner outside the checkout",
+      "Verify browser flows from a fresh checkout",
+      "Upload sanitized deployment evidence",
+      "Upload browser evidence without account credentials",
+      "Remove only the isolated CI deployment",
+      "Post Run actions/setup-node@v4",
+      "Post Run actions/setup-python@v5",
+      "Post Run actions/checkout@v4",
+      "Stop containers",
+      "Complete job"
+    ]
+  },
+  "pytest": {
+    "passed": 96,
+    "warnings": 1,
+    "seconds": 23.67,
+    "environment": "GitHub Actions ubuntu-latest / PostgreSQL 17.7; separate from local Mac runs"
+  },
+  "artifacts": [
+    {
+      "id": 16667564142,
+      "name": "docker-deployment-evidence",
+      "size_in_bytes": 434,
+      "expired": false,
+      "results": [
+        {
+          "phase": "after-restart",
+          "passed": true,
+          "persistedResources": 6,
+          "freshLogin": true
+        },
+        {
+          "phase": "before-restart",
+          "passed": true,
+          "persistedResources": 6,
+          "freshLogin": true
+        }
+      ]
+    },
+    {
+      "id": 16667539351,
+      "name": "browser-core-evidence",
+      "size_in_bytes": 2529925,
+      "expired": false,
+      "checks": [
+        "Register 201, login 200, /users/me 200; no automatic sign-in after registration.",
+        "Timeline shows real overlap, explicit missing availability, empty-day state and ignores late responses for an older date.",
+        "Stale Task delete returns 412 and preserves the concurrent edit and linked Event.",
+        "Task create/edit/delete with ETag, linked Event create and local-day filter pass.",
+        "Fitness create session → add 10×20kg set → server volume 200kg → complete; set form hides.",
+        "Nutrition: profile saved → target 2565kcal from server; 1.5 portions chicken → meal total 248kcal.",
+        "WeekPlan POST+GET stores Mock draft and BYOAI prompt; import and confirmation controls available.",
+        "BYOAI malformed JSON → valid import → confirm; lost committed response retries with the same key and no duplicate.",
+        "Partial accept creates one planned meal; cancel reject leaves state; confirmed reject preserves accepted resource link.",
+        "Cancel keeps a time-only, type-only, or combined meal edit; confirming replaces the draft.",
+        "Planned meal opens an empty actual meal form, saves only confirmed inputs, and becomes logged.",
+        "Confirmed WeekPlan resources appear together in Timeline across Planner, Fitness and Nutrition.",
+        "Full mock accept creates four refs; planned workout opens, starts explicitly, and completes without invented sets.",
+        "Concurrent plan version change produces visible 412; reload reconciles the rejected state.",
+        "Reload requires login; saved task, completed session, meal and draft persist; refresh rotation succeeds through UI.",
+        "390px mobile: all four tabs remain within viewport, including Timeline conflicts and a 200-character unbroken title.",
+        "Logout clears private list contents and linked task options from DOM."
+      ],
+      "checkGroups": 17,
+      "pageAPIResponses": 155,
+      "expectedConsoleErrors": 4
+    }
+  ]
+}

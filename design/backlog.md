@@ -1,6 +1,6 @@
 # Backlog và hiện trạng UP
 
-**Cập nhật tiếp nối 13/12/2026:** phát triển từ `origin/main` `532103b` (đã có PR #13 monochrome), giữ nhánh UI trước đó. G01 được triển khai và kiểm API/UI; tổng 33 operation, 95 pytest đạt (77 baseline + 18 ca Timeline), contract 0 difference. [Báo cáo T15](../reports/report-T15.md) và [Quality](../reports/quality-T15.md) phân biệt kết quả mới với evidence 06/12 bên dưới. Handoff local 09/12 được commit nguyên bản; JSON Postman giữ tương thích cùng YAML. Chưa có Golden Rescue runtime hoặc final release.
+**Cập nhật tiếp nối 13/12/2026:** phát triển từ `origin/main` `532103b` (đã có PR #13 monochrome), giữ nhánh UI trước đó. G01 được triển khai và kiểm API/UI; tổng 33 operation, 95 pytest local ban đầu; sau fix timezone có 96 ca được collect (77 baseline + 19 Timeline), 19/19 Timeline chọn lọc đạt và CI Linux bản fix đạt 96/96, contract 0 difference. [Báo cáo T15](../reports/report-T15.md) và [Quality](../reports/quality-T15.md) phân biệt kết quả mới với evidence 06/12 bên dưới. Handoff local 09/12 được commit nguyên bản; JSON Postman giữ tương thích cùng YAML. Chưa có Golden Rescue runtime hoặc final release.
 
 Nguồn: mục 8, 10 và 11 của [plan.md](../plan.md). Cập nhật ngày **06/12/2026**, đối chiếu code trên nhánh `codex/week13-slides`, HEAD `bab7b26` và thay đổi local. Trạng thái triển khai không thay cho phê duyệt ADR hoặc minh chứng đóng góp của từng thành viên.
 
@@ -68,7 +68,7 @@ Thứ tự đề xuất: **C00 → C01 → C02 → C03 → C04 → C05 → chố
 
 Chỉ mở khi Core và ngân sách Quality đáp ứng gate trong plan. G01 đã có phần đọc; G02–G05 chưa có runtime. Không suy hoàn thành G3 từ việc có Timeline.
 
-- [x] **G01 — Timeline.** Module owner theo plan: Cảnh + Dũng; không thay cho minh chứng đóng góp. Aggregate Event/WorkoutSession/PlannedMeal qua interface; timezone, range ≤7 ngày, ≤500 block; fixed/requires-confirmation, không cấp phép tự di chuyển; kề nhau hợp lệ, thiếu availability/profile/end thể hiện rõ. 18 ca mới, SQL projection/query count, PG writer/read consistency, UI desktop/mobile và persistence; xem ADR-003 và Quality T15.
+- [x] **G01 — Timeline.** Module owner theo plan: Cảnh + Dũng; không thay cho minh chứng đóng góp. Aggregate Event/WorkoutSession/PlannedMeal qua interface; timezone, range ≤7 ngày, ≤500 block; fixed/requires-confirmation, không cấp phép tự di chuyển; kề nhau hợp lệ, thiếu availability/profile/end thể hiện rõ. 19 ca mới, SQL projection/query count, PG writer/read consistency, UI desktop/mobile và persistence; xem ADR-003 và Quality T15.
 - [ ] **G02 — Routine và meal template seed cùng domain variants.** Dũng + Hiếu. Short/Move/Skip và thay bữa chỉ khi opt-in; unknown allergy/cost không tự suy diễn; snapshot không tạo actual.
 - [ ] **G03 — Hybrid Repair.** Dũng + Cảnh; sau G01/G02. Port thuật toán thuần có giới hạn, hard constraints, ranking, no_solution; mang fixture/reference vào repo, kiểm riêng với domain và PostgreSQL thật. Số liệu reference trong plan không phải kết quả Core.
 - [ ] **G04 — RescueProposal.** Hiếu + Cảnh; sau C04/G03. Create/get/apply/reject, immutable options, expiry/context/version, scoped replay, atomic apply nhiều domain và PG concurrency/rollback.

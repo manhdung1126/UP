@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-13T09:42:11.444371+00:00",
+  "checkedAt": "2026-12-13T09:55:18.120434+00:00",
   "sourceBaseCommit": "532103b5beb6c4f3997fa66ad33ed297c0e82454",
   "handoffCommit": "73b950862ecd938a83b8d2ff21bfaf76f06a563d",
   "implementationTestedBeforeCommit": true,
@@ -22,10 +22,12 @@
     "backend/browser-check.cjs": "769d6fb70d9e987f6f8cae09f0d75c4c173f02ccb4a052f2780b39a2be714de6",
     "backend/check_deployment.py": "6f33a841903fbf9fac8fd1e8f5e9212991cf402aa2f506c5da93230822ce4a0a",
     "backend/tests/test_contract_responses.py": "c3e025952dde36788b190472ffce9da1e9db2f5ab7daea8ff1f395ad726861d8",
-    "backend/tests/test_timeline.py": "e13d46bcc4126f70dbe8caef04f936b464560084ffe3545c9ac2d78a70040cf1",
+    "backend/tests/test_timeline.py": "527becf4163fa26dd7691d9f453481a84671d49cca18cc889e7b214df210b091",
     "frontend/app.js": "574589e979c02c21d6e546a44716770de1111febac3a78b837dd2227735a5909",
     "frontend/index.html": "f09f4ecb7c9e0f32d6e0e3818cd8142a4a4605cf07c62ccee46a797a80b9b67f",
-    "frontend/styles.css": "59b93c88c6ef9476282e46f4efcd016d5c5eebfe69d6987ca129ecf6c3f71eb9"
+    "frontend/styles.css": "59b93c88c6ef9476282e46f4efcd016d5c5eebfe69d6987ca129ecf6c3f71eb9",
+    "backend/requirements.txt": "0b5e6d225657cd48fe85a53371fa9fa943d144c5ec61e13d7b772561ad5df18a",
+    "backend/requirements.lock": "0813364f7be2ebfb475771334522c562b2d9c270df78f5633a4df3c9980fae11"
   },
   "local": {
     "pytest": {
@@ -86,7 +88,7 @@
     "pipCheck": "No broken requirements found",
     "dependencyAudit": {
       "tool": "pip-audit",
-      "auditedDependencies": 35,
+      "auditedDependencies": 36,
       "knownVulnerabilities": 0,
       "evidence": "dependencies.json"
     },
@@ -97,10 +99,33 @@
       "reproductionDiff": "timeline-projection.diff",
       "sourceWasUncommitted": true,
       "caveat": "Database retained fixtures from previous users; p95 is the maximum of 10 samples; no stable-speedup inference."
+    },
+    "timelineHTTP": {
+      "passed": true,
+      "statuses": [
+        200,
+        401,
+        422
+      ],
+      "evidence": "timeline-http.json"
     }
   },
   "cloudCI": {
-    "status": "pending push and PR; update after actual GitHub run"
+    "status": "success",
+    "verifiedSourceCommit": "689f584f007607de25d43513ffeb5896c62b732f",
+    "backendURL": "https://github.com/manhdung1126/UP/actions/runs/49094856308",
+    "openapiURL": "https://github.com/manhdung1126/UP/actions/runs/49094856262",
+    "pytest": {
+      "passed": 96,
+      "warnings": 1,
+      "seconds": 23.67,
+      "environment": "GitHub Actions ubuntu-latest / PostgreSQL 17.7; separate from local Mac runs"
+    },
+    "dockerRestartPersistedURIs": 6,
+    "browserCheckGroups": 17,
+    "browserPageAPIResponses": 155,
+    "evidence": "cloud-ci.json",
+    "note": "The following documentation/evidence commit does not alter these application, test or lock fingerprints."
   },
   "remaining": [
     "G02-G05 Rescue",
@@ -111,5 +136,59 @@
     "T15 PPTX/PDF export: bundled @oai/artifact-tool missing",
     "final release/tag"
   ],
-  "implementationCommit": "b1526b9d451c9151e9796da55529f35e38b5ce51"
+  "implementationCommit": "b1526b9d451c9151e9796da55529f35e38b5ce51",
+  "timezoneFallbackFix": {
+    "commit": "689f584",
+    "dependency": "tzdata==2026.6",
+    "firstCI": {
+      "sha": "b3949b9bbc78c2a46bdde85498019a080c0cd2e8",
+      "url": "https://github.com/manhdung1126/UP/actions/runs/49094276498",
+      "pytestPassed": 95,
+      "pytestSeconds": 33.1,
+      "dockerRestartPassed": true,
+      "failedStage": "fresh-checkout browser; Timeline timezone=Asia/Saigon returned 422"
+    },
+    "regressionBeforeDependency": {
+      "systemTZPATH": [],
+      "failed": 1
+    },
+    "localAfterDependency": {
+      "passed": 19,
+      "failed": 0,
+      "warnings": 1,
+      "seconds": 8.68,
+      "scope": "Timeline file only; overlaps the earlier 95-test suite, not additive independent tests",
+      "evidence": "pytest-timezone-fix.txt"
+    },
+    "expectedCollectedTotal": 96,
+    "sourceSHA256": {
+      "backend/requirements.txt": "0b5e6d225657cd48fe85a53371fa9fa943d144c5ec61e13d7b772561ad5df18a",
+      "backend/requirements.lock": "0813364f7be2ebfb475771334522c562b2d9c270df78f5633a4df3c9980fae11",
+      "backend/tests/test_timeline.py": "527becf4163fa26dd7691d9f453481a84671d49cca18cc889e7b214df210b091"
+    }
+  },
+  "initialImplementationSourceSHA256": {
+    "api/openapi.bundle.json": "19afc680a05d11404907ae23ed4bcdf338466477a3d5a6d8a382160f63490435",
+    "backend/app/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "backend/app/asgi.py": "7e06c147b0f8a8aa0b30370b5060eae5e795f56ed5229f16b5037e07150045ce",
+    "backend/app/common.py": "739b4af53926cf9aec2383589d6d128d469fac2333f995cbcbfd8f412208b0c0",
+    "backend/app/compatibility.py": "68a647058bca565bd8f18876268ec2200c96fadcab70a5b6d4aca609a1671d29",
+    "backend/app/fitness.py": "8360f8660f3782b6e6bc5b0ab3552d8a04d80eb270e7d7d7daeee0d3a862aed9",
+    "backend/app/identity.py": "bb7a371a23dd8dd3edefb0cf0a6faf1380442ef10feb512ae5020e3122c7f8f0",
+    "backend/app/main.py": "565335cb543c19cb169c27c9d473e348efbf3077fad8e8bf60462e5e1de88d45",
+    "backend/app/models.py": "932861d8e1d07e8674cbfd37def377932deea3119d43131c65ed9b53cf91e5bf",
+    "backend/app/nutrition.py": "6164ef0ce3f648b63424daef0e19be71f0076e8ef00c2b6b9b0b5607a295a9ce",
+    "backend/app/planner.py": "9e0b14e99a2bc50df729c720b9fb6dedcf0f43576ba3605123ed06d2f4765e31",
+    "backend/app/plans.py": "8273cf1fb8e7670939738fa0726ee67ab9cf83b537f940b2d976ac3957d72793",
+    "backend/app/scheduling.py": "6025ab5116bc6045217a4d85eb1e8fed8ad3727870311d06ec1c8104cfea145b",
+    "backend/app/seed.py": "f5f98b45f9b79a0495059d4f3542a5f8259b3bf2d34d8346d18585f5725a9270",
+    "backend/app/timeline.py": "3a7daed6653346ab0147ba49b7af8c507eb2514a6d96d61d82f6316e494473de",
+    "backend/browser-check.cjs": "769d6fb70d9e987f6f8cae09f0d75c4c173f02ccb4a052f2780b39a2be714de6",
+    "backend/check_deployment.py": "6f33a841903fbf9fac8fd1e8f5e9212991cf402aa2f506c5da93230822ce4a0a",
+    "backend/tests/test_contract_responses.py": "c3e025952dde36788b190472ffce9da1e9db2f5ab7daea8ff1f395ad726861d8",
+    "backend/tests/test_timeline.py": "e13d46bcc4126f70dbe8caef04f936b464560084ffe3545c9ac2d78a70040cf1",
+    "frontend/app.js": "574589e979c02c21d6e546a44716770de1111febac3a78b837dd2227735a5909",
+    "frontend/index.html": "f09f4ecb7c9e0f32d6e0e3818cd8142a4a4605cf07c62ccee46a797a80b9b67f",
+    "frontend/styles.css": "59b93c88c6ef9476282e46f4efcd016d5c5eebfe69d6987ca129ecf6c3f71eb9"
+  }
 }

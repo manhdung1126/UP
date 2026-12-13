@@ -16,16 +16,18 @@ Mac Intel Core i5-5350U theo cấu hình người dùng, 4 logical CPU, macOS 12
 | Lifecycle | 7 | Adapter consumer, rollback và bảo toàn local launcher |
 | Migrations | 1 | Up/down/up, bảo toàn dữ liệu, guard refs/replay |
 | Contract responses | 1 | Validate success response của đủ 33 operation |
-| Timeline mới | 18 | Ba domain, A/B, DST, interval boundary, coverage, 500/501, query count, PG reader/writer |
-| **Tổng** | **95** | **95 passed, 0 failed, 1 warning; 66,23 giây** |
+| Timeline mới | 19 | Ba domain, A/B, DST, interval boundary, coverage, 500/501, query count, PG reader/writer |
+| **Tổng hiện tại** | **96** | **Linux CI: 96 passed, 0 failed, 1 warning; 23,67 giây** |
 
-[Log thực thi](evidence/week15/pytest.txt), [count theo file](evidence/week15/test-counts.json), [contract](evidence/week15/contract.txt). 18 ca Timeline là phần thêm vào baseline 77; test response được mở rộng từ 32 lên 33 operation, không cộng thành 33 test riêng. Warning Starlette về httpx TestClient hiện chưa xử lý bằng nâng dependency trong gói này. Chưa đo line/branch coverage; không suy coverage từ số ca test.
+Full-suite local trước fix timezone: **95 pass/0 fail/1 warning, 66,23s** ([log](evidence/week15/pytest.txt)). Sau khi bổ sung regression fallback, chạy chọn lọc toàn file Timeline: **19 pass/0 fail/1 warning, 8,68s** ([log](evidence/week15/pytest-timezone-fix.txt)); đây là lần chạy chồng lấp, không cộng thành 114 test độc lập. [Count theo file](evidence/week15/test-counts.json), [contract](evidence/week15/contract.txt). Full-suite Linux của bản fix `689f584` có **96 pass/0 fail/1 warning trong 23,67s**. 19 ca Timeline là phần thêm vào baseline 77; test response được mở rộng từ 32 lên 33 operation, không cộng thành 33 test riêng. Warning Starlette về httpx TestClient hiện chưa xử lý bằng nâng dependency trong gói này. Chưa đo line/branch coverage; không suy coverage từ số ca test.
 
 Browser Chrome/Playwright: **17 nhóm kiểm, 155 response API quan sát**, desktop 1440 px và mobile 390 px. Có conflict/empty/late-response, Timeline ba domain, retry mất response, stale, logout, tiêu đề 200 ký tự không ngắt và các luồng Core. [Report](evidence/week15/ui/report.json), [desktop](evidence/week15/ui/02b-timeline-conflict-desktop.png), [mobile](evidence/week15/ui/07-mobile-planner.png). Bốn console error có chủ ý: Task stale 412, profile chưa tạo 404, abort accept sau commit, plan stale 412. Không có browser error ngoài allowlist. Count response của page không bao gồm mọi request từ APIRequestContext; không dùng 155 làm tổng mọi HTTP call của kịch bản.
 
 Newman từ JSON Core được giữ lại: **12 request, 22 assertion, 0 failed**, có lỗi 409 mong đợi ([log](evidence/week15/newman-core.txt)). YAML request/definition mới parse được và không chứa JWT lưu sẵn; chưa tuyên bố đã chạy YAML runner riêng.
 
-Native restart cả PostgreSQL + API: 5 resource URI đã lưu và 1 URI Timeline tính lại giữ cùng SHA-256, đăng nhập mới ([trước](evidence/week15/persistence-before.json), [sau](evidence/week15/persistence-after.json)). Không gọi đây là 6 bảng dữ liệu. Docker/fresh checkout được CI kiểm riêng sau khi push; trạng thái/link thực tế trong `evidence/week15/verification.json`. Bundle tái tạo bằng Redocly 1.34.5 trùng byte với file commit; Spectral 6.17.1 không có error. Ruff dùng cấu hình immutable call cho `fastapi.Query`; pip check không có dependency bị vỡ.
+Native restart cả PostgreSQL + API: 5 resource URI đã lưu và 1 URI Timeline tính lại giữ cùng SHA-256, đăng nhập mới ([trước](evidence/week15/persistence-before.json), [sau](evidence/week15/persistence-after.json)). Không gọi đây là 6 bảng dữ liệu. Lượt Linux đầu đạt 95 pytest và Docker restart nhưng browser thất bại vì image slim thiếu alias `Asia/Saigon`. Đã pin `tzdata==2026.6`, thêm regression tắt system TZPATH và kiểm alias/DST; xem ADR-003. Docker/fresh checkout được CI chạy lại trên bản fix; **đã đạt**: 96 pytest, Docker restart và 17 nhóm browser ([CI backend](https://github.com/manhdung1126/UP/actions/runs/49094856308), [OpenAPI CI](https://github.com/manhdung1126/UP/actions/runs/49094856262), [summary](evidence/week15/cloud-ci.json)); source `689f584`. Metadata/source fingerprint trong [manifest](evidence/week15/verification.json). Bundle tái tạo bằng Redocly 1.34.5 trùng byte với file commit; Spectral 6.17.1 không có error. Ruff dùng cấu hình immutable call cho `fastapi.Query`; pip check không có dependency bị vỡ.
+
+[Response HTTP thật đã loại token](evidence/week15/timeline-http.json) gồm Timeline timezone Asia/Saigon 200, thiếu auth 401 và khoảng >7 ngày 422.
 
 ## Security review
 
@@ -37,7 +39,7 @@ Native restart cả PostgreSQL + API: 5 resource URI đã lưu và 1 URI Timelin
 | Consistency | Lock order, version/context, replay, PG race/rollback | Timeline giữ context lock; cần đo contention trước tăng tải |
 | Sensitive data | Test log không chứa secret/prompt; no-store; private state ngoài Git | Request logger cần INFO + handler khi vận hành; đừng upload state |
 | Rate limit/CORS | Giới hạn tạo draft và auth, 429/Retry-After; không wildcard CORS | In-memory một worker; cần shared limiter trước nhiều replica |
-| Dependency | pip-audit: 35 dependency đã pin, 0 known vulnerability tại lần chạy; `dependencies.json` | Audit là snapshot dữ liệu advisory tại thời điểm chạy, không chứng minh hệ thống không có lỗi |
+| Dependency | pip-audit: 36 dependency đã pin, 0 known vulnerability tại lần chạy; `dependencies.json` | Audit là snapshot dữ liệu advisory tại thời điểm chạy, không chứng minh hệ thống không có lỗi |
 
 Để demo bảo mật ngắn, dùng `backend/run_tests.py --local-demo backend/tests/test_core.py::test_cross_user_private_resources backend/tests/test_security.py -q`. Timeline A/B/range/reader-write ở `backend/tests/test_timeline.py`. Không cần key/provider thật; test không gửi prompt ra ngoài.
 
@@ -45,7 +47,7 @@ Native restart cả PostgreSQL + API: 5 resource URI đã lưu và 1 URI Timelin
 
 Vấn đề: lấy ORM entity toàn bộ để dựng Timeline tải cả WorkoutSession.planned_content/PlannedMeal.snapshot không dùng. Đổi sang SQL projection metadata; query có LIMIT và không N+1. Test ghi nhận 7 SELECT ở cả 0 và 30 Event, đồng thời kiểm không chọn snapshot/note. Thuật toán nhóm overlap O(n log n), output O(n) thay vì danh sách mọi cặp O(n²).
 
-Hai ca HTTP loopback nối tiếp: mỗi ca 5 giây, 1 lần, 1 client, 1 worker, nice 10, pacing 0,5 giây, warmup một request, **10 mẫu/ca**. Cùng fixture mỗi user: 10 Task, 40 Event, 1 planned workout có snapshot tổng hợp 128 KiB; catalog 24 Exercise/2 Food. Snapshot lớn là fixture nội bộ có chủ ý, không phải phân bố dữ liệu người dùng đã đo. DB benchmark riêng, mỗi lượt user mới; DB giữ các user fixture trước đó nên tổng số hàng toàn DB không cố định.
+Hai ca HTTP loopback trước khi bổ sung dependency tzdata (service projection không đổi) nối tiếp: mỗi ca 5 giây, 1 lần, 1 client, 1 worker, nice 10, pacing 0,5 giây, warmup một request, **10 mẫu/ca**. Cùng fixture mỗi user: 10 Task, 40 Event, 1 planned workout có snapshot tổng hợp 128 KiB; catalog 24 Exercise/2 Food. Snapshot lớn là fixture nội bộ có chủ ý, không phải phân bố dữ liệu người dùng đã đo. DB benchmark riêng, mỗi lượt user mới; DB giữ các user fixture trước đó nên tổng số hàng toàn DB không cố định.
 
 | Read implementation | p50 ms | p95 ms | Request/s gồm pacing | HTTP lỗi |
 | --- | ---: | ---: | ---: | ---: |

@@ -7,5 +7,5 @@
   "backend/tests/test_nutrition.py": 7,
   "backend/tests/test_plans.py": 7,
   "backend/tests/test_security.py": 5,
-  "backend/tests/test_timeline.py": 18
+  "backend/tests/test_timeline.py": 19
 }
