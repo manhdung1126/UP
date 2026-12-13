@@ -1,13 +1,13 @@
 # Connected UP và Rescue có xác nhận
 
-Candidate `1.6.0-rescue` trên nhánh `dung/connected-planning`, tiếp nối `dung/ux-foundation` (PR #15). Contract/runtime **62 operation**: 32 Core + Timeline + 9 UX + 16 tái sử dụng/chỉnh kế hoạch + 4 Rescue. Báo cáo T14/T15 và UX trước đó giữ nguyên như snapshot lịch sử. Đây là bản triển khai để review, chưa phải release được nhóm/giảng viên nghiệm thu.
+[PR #16](https://github.com/manhdung1126/UP/pull/16) · [CI hiện tại](https://github.com/manhdung1126/UP/pull/16/checks). Candidate `1.6.0-rescue` trên nhánh `dung/connected-planning`, tiếp nối `dung/ux-foundation` (PR #15). Contract/runtime **62 operation**: 32 Core + Timeline + 9 UX + 16 tái sử dụng/chỉnh kế hoạch + 4 Rescue. Báo cáo T14/T15 và UX trước đó giữ nguyên như snapshot lịch sử. Đây là bản triển khai để review, chưa phải release được nhóm/giảng viên nghiệm thu.
 
 ## Những thao tác đã tiện hơn
 
 1. **Tập luyện:** tạo, sửa, xóa routine; chọn bài, số hiệp/reps/tạ, thời lượng và bản ngắn tùy chọn. Khai báo bài thiết yếu và số hiệp tối thiểu. Lên lịch chỉ tạo buổi dự kiến. Có thể điền routine từ buổi tập hoặc điền thông số hiệp đã ghi gần nhất; người dùng vẫn phải lưu mẫu/kết quả thực tế riêng.
 2. **Dinh dưỡng:** thêm thực phẩm riêng theo nguồn đã chọn; tạo/sửa/xóa bữa mẫu với số phần, thời lượng và giá ước tính tùy chọn. Điền từ mẫu chỉ mở bản nháp bữa đã ăn. Tổng kcal/macro trong ngày chỉ cộng nhật ký còn hiệu lực theo múi giờ tài khoản; không coi chưa ghi là bỏ ăn.
 3. **Kế hoạch tuần:** chế độ mặc định tạo đủ bảy ngày, dùng routine và bữa mẫu đã chọn. Chọn ba ngày tập tạo đúng ba buổi trải đều. Các mục được nhóm theo ngày; form chỉnh tiêu đề, giờ và nội dung từng mục, giữ ID. Muốn thay nội dung khác mẫu phải bỏ liên kết mẫu. Nhận toàn bộ hoặc từng phần vẫn dùng ETag/idempotency như Core. Mock một ngày và BYOAI JSON nâng cao vẫn dùng được.
-4. **Khi lịch đổi:** chọn tối đa ba buổi/bữa dự kiến của hôm nay/ngày mai, nhập khoảng giờ có thể sử dụng và chọn từng thay đổi cho phép. Xem trước giờ, số hiệp, khẩu phần, kcal/macro và giá trước/sau. Tạo preview chưa ghi thay đổi vào lịch. Hủy/từ chối giữ dữ liệu; chỉ nút áp dụng sau xác nhận mới cập nhật các hoạt động dự kiến.
+4. **Khi lịch đổi:** mở phần điều chỉnh (mặc định thu gọn để thao tác Task/Event vẫn ở gần lịch ngày), chọn tối đa ba buổi/bữa dự kiến của hôm nay/ngày mai, nhập khoảng giờ có thể sử dụng và chọn từng thay đổi cho phép. Xem trước giờ, số hiệp, khẩu phần, kcal/macro và giá trước/sau. Tạo preview chưa ghi thay đổi vào lịch. Hủy/từ chối giữ dữ liệu; chỉ nút áp dụng sau xác nhận mới cập nhật các hoạt động dự kiến.
 
 Form giữ nội dung khi gặp lỗi phiên bản. Chỉnh mục có cảnh báo khi bỏ bản nháp. Các mẫu và preview riêng được xóa khỏi DOM khi đăng xuất/đổi tài khoản. Desktop 1440 và mobile 390 px được kiểm tra bằng browser tự động.
 
@@ -61,7 +61,7 @@ Rate limit tạo Rescue là 30 request/phút theo IP/path trong một process. A
 ## Kiểm chứng mới
 
 - **142 passed, 0 failed, 1 warning, 80,16 giây** trên PostgreSQL native riêng `_test`. Warning Starlette/httpx đã có từ baseline. Bao gồm ownership, snapshot, sửa mục, migration round trip, DST/ngày địa phương, no_solution/needs_context, strict permissions, rollback, release lock trong tìm kiếm, expiry/stale và concurrent same-key apply. Không cộng các lượt chọn lọc/chạy lại vào số test độc lập.
-- Browser Core: **23 nhóm**, 358 response API quan sát; chỉ các lỗi console có chủ ý trong allowlist. Browser mới: **6 nhóm**, không có page error; đủ các luồng thư viện → tuần → sửa → nhận, thiếu ngữ cảnh/không có phương án, reject/cancel/stale/regenerate/apply và mobile/logout.
+- Browser Core (trước tinh chỉnh thu gọn Rescue; CI kiểm lại giao diện cuối): **23 nhóm**, 358 response API quan sát; chỉ các lỗi console có chủ ý trong allowlist. Browser mới: **6 nhóm**, không có page error; đủ các luồng thư viện → tuần → sửa → nhận, thiếu ngữ cảnh/không có phương án, reject/cancel/stale/regenerate/apply và mobile/logout.
 - Restart cả PostgreSQL/API native rồi đăng nhập mới: **6 tài nguyên** giữ nguyên dữ liệu (buổi, bữa dự kiến, Event, routine, bữa mẫu và proposal đã áp dụng). So sánh giá trị JSON; không so byte serialization giữa JavaScript và Python vì số `20`/`20.0` tương đương.
 - Contract **62/62, 0 khác biệt**, success body của đủ 62 operation được validate; Spectral không có error; Ruff trên app/các file mới hoặc sửa và kiểm cú pháp/diff đạt. Giới hạn checker được nêu trong output; không thay thế runtime business tests.
 - Benchmark tuần tự, nice 10, Intel i5-5350U, một client/API worker: mười mẫu HTTP độc lập sau một warmup; generate p50/p95 **34,447/45,635 ms**, apply **32,907/49,714 ms**, không lỗi ngoài dự kiến. Cả setup + warmup + pacing 0,2 giây mất 6,194 giây. Đây là smoke nhỏ; p95 mười mẫu là mẫu lớn nhất, không phải SLO hoặc kiểm tải production.

@@ -1474,3 +1474,12 @@ fieldset {
   padding: 14px;
   min-width: 0;
 }
+
+.rescue-disclosure > summary {
+  cursor: pointer;
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+.rescue-disclosure[open] > summary {
+  margin-bottom: 16px;
+}

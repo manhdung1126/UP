@@ -2,7 +2,7 @@
   "candidate": "1.6.0-rescue",
   "branch": "dung/connected-planning",
   "baseCommit": "3b814c769a9ce615d0c973dfc4b3d760f5b756dc",
-  "recordedAt": "2026-12-13T13:49:07.263526+00:00",
+  "recordedAt": "2026-12-13T13:52:34.435769+00:00",
   "sourceFilesSha256": {
     ".github/workflows/backend.yml": "f4da58eb005675ab15fe024d8b2383324b110ecf6d283090aa3f2e6c7300a11c",
     "api/README.md": "3c7dbdbb2f218b440c3ab1fee97b8a1d64ebd7e4a976baeb124ec562817d4eaa",
@@ -26,7 +26,7 @@
     "backend/app/reusable.py": "34f9cb44c34cb512b3e724f8451f841ba2225ea2ec24f7f66907fedf1fbcb96f",
     "backend/benchmark_rescue.py": "7aab9967e89be609f2de2ba98d3e2517a92ddc3cb337de6273872e5825810f96",
     "backend/browser-check.cjs": "5b4c2be01297b3b666c4c75e2a333b58b3cc649cb683ef2a5bfa5662cd4741db",
-    "backend/browser-connected.cjs": "d64ce6663c0f01629ee365eb1e5869e7ba1d520e175991131ba59f99e79027fa",
+    "backend/browser-connected.cjs": "a76de5d8c0c30d8e146857871c87cc2e79a506525ab8139d1ff3c92a95dc0a71",
     "backend/check_connected_restart.py": "e75f24bff2d4b818c5d4b4f76b8d5af52bbd0b24cc1f3397756eaa4907d71b59",
     "backend/check_contract.py": "53036356484627776969f14ec8d4506b9a54602f5fd88fb3fea28332c19bb0f1",
     "backend/demo/README.md": "b26da8e47c30bb05f2aa0040b620ad07de186785880d0e142f6e441d7224488a",
@@ -38,10 +38,10 @@
     "backend/tests/test_rescue.py": "3bfc287a6dc60978963dfeab6202a3a9a37d18b98464fe773f66b1dc10ff9496",
     "backend/tests/test_reusable.py": "220eb5f7af24652d55265a02a491168e2caee4915c775f42ed0245d78b1d3b54",
     "frontend/app.js": "977cc35357d4d3261e8870df9af6f9cc3b20b047ab4fec4b77ad74914bb6ca9e",
-    "frontend/index.html": "d2abcaafbab5237bc9d7aec70f42a87f2f1c4a2949ed47fd5317845d356df1b5",
-    "frontend/styles.css": "0fcbb75a309bc3d640c5c6f835a7e7cfdc21522189045712cd3616401b2c780b"
+    "frontend/index.html": "36ef6a1dc5e73425e4877d37f3df6513af169d9917d5521b12dc23ee8288fb86",
+    "frontend/styles.css": "1017436ffbd88599eac3eddfcceb0c03b7f408e9c6930e7d1c850007a777a431"
   },
-  "sourceFingerprint": "7190fc542d674e81d3c003f63e4e154aa552330f7c2f3dea1b44abb8ad650849",
+  "sourceFingerprint": "dafe07d5e567e2212789aaa7ec33cba013aae93e58bfc212e7f13b922d6363c1",
   "scope": "Changed application, contract, tests and CI files, excluding reports to avoid self-reference.",
   "local": {
     "pytest": {
@@ -54,7 +54,8 @@
     "browserCore": {
       "groups": 23,
       "observedApiResponses": 358,
-      "expectedConsoleErrors": 9
+      "expectedConsoleErrors": 9,
+      "sourceNote": "Recorded before the final Rescue disclosure-only UI tweak; final Connected browser run and GitHub CI validate the current UI."
     },
     "browserConnected": {
       "groups": 6,
@@ -98,7 +99,10 @@
   "benchmark": "benchmark.json; final candidate, one 5-second run per pure baseline, ten independent HTTP samples per operation after one warmup. Development runs are excluded.",
   "privacy": "No passwords, bearer tokens, cookies, database URLs or private browser-state files included.",
   "ci": {
-    "status": "pending push"
+    "pullRequest": 16,
+    "url": "https://github.com/manhdung1126/UP/pull/16/checks",
+    "status": "GitHub publishes current results at the checks URL; local evidence is recorded independently above.",
+    "workflow": "Backend PostgreSQL: tests, Docker deployment, Core browser, Connected browser, two persistence restarts. Lint OpenAPI: Spectral and reproducible bundle."
   },
   "openGates": [
     "Human ADR/scope/PR review",

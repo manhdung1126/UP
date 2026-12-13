@@ -109,6 +109,8 @@ let browser;
   checks.push('Seven-day plan uses chosen routine/templates (17 items); typed editor preserves item IDs; confirmation persists all items.');
   const event = await request('POST', '/api/v1/events', {title: 'Lịch cố định UI', startAt: local(17) + ':00+07:00', endAt: local(18, '30') + ':00+07:00'});
   await open('planner');
+  assert.equal(await page.locator('#rescue-panel').getAttribute('open'), null);
+  await page.locator('#rescue-panel > summary').click();
   const pick = async () => {
     await page.locator(`#rescue-activities input[value="workout:${workout.id}"]`).check();
     await page.locator(`#rescue-activities input[value="meal:${meal.id}"]`).check();
