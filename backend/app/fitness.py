@@ -647,3 +647,76 @@ def delete_set(
     etag(response, session)
     response.status_code = 204
     return response
+
+
+def rescue_snapshot(db, user_id, resource_id):
+    session = owned(db, WorkoutSession, resource_id, user_id)
+    return {
+        "id": str(session.id),
+        "kind": "workout",
+        "version": session.version,
+        "title": session.title,
+        "status": session.status,
+        "startAt": aware(session.scheduled_at).isoformat()
+        if session.scheduled_at
+        else None,
+        "estimatedDurationMinutes": session.estimated_duration_minutes,
+        "content": deepcopy(session.planned_content),
+        "policy": deepcopy(session.routine_snapshot),
+    }
+
+
+def rescue_variants(snapshot, allow_short, allow_skip):
+    from .repair import Variant
+
+    result = [
+        Variant(
+            "keep",
+            snapshot["estimatedDurationMinutes"],
+            0,
+            {"content": deepcopy(snapshot["content"])},
+        )
+    ]
+    policy = snapshot["policy"]
+    if (
+        allow_short
+        and policy
+        and policy.get("shortDurationMinutes")
+        and policy["shortDurationMinutes"] < snapshot["estimatedDurationMinutes"]
+    ):
+        exercises = [
+            {k: v for k, v in e.items() if k not in {"essential", "minimumSets"}}
+            | {"sets": e["minimumSets"]}
+            for e in policy["exercises"]
+            if e["essential"]
+        ]
+        if exercises:
+            result.append(
+                Variant(
+                    "short",
+                    policy["shortDurationMinutes"],
+                    1,
+                    {"content": {"exercises": exercises}},
+                )
+            )
+    if allow_skip:
+        result.append(Variant("skip", 0, 3, {"content": deepcopy(snapshot["content"])}))
+    return tuple(result)
+
+
+def apply_rescue(db, user_id, resource_id, version, after):
+    session = owned(db, WorkoutSession, resource_id, user_id, True)
+    if session.version != version or session.status != "planned":
+        raise Problem(409, "Buổi tập không còn ở phiên bản dự kiến.")
+    before = snapshot(session)
+    session.scheduled_at = after.start_at
+    session.estimated_duration_minutes = after.estimated_duration_minutes
+    session.planned_content = after.workout_content.model_dump(
+        mode="json", by_alias=True, exclude_none=True
+    )
+    session.title = after.title
+    session.status = after.status
+    touch(session)
+    db.flush()
+    record_change(db, user_id, "workout-session", session, before, snapshot(session))
+    return session

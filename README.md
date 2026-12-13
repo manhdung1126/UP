@@ -4,9 +4,11 @@ UP là API và web app quản lý cá nhân (công việc, tập luyện, dinh d
 
 Course Core hiện có **32 operation được triển khai**, gồm WeekPlan mock/BYOAI export-import, accept toàn bộ/từng phần và reject. Xem [báo cáo nghiệm thu Core](reports/report-core.md), [kịch bản demo](reports/demo-core.txt), [Postman WeekPlan](reports/UP-core.postman_collection.json) và [bản bàn giao](reports/release-core.md). Bản chạy hiện tại dùng FastAPI, PostgreSQL và frontend trong `frontend/`.
 
-**Mốc G01 ngày 13/12/2026:** thêm `GET /api/v1/timeline` và lịch tổng hợp trong Công việc & lịch: **33 API tại mốc G01** (32 Core + 1 Timeline). Có nhóm trùng giờ, timezone/DST, coverage chưa đủ, giới hạn 7 ngày/500 khối; không tự điều chỉnh lịch. Xem [báo cáo tuần 15](reports/report-T15.md), [quickstart consumer](api/quickstart.md) và [kiểm chứng Quality](reports/quality-T15.md). Rescue/Hybrid chưa triển khai.
+**Mốc G01 ngày 13/12/2026:** thêm `GET /api/v1/timeline` và lịch tổng hợp trong Công việc & lịch: **33 API tại mốc G01** (32 Core + 1 Timeline). Có nhóm trùng giờ, timezone/DST, coverage chưa đủ, giới hạn 7 ngày/500 khối; không tự điều chỉnh lịch. Xem [báo cáo tuần 15](reports/report-T15.md), [quickstart consumer](api/quickstart.md) và [kiểm chứng Quality](reports/quality-T15.md). Đây là snapshot lịch sử trước phần mở rộng bên dưới.
 
-**Tiếp nối UX 13/12/2026:** candidate `1.4.0-ux` có **42 API**. Có sửa/xóa Event, hiệp và nhật ký bữa ăn; danh sách kế hoạch; khôi phục/gia hạn phiên; lịch ngày ở đầu trang và thao tác Task nhanh. Xem [phạm vi, cách dùng và kiểm chứng](reports/ux-foundation.md). Routine/templates, kế hoạch đủ bảy ngày và Rescue còn ở các bước tiếp theo.
+**Tiếp nối UX 13/12/2026:** candidate `1.4.0-ux` có **42 API**. Có sửa/xóa Event, hiệp và nhật ký bữa ăn; danh sách kế hoạch; khôi phục/gia hạn phiên; lịch ngày ở đầu trang và thao tác Task nhanh. Xem [phạm vi, cách dùng và kiểm chứng](reports/ux-foundation.md). Đây là mốc nền tảng trước phần mở rộng bên dưới.
+
+**Bản tiếp nối Connected + Rescue:** candidate `1.6.0-rescue`, **62 API**. Có routine/bữa mẫu riêng (tạo/sửa/xóa/lên lịch), dùng lại kết quả, thực phẩm riêng, tổng ăn theo ngày, kế hoạch 7 ngày với form chỉnh từng mục, và Rescue có xem trước/xác nhận. [Cách dùng, giới hạn và kiểm chứng mới](reports/connected-rescue.md). Migration đến **0005**; các PR trước vẫn cần review trước khi merge/release.
 
 ## Chạy Course Core với Docker Compose
 
@@ -41,7 +43,7 @@ Compose chạy migration đến `head` và seed trước khi mở API. Kiểm tr
 
 Trong Công việc & lịch, chọn ngày ở **Hôm nay và lịch trong ngày** để xem Event, buổi tập và bữa dự kiến cùng nhau. Cảnh báo trùng giờ không tự sửa lịch; khoảng trống chưa chứng minh là giờ rảnh.
 
-Trong Kế hoạch tuần, tạo draft Mock hoặc xuất prompt BYOAI, nhập JSON và xem trước. Nhận toàn bộ hoặc từng phần để tạo lịch dự kiến. Với bữa dự kiến đã nhận, chọn **Xem Bữa ăn**, nhập thời điểm và các món thực tế rồi bấm **Lưu bữa ăn** để ghi nhật ký có liên kết.
+Trong Kế hoạch tuần, chế độ mặc định tạo bản nháp đủ 7 ngày từ routine/bữa mẫu bạn chọn; có thể chỉnh từng mục bằng form. Mock một ngày và BYOAI export/import vẫn có trong lựa chọn. Nhận toàn bộ hoặc từng phần để tạo lịch dự kiến. Với bữa dự kiến đã nhận, chọn **Xem Bữa ăn**, nhập thời điểm và các món thực tế rồi bấm **Lưu bữa ăn** để ghi nhật ký có liên kết.
 
 ## Chạy native trên Mac Intel
 
@@ -71,7 +73,7 @@ export UP_TEST_DATABASE_URL="postgresql+psycopg://up:${UP_DB_PASSWORD}@127.0.0.1
 .venv-up/bin/pytest backend/tests -q
 ```
 
-Fixture xóa dữ liệu trong database `_test` trước mỗi test. Không dùng URL database demo hoặc database có dữ liệu cá nhân cho kiểm thử. Bộ test kiểm response của cả 42 API, migration, ownership, ETag, ghi đồng thời, replay, rollback và dữ liệu dinh dưỡng.
+Fixture xóa dữ liệu trong database `_test` trước mỗi test. Không dùng URL database demo hoặc database có dữ liệu cá nhân cho kiểm thử. Bộ test kiểm response của cả 62 API, migration, ownership, ETag, ghi đồng thời, replay, rollback và dữ liệu dinh dưỡng.
 
 ### Kiểm thử khi chạy native
 
@@ -100,13 +102,13 @@ docs/       prototype dữ liệu mẫu trên GitHub Pages
 
 `backend/app/identity.py`, `planner.py`, `fitness.py`, `nutrition.py`, `plans.py` là các module nghiệp vụ. `common.py` cung cấp transaction theo request, khóa planning context, ETag và Problem Details. Các module dùng cùng transaction; dependency DB commit sau khi xử lý/serialize thành công và rollback khi có lỗi. Khóa context theo user được lấy trước khóa tài nguyên để các writer cùng một user được tuần tự hóa.
 
-PostgreSQL lưu dữ liệu thật. Mock tạo draft WeekPlan có nhãn minh họa cho thứ Hai; người dùng có thể nhận toàn bộ hoặc từng phần qua luồng xác nhận Core. BYOAI export dùng numeric goals, public catalog và time windows, bỏ tên/email/free-text để giảm dữ liệu xuất. Import/accept/reject đã có trong Core. Timeline đọc lịch qua interface của ba domain dưới context lock; chỉ chọn cột metadata, không tải snapshot/log/set. Rescue và routine/template là phần tiếp theo có điều kiện trong plan.
+PostgreSQL lưu dữ liệu thật. Mock tạo draft WeekPlan có nhãn minh họa cho thứ Hai; người dùng có thể nhận toàn bộ hoặc từng phần qua luồng xác nhận Core. BYOAI export dùng numeric goals, public catalog và time windows, bỏ tên/email/free-text để giảm dữ liệu xuất. Import/accept/reject đã có trong Core. Timeline đọc lịch qua interface của ba domain dưới context lock; chỉ chọn cột metadata, không tải snapshot/log/set. `reusable.py` quản lý mẫu riêng và snapshot; `rescue.py` phối hợp snapshot → thuật toán thuần `repair.py` → proposal → apply atomic. Tìm kiếm chạy sau khi nhả context lock, sau đó kiểm revision trước khi lưu.
 
 Food seed hiện lấy giá trị từ fixture OpenAPI Tuần 12 và ghi rõ nguồn minh họa; `allergenDataKnown=false`. Exercise seed dùng 24 bản ghi ban đầu từ danh mục đã có trong `docs/data`, UUID ổn định và giấy phép được giữ tại `docs/DATA-SOURCES.md`. Hệ số hoạt động, goal ±300 kcal và quy tắc macro là policy demo cần nhóm review. Giới hạn 1200 kcal trong code là policy tham khảo.
 
-Giới hạn tốc độ 30 request/phút cho login/register/tạo draft dùng bộ nhớ của một process. Compose chạy một worker. Trước khi chạy nhiều replica cần thay bằng kho rate-limit dùng chung. Chất lượng bảo mật/hiệu năng toàn hệ thống tiếp tục được kiểm tra theo Tuần 15.
+Giới hạn tốc độ 30 request/phút cho login/register/tạo draft/tạo Rescue dùng bộ nhớ của một process. Compose chạy một worker. Trước khi chạy nhiều replica cần thay bằng kho rate-limit dùng chung. Chất lượng bảo mật/hiệu năng toàn hệ thống tiếp tục được kiểm tra theo Tuần 15.
 
-Xem [ADR-002](design/ADR-002-weekplan-confirmation.md) và [sơ đồ Core](design/core-architecture.mmd). Migration 0002 thêm IdempotencyRecord và refs. Khi rollback code trên database đã có confirmation, giữ schema 0002 để bảo toàn refs và replay.
+Xem [ADR-002](design/ADR-002-weekplan-confirmation.md) và [sơ đồ Core](design/core-architecture.mmd). Migration 0002 thêm refs/replay, 0003 thêm lịch sử sửa/xóa, 0004 thêm thư viện/snapshot, 0005 thêm RescueProposal. Downgrade có dữ liệu liên quan sẽ bị chặn. Giữ schema và code tương thích hoặc khôi phục backup đã kiểm chứng; không chạy code cũ bỏ qua soft-delete/snapshot.
 
 ## Nhóm và phân công
 

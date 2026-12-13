@@ -118,6 +118,7 @@ class WorkoutSession(OwnedRecord, Base):
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     estimated_duration_minutes: Mapped[int | None] = mapped_column(Integer)
     planned_content: Mapped[dict | None] = mapped_column(JSON)
+    routine_snapshot: Mapped[dict | None] = mapped_column(JSON)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     note: Mapped[str | None] = mapped_column(Text)
@@ -153,6 +154,7 @@ class WorkoutSet(Record, Base):
 
 class Food(Record, Base):
     __tablename__ = "foods"
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(String(200))
     serving_size: Mapped[Decimal] = mapped_column(Numeric())
     serving_unit: Mapped[str] = mapped_column(String(40))
@@ -178,6 +180,7 @@ class PlannedMeal(OwnedRecord, Base):
     scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     estimated_duration_minutes: Mapped[int] = mapped_column(Integer)
     snapshot: Mapped[dict] = mapped_column(JSON)
+    template_snapshot: Mapped[dict | None] = mapped_column(JSON)
     __table_args__ = (
         UniqueConstraint("id", "user_id"),
         CheckConstraint("status IN ('planned','logged','skipped')"),
@@ -279,3 +282,29 @@ class ResourceChange(Record, Base):
     operation: Mapped[str] = mapped_column(String(20))
     before: Mapped[dict] = mapped_column(JSON)
     after: Mapped[dict] = mapped_column(JSON)
+
+
+class WorkoutRoutine(OwnedRecord, Base):
+    __tablename__ = "workout_routines"
+    title: Mapped[str] = mapped_column(String(120))
+    content: Mapped[dict] = mapped_column(JSON)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MealTemplate(OwnedRecord, Base):
+    __tablename__ = "meal_templates"
+    title: Mapped[str] = mapped_column(String(200))
+    content: Mapped[dict] = mapped_column(JSON)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RescueProposal(OwnedRecord, Base):
+    __tablename__ = "rescue_proposals"
+    status: Mapped[str] = mapped_column(String(20), default="draft")
+    context_revision: Mapped[int] = mapped_column(Integer)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    request_body: Mapped[dict] = mapped_column(JSON)
+    context_snapshot: Mapped[dict] = mapped_column(JSON)
+    options: Mapped[list] = mapped_column(JSON)
+    result: Mapped[dict | None] = mapped_column(JSON)
+    __table_args__ = (CheckConstraint("status IN ('draft','applied','rejected')"),)

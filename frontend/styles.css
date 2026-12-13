@@ -1452,3 +1452,25 @@ footer {
     }
   }
 }
+
+.comparison-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-block: 10px;
+}
+.comparison-table th,
+.comparison-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  overflow-wrap: anywhere;
+}
+.comparison-table th {
+  width: 100px;
+}
+fieldset {
+  border: 1px solid var(--border-subtle);
+  padding: 14px;
+  min-width: 0;
+}

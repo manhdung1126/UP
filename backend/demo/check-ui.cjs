@@ -21,8 +21,8 @@ let browser;
   await page.locator('.opblock-summary-method').first().waitFor();
   const operations = await page.locator('.opblock-summary-method').evaluateAll(elements => elements.map(element => element.textContent.trim() + ' ' + element.closest('.opblock-summary').querySelector('.opblock-summary-path').textContent.trim()));
   // GET /users/me appears under both auth and users tags; count unique operations.
-  assert.equal(new Set(operations).size, 42);
-  checks.push('Swagger loads all 42 implemented operations from live backend, using local assets.');
+  assert.equal(new Set(operations).size, 62);
+  checks.push('Swagger loads all 62 implemented operations from live backend, using local assets.');
   const loginAndOpen = async () => {
     await page.locator('#auth-form [name=email]').fill(saved.emailA);
     await page.locator('#auth-form [name=password]').fill(saved.demoPassword);

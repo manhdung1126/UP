@@ -41,12 +41,14 @@ WeekPlanCreate:
       example: '2026-12-07'
     mode:
       type: string
-      enum: [mock, byoai-export]
+      enum: [mock, weekly, byoai-export]
       default: mock
       description: >-
         mock lưu đồng bộ draft có nhãn mock và UUID catalog hợp lệ.
         byoai-export lưu awaiting-input kèm prompt đã giảm dữ liệu cá nhân.
         Cả hai trả 201, không có job pending giả và không sinh cam kết domain.
+    routineId: {type: string, format: uuid, nullable: true}
+    mealTemplateIds: {type: array, maxItems: 7, items: {type: string, format: uuid}}
     goals:
       $ref: '#/WeekPlanGoals'
 TaskPlanPayload:
@@ -70,6 +72,7 @@ WorkoutPlanPayload:
   additionalProperties: false
   required: [estimatedDurationMinutes, exercises]
   properties:
+    routineId: {type: string, format: uuid, nullable: true}
     estimatedDurationMinutes:
       type: integer
       minimum: 1
@@ -84,6 +87,7 @@ MealPlanPayload:
   additionalProperties: false
   required: [mealType, items]
   properties:
+    templateId: {type: string, format: uuid, nullable: true}
     mealType:
       type: string
       enum: [breakfast, lunch, dinner, snack]

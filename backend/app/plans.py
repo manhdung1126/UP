@@ -11,6 +11,7 @@ from pydantic import AwareDatetime, Field, field_validator, model_validator
 from sqlalchemy import func, select
 
 from . import fitness, nutrition, planner
+from .changes import record_change, snapshot
 from .common import (
     DB,
     APIModel,
@@ -25,7 +26,14 @@ from .common import (
     touch,
 )
 from .identity import Current
-from .models import IdempotencyRecord, WeekPlan, WeekPlanItem, now
+from .models import (
+    IdempotencyRecord,
+    MealTemplate,
+    WeekPlan,
+    WeekPlanItem,
+    WorkoutRoutine,
+    now,
+)
 from .nutrition import FoodPortionOut, MealType
 
 router = APIRouter(tags=["week-plans"])
@@ -53,8 +61,10 @@ class PlanGoals(APIModel):
 
 class PlanCreate(APIModel):
     week_start: date
-    mode: Literal["mock", "byoai-export"] = "mock"
+    mode: Literal["mock", "weekly", "byoai-export"] = "mock"
     goals: PlanGoals
+    routine_id: UUID | None = None
+    meal_template_ids: list[UUID] = Field(default_factory=list, max_length=7)
 
     @field_validator("week_start")
     @classmethod
@@ -71,11 +81,13 @@ class TaskPayload(APIModel):
 
 
 class WorkoutPayload(APIModel):
+    routine_id: UUID | None = None
     estimated_duration_minutes: int = Field(ge=1, strict=True)
     exercises: list[fitness.PlannedWorkoutExercise] = Field(min_length=1, max_length=50)
 
 
 class MealPayload(APIModel):
+    template_id: UUID | None = None
     meal_type: MealType
     items: list[FoodPortionOut] = Field(min_length=1, max_length=30)
 
@@ -325,7 +337,7 @@ def mock_items(db, user, body):
                 )
             )
         )
-    food_ids = {f["foodId"] for f in nutrition.food_catalog(db)}
+    food_ids = {f["foodId"] for f in nutrition.food_catalog(db, user.id)}
     if any(str(f) not in food_ids for f in [CHICKEN, RICE]):
         raise Problem(409, "Thực phẩm cần cho kế hoạch hiện không có trong thư viện.")
     nutrition.validate_plan_meal(
@@ -355,6 +367,191 @@ def mock_items(db, user, body):
             or not body.week_start <= local_day < body.week_start + timedelta(days=7)
         ):
             raise Problem(422, "Mục đề xuất nằm ngoài tuần/ngày địa phương yêu cầu.")
+    return items
+
+
+def weekly_items(db, user, body):
+    from .models import MealTemplate, WorkoutRoutine
+    from .reusable import RoutineInput, TemplateInput, active
+
+    zone = ZoneInfo(user.timezone)
+    routine = (
+        active(db, WorkoutRoutine, body.routine_id, user.id)
+        if body.routine_id
+        else None
+    )
+    templates = [active(db, MealTemplate, id, user.id) for id in body.meal_template_ids]
+    if len({t.id for t in templates}) != len(templates):
+        raise Problem(422, "Không chọn bữa mẫu trùng nhau.")
+    items = []
+    workout_days = {
+        int(i * 7 / body.goals.workout_days_per_week)
+        for i in range(body.goals.workout_days_per_week)
+    }
+    for day in range(7):
+        local_day = body.week_start + timedelta(days=day)
+
+        def make(kind, title, hour, minutes, payload, local_day=local_day):
+            at = aware(datetime.combine(local_day, time(hour), zone))
+            return {
+                "id": uuid4(),
+                "kind": kind,
+                "title": title,
+                "day_date": local_day,
+                "start_at": at,
+                "end_at": at + timedelta(minutes=minutes),
+                "summary": "Đề xuất theo mẫu, kiểm tra trước khi nhận.",
+                "accepted": False,
+                "payload": payload,
+            }
+
+        study = min(90, int(body.goals.max_study_hours_per_day * 60))
+        if study:
+            items.append(
+                TaskItem(
+                    **make(
+                        "task",
+                        "Khối học tập",
+                        9,
+                        study,
+                        TaskPayload(priority="high", estimate_minutes=study),
+                    )
+                )
+            )
+        if day in workout_days:
+            if routine:
+                content = RoutineInput.model_validate(routine.content)
+                exercises = [
+                    fitness.PlannedWorkoutExercise.model_validate(
+                        {
+                            k: v
+                            for k, v in e.model_dump(by_alias=True, mode="json").items()
+                            if k not in {"essential", "minimumSets"}
+                        }
+                    )
+                    for e in content.exercises
+                ]
+                payload = WorkoutPayload(
+                    routine_id=routine.id,
+                    estimated_duration_minutes=content.estimated_duration_minutes,
+                    exercises=exercises,
+                )
+                title = routine.title
+            else:
+                payload = WorkoutPayload(
+                    estimated_duration_minutes=60,
+                    exercises=[
+                        fitness.PlannedWorkoutExercise(
+                            exercise_id=EXERCISE, sets=3, reps=10
+                        )
+                    ],
+                )
+                title = "Buổi tập minh họa"
+            items.append(
+                WorkoutItem(
+                    **make(
+                        "workout",
+                        title,
+                        18,
+                        payload.estimated_duration_minutes,
+                        payload,
+                    )
+                )
+            )
+        if templates:
+            meals = [
+                TemplateInput.model_validate(
+                    {
+                        k: v
+                        for k, v in t.content.items()
+                        if k in TemplateInput.model_fields
+                        or k
+                        in {"mealType", "estimatedDurationMinutes", "estimatedCostVnd"}
+                    }
+                )
+                for t in templates
+            ]
+            for t, c in zip(templates, meals):
+                hour = {"breakfast": 7, "lunch": 12, "dinner": 20, "snack": 15}[
+                    c.meal_type
+                ]
+                items.append(
+                    MealItem(
+                        **make(
+                            "meal",
+                            t.title,
+                            hour,
+                            c.estimated_duration_minutes,
+                            MealPayload(
+                                template_id=t.id,
+                                meal_type=c.meal_type,
+                                items=[
+                                    FoodPortionOut(
+                                        food_id=i.food_id, servings=float(i.servings)
+                                    )
+                                    for i in c.items
+                                ],
+                            ),
+                        )
+                    )
+                )
+        else:
+            for typ, hour in [("breakfast", 7), ("lunch", 12), ("dinner", 20)]:
+                items.append(
+                    MealItem(
+                        **make(
+                            "meal",
+                            {
+                                "breakfast": "Bữa sáng minh họa",
+                                "lunch": "Bữa trưa minh họa",
+                                "dinner": "Bữa tối minh họa",
+                            }[typ],
+                            hour,
+                            30,
+                            MealPayload(
+                                meal_type=typ,
+                                items=[
+                                    FoodPortionOut(food_id=CHICKEN, servings=1.5),
+                                    FoodPortionOut(food_id=RICE, servings=2),
+                                ],
+                            ),
+                        )
+                    )
+                )
+    # Suggest gaps without claiming that an empty calendar proves availability.
+    # If a day is full, keep an explicitly marked draft for manual correction;
+    # accept still performs strict validation of the complete selected subset.
+    from .repair import Activity, Variant, slot
+
+    begin = aware(datetime.combine(body.week_start, time.min, zone))
+    finish = aware(
+        datetime.combine(body.week_start + timedelta(days=7), time.min, zone)
+    )
+    busy = (
+        planner.planning_context(db, user.id, begin, finish)["busyWindows"]
+        + fitness.planning_windows(db, user.id, begin, finish)
+        + nutrition.planning_windows(db, user.id, begin, finish)
+    )
+    intervals = [
+        (datetime.fromisoformat(w["startAt"]), datetime.fromisoformat(w["endAt"]))
+        for w in busy
+    ]
+    for item in sorted(items, key=lambda i: (i.start_at, i.end_at, str(i.id))):
+        duration = int((item.end_at - item.start_at).total_seconds() / 60)
+        left = aware(datetime.combine(item.day_date, time(6), zone))
+        right = aware(datetime.combine(item.day_date, time(22, 30), zone))
+        v = Variant("keep", duration, 0, {})
+        activity = Activity(
+            str(item.id), item.kind, item.start_at, item.end_at, left, right, True, (v,)
+        )
+        found = slot(activity, v, [(left, right)], intervals)
+        if found is not None:
+            item.start_at = found
+            item.end_at = found + timedelta(minutes=duration)
+        else:
+            item.summary = "Chưa tìm được khoảng trống trong khung giờ đề xuất. Chỉnh mục này trước khi nhận."
+        intervals.append((item.start_at, item.end_at))
+
     return items
 
 
@@ -388,7 +585,7 @@ def export_context(db, user, body, revision, profile, resolved_goals):
             "allergenUnknownMustNotBeSelected": True,
         },
         "exerciseCatalog": fitness.exercise_catalog(db),
-        "foodCatalog": nutrition.food_catalog(db),
+        "foodCatalog": nutrition.food_catalog(db, user.id),
         "outputSchema": {
             "items": [
                 {
@@ -448,14 +645,20 @@ def create_plan(body: PlanCreate, db: DB, user: Current, response: Response):
                 "Mục tiêu tính từ profile vượt 6000 kcal của WeekPlan. Hãy xem lại profile hoặc chỉ định mục tiêu trong khoảng hợp lệ.",
             )
         goals["dailyCalorieTargetKcal"] = target
-    if body.mode == "mock":
-        items = mock_items(db, user, body)
+    if body.mode in {"mock", "weekly"}:
+        items = (
+            weekly_items(db, user, body)
+            if body.mode == "weekly"
+            else mock_items(db, user, body)
+        )
         export_prompt = None
         rationale = (
             "Kế hoạch có sẵn gồm các mục cho thứ Hai, chưa tối ưu cho cả tuần. "
             "Các mục được thêm vào lịch dự kiến sau khi bạn xác nhận. "
             "Chi phí và dữ liệu dị ứng có thể chưa rõ."
         )
+        if body.mode == "weekly":
+            rationale = "Bản nháp đủ bảy ngày, dùng routine/bữa mẫu đã chọn hoặc dữ liệu minh họa. Đây là lịch đề xuất; kcal cả ngày có thể chưa đạt mục tiêu, dị ứng/chi phí chưa đủ không được suy diễn. Kiểm tra từng ngày rồi xác nhận."
     else:
         items = []
         export_prompt = export_context(db, user, body, context.revision, profile, goals)
@@ -463,8 +666,8 @@ def create_plan(body: PlanCreate, db: DB, user: Current, response: Response):
     plan = WeekPlan(
         user_id=user.id,
         week_start=body.week_start,
-        status="draft" if body.mode == "mock" else "awaiting-input",
-        source="mock" if body.mode == "mock" else "byoai-import",
+        status="draft" if body.mode in {"mock", "weekly"} else "awaiting-input",
+        source="mock" if body.mode in {"mock", "weekly"} else "byoai-import",
         goals=goals,
         context_revision=context.revision,
         export_prompt=export_prompt,
@@ -601,6 +804,31 @@ def validate_items(db, user, plan, items, *, accepted=()):
             planner.validate_plan_task(db, user.id, item)
         elif item.kind == "workout":
             fitness.validate_plan_workout(db, item)
+            if item.payload.routine_id:
+                from .reusable import active
+
+                row = active(db, WorkoutRoutine, item.payload.routine_id, user.id)
+                expected = [
+                    {
+                        k: v
+                        for k, v in e.items()
+                        if k not in {"essential", "minimumSets"} and v is not None
+                    }
+                    for e in row.content["exercises"]
+                ]
+                actual = [
+                    e.model_dump(mode="json", by_alias=True, exclude_none=True)
+                    for e in item.payload.exercises
+                ]
+                if (
+                    expected != actual
+                    or row.content["estimatedDurationMinutes"]
+                    != item.payload.estimated_duration_minutes
+                ):
+                    raise Problem(
+                        422,
+                        "Nội dung không khớp routine. Bỏ liên kết routine để tùy chỉnh.",
+                    )
         else:
             seconds = (item.end_at - item.start_at).total_seconds()
             if seconds < 60 or seconds % 60:
@@ -608,6 +836,26 @@ def validate_items(db, user, plan, items, *, accepted=()):
                     422, "Thời lượng bữa dự kiến phải là số phút nguyên dương."
                 )
             nutrition.validate_plan_meal(db, user.id, item.payload.items)
+            if item.payload.template_id:
+                from .reusable import active
+
+                row = active(db, MealTemplate, item.payload.template_id, user.id)
+                actual = [
+                    i.model_dump(mode="json", by_alias=True) for i in item.payload.items
+                ]
+                expected = [
+                    {"foodId": i["foodId"], "servings": float(i["servings"])}
+                    for i in row.content["items"]
+                ]
+                if (
+                    actual != expected
+                    or row.content["mealType"] != item.payload.meal_type
+                    or row.content["estimatedDurationMinutes"] != seconds // 60
+                ):
+                    raise Problem(
+                        422,
+                        "Nội dung không khớp bữa mẫu. Bỏ liên kết mẫu để tùy chỉnh.",
+                    )
     validate_study_limit(
         (*accepted, *items), zone, plan.goals.get("maxStudyHoursPerDay", 4)
     )
@@ -740,6 +988,12 @@ def accept_plan(
                     ]
                 },
             )
+            if item.payload.routine_id:
+                from copy import deepcopy
+
+                session.routine_snapshot = deepcopy(
+                    owned(db, WorkoutRoutine, item.payload.routine_id, user.id).content
+                )
             created = [(session.id, f"/api/v1/workout-sessions/{session.id}")]
         else:
             meal = nutrition.create_planned_meal(
@@ -748,8 +1002,16 @@ def accept_plan(
                 item.title,
                 aware(item.start_at),
                 int((item.end_at - item.start_at).total_seconds() / 60),
-                item.payload.model_dump(mode="json", by_alias=True),
+                item.payload.model_dump(
+                    mode="json", by_alias=True, exclude={"template_id"}
+                ),
             )
+            if item.payload.template_id:
+                from copy import deepcopy
+
+                meal.template_snapshot = deepcopy(
+                    owned(db, MealTemplate, item.payload.template_id, user.id).content
+                )
             created = [(meal.id, f"/api/v1/planned-meals/{meal.id}")]
         refs = [
             CreatedResourceRef(
@@ -814,3 +1076,50 @@ def reject_plan(
     db.flush()
     etag(response, plan)
     return plan_output(plan, plan_items(db, plan.id))
+
+
+@router.patch("/week-plans/{id}/items/{item_id}", response_model=PlanOut)
+def edit_plan_item(
+    id: UUID,
+    item_id: UUID,
+    body: Proposal,
+    db: DB,
+    user: Current,
+    response: Response,
+    if_match: str | None = Header(None, alias="If-Match"),
+):
+    context = lock_context(db, user.id)
+    plan = owned(db, WeekPlan, id, user.id, True)
+    check_version(plan, if_match)
+    if plan.status not in {"draft", "partially_accepted"}:
+        raise Problem(409, "Chỉ sửa phần chưa nhận của bản nháp.")
+    check_context(plan, context)
+    rows = plan_items(db, plan.id)
+    row = next((r for r in rows if r.id == item_id), None)
+    if row is None:
+        raise Problem(404, "Mục không thuộc bản nháp này.")
+    if row.accepted:
+        raise Problem(409, "Mục đã nhận không còn là bản nháp để sửa.")
+    current = plan_output(plan, rows)
+    candidates = [i for i in current.items if not i.accepted and i.id != item_id] + [
+        body
+    ]
+    accepted = [i for i in current.items if i.accepted]
+    if (
+        len({i.day_date for i in [*accepted, *candidates] if i.kind == "workout"})
+        > plan.goals["workoutDaysPerWeek"]
+    ):
+        raise Problem(422, "Số ngày tập vượt mục tiêu.")
+    others = [i for i in candidates if i is not body]
+    if any(body.start_at < i.end_at and body.end_at > i.start_at for i in others):
+        raise Problem(422, "Mục đã sửa trùng mục khác của bản nháp.")
+    validate_items(db, user, plan, [body], accepted=[*accepted, *others])
+    before = snapshot(row)
+    for key in ["kind", "title", "day_date", "start_at", "end_at", "summary"]:
+        setattr(row, key, getattr(body, key))
+    row.payload = body.payload.model_dump(mode="json", by_alias=True, exclude_none=True)
+    touch(plan)
+    db.flush()
+    record_change(db, user.id, "week-plan-item", row, before, snapshot(row))
+    etag(response, plan)
+    return plan_output(plan, rows)

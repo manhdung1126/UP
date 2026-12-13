@@ -1,0 +1,378 @@
+TimeWindow:
+  additionalProperties: false
+  properties:
+    startAt:
+      format: date-time
+      type: string
+    endAt:
+      format: date-time
+      type: string
+  required:
+  - startAt
+  - endAt
+  type: object
+RescueInput:
+  additionalProperties: false
+  properties:
+    activityIds:
+      items:
+        type: string
+      maxItems: 3
+      minItems: 1
+      type: array
+    availability:
+      items:
+        $ref: '#/TimeWindow'
+      maxItems: 12
+      type: array
+    mode:
+      default: preserve_goals
+      enum:
+      - preserve_goals
+      - minimize_changes
+      type: string
+    allowMoveWorkout:
+      default: false
+      type: boolean
+    allowMoveMeal:
+      default: false
+      type: boolean
+    allowNextDay:
+      default: false
+      type: boolean
+    allowShortWorkout:
+      default: false
+      type: boolean
+    allowSkipWorkout:
+      default: false
+      type: boolean
+    allowReplaceMeal:
+      default: false
+      type: boolean
+    mealTemplateIds:
+      items:
+        format: uuid
+        type: string
+      maxItems: 2
+      type: array
+    maxMealCostVnd:
+      default: null
+      anyOf:
+      - maximum: 100000000.0
+        minimum: 0.0
+        type: number
+      - type: string
+      nullable: true
+  required:
+  - activityIds
+  type: object
+AppliedResource:
+  additionalProperties: false
+  properties:
+    resourceUri:
+      type: string
+    version:
+      type: integer
+  required:
+  - resourceUri
+  - version
+  type: object
+ApplyOut:
+  additionalProperties: false
+  properties:
+    proposalId:
+      format: uuid
+      type: string
+    status:
+      type: string
+      enum:
+      - applied
+    optionId:
+      format: uuid
+      type: string
+    changedCount:
+      type: integer
+    resources:
+      items:
+        $ref: '#/AppliedResource'
+      type: array
+    updatedAt:
+      format: date-time
+      type: string
+  required:
+  - proposalId
+  - status
+  - optionId
+  - changedCount
+  - resources
+  - updatedAt
+  type: object
+Change:
+  additionalProperties: false
+  properties:
+    kind:
+      enum:
+      - workout
+      - meal
+      type: string
+    resourceId:
+      format: uuid
+      type: string
+    resourceUri:
+      type: string
+    version:
+      type: integer
+    variant:
+      type: string
+    templateId:
+      default: null
+      format: uuid
+      type: string
+      nullable: true
+    before:
+      $ref: '#/ScheduledState'
+    after:
+      $ref: '#/ScheduledState'
+  required:
+  - kind
+  - resourceId
+  - resourceUri
+  - version
+  - variant
+  - before
+  - after
+  type: object
+FoodPortionOut:
+  additionalProperties: false
+  properties:
+    foodId:
+      format: uuid
+      type: string
+    servings:
+      maximum: 50
+      minimum: 0.1
+      type: number
+  required:
+  - foodId
+  - servings
+  type: object
+MealContent:
+  additionalProperties: false
+  properties:
+    mealType:
+      enum:
+      - breakfast
+      - lunch
+      - dinner
+      - snack
+      type: string
+    items:
+      items:
+        $ref: '#/FoodPortionOut'
+      maxItems: 30
+      minItems: 1
+      type: array
+  required:
+  - mealType
+  - items
+  type: object
+Option:
+  additionalProperties: false
+  properties:
+    id:
+      format: uuid
+      type: string
+    title:
+      type: string
+    goalPenalty:
+      type: integer
+    changedBlocks:
+      type: integer
+    shiftMinutes:
+      type: number
+    actions:
+      items:
+        $ref: '#/Change'
+      maxItems: 3
+      minItems: 1
+      type: array
+    warnings:
+      items:
+        type: string
+      type: array
+  required:
+  - id
+  - title
+  - goalPenalty
+  - changedBlocks
+  - shiftMinutes
+  - actions
+  - warnings
+  type: object
+PlannedWorkoutContent:
+  additionalProperties: false
+  properties:
+    exercises:
+      items:
+        $ref: '#/PlannedWorkoutExercise'
+      minItems: 1
+      type: array
+  required:
+  - exercises
+  type: object
+PlannedWorkoutExercise:
+  additionalProperties: false
+  properties:
+    exerciseId:
+      format: uuid
+      type: string
+    sets:
+      minimum: 1
+      type: integer
+    reps:
+      minimum: 1
+      type: integer
+    weightKg:
+      default: null
+      minimum: 0
+      type: number
+      nullable: true
+  required:
+  - exerciseId
+  - sets
+  - reps
+  type: object
+ProposalOut:
+  additionalProperties: false
+  properties:
+    id:
+      format: uuid
+      type: string
+    status:
+      enum:
+      - draft
+      - applied
+      - rejected
+      type: string
+    contextRevision:
+      type: integer
+    expiresAt:
+      format: date-time
+      type: string
+    options:
+      items:
+        $ref: '#/Option'
+      type: array
+    result:
+      $ref: '#/ApplyOut'
+      nullable: true
+    version:
+      type: integer
+    createdAt:
+      format: date-time
+      type: string
+    updatedAt:
+      format: date-time
+      type: string
+  required:
+  - id
+  - status
+  - contextRevision
+  - expiresAt
+  - options
+  - result
+  - version
+  - createdAt
+  - updatedAt
+  type: object
+ScheduledState:
+  additionalProperties: false
+  properties:
+    title:
+      type: string
+    status:
+      enum:
+      - planned
+      - skipped
+      type: string
+    startAt:
+      format: date-time
+      type: string
+    endAt:
+      format: date-time
+      type: string
+    estimatedDurationMinutes:
+      minimum: 1
+      type: integer
+    workoutContent:
+      default: null
+      $ref: '#/PlannedWorkoutContent'
+      nullable: true
+    mealContent:
+      default: null
+      $ref: '#/MealContent'
+      nullable: true
+    estimatedCostVnd:
+      default: null
+      type: number
+      nullable: true
+    totalCaloriesKcal:
+      default: null
+      type: integer
+      nullable: true
+    totalProteinG:
+      default: null
+      type: number
+      nullable: true
+    totalCarbsG:
+      default: null
+      type: number
+      nullable: true
+    totalFatG:
+      default: null
+      type: number
+      nullable: true
+  required:
+  - title
+  - status
+  - startAt
+  - endAt
+  - estimatedDurationMinutes
+  type: object
+RescueOut:
+  additionalProperties: false
+  properties:
+    status:
+      enum:
+      - ready
+      - needs_context
+      - no_solution
+      - no_changes
+      type: string
+    reason:
+      type: string
+    proposal:
+      $ref: '#/ProposalOut'
+      nullable: true
+    placementsTried:
+      type: integer
+    missingContext:
+      items:
+        type: string
+      type: array
+  required:
+  - status
+  - reason
+  - proposal
+  - placementsTried
+  - missingContext
+  type: object
+ApplyInput:
+  additionalProperties: false
+  properties:
+    optionId:
+      format: uuid
+      type: string
+  required:
+  - optionId
+  type: object

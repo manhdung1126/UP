@@ -1,0 +1,56 @@
+{
+  "machine": "macOS-12.7.4-x86_64-i386-64bit-Mach-O",
+  "python": "3.13.12",
+  "clientConcurrency": 1,
+  "apiWorkers": 1,
+  "pureEngine": {
+    "selective": {
+      "samples": 47709,
+      "p50Ms": 0.081,
+      "p95Ms": 0.18,
+      "elapsedSeconds": 5.017,
+      "casesFound": [
+        true,
+        true,
+        false
+      ]
+    },
+    "full": {
+      "samples": 44331,
+      "p50Ms": 0.089,
+      "p95Ms": 0.19,
+      "elapsedSeconds": 5.017,
+      "casesFound": [
+        true,
+        true,
+        false
+      ]
+    },
+    "hybrid": {
+      "samples": 24048,
+      "p50Ms": 0.162,
+      "p95Ms": 0.446,
+      "elapsedSeconds": 5.01,
+      "casesFound": [
+        true,
+        true,
+        false
+      ]
+    }
+  },
+  "http": {
+    "generate": {
+      "samples": 10,
+      "p50Ms": 34.447,
+      "p95Ms": 45.635
+    },
+    "apply": {
+      "samples": 10,
+      "p50Ms": 32.907,
+      "p95Ms": 49.714
+    },
+    "fixtureAndWarmupIncludedElapsedSeconds": 6.194,
+    "unexpectedErrors": 0
+  },
+  "limits": "Three tiny pure fixtures, repeated for 5 seconds per baseline; ten independent HTTP samples after one warmup. No production capacity or historical 61/240-case reproduction claim."
+}

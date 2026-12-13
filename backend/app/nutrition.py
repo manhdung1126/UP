@@ -88,7 +88,11 @@ def planning_profile(db, user_id):
     }
 
 
-def food_catalog(db):
+def available_foods(user_id):
+    return Food.user_id.is_(None) | (Food.user_id == user_id)
+
+
+def food_catalog(db, user_id=None):
     return [
         {
             "foodId": str(f.id),
@@ -96,7 +100,9 @@ def food_catalog(db):
             "servingUnit": f.serving_unit,
             "allergenDataKnown": f.allergen_data_known,
         }
-        for f in db.scalars(select(Food).order_by(Food.id))
+        for f in db.scalars(
+            select(Food).where(available_foods(user_id)).order_by(Food.id)
+        )
     ]
 
 
@@ -122,7 +128,9 @@ def planning_windows(db, user_id, start, end):
 
 def validate_plan_meal(db, user_id, portions):
     ids = {UUID(str(i.food_id)) for i in portions}
-    foods = db.scalars(select(Food).where(Food.id.in_(ids))).all()
+    foods = db.scalars(
+        select(Food).where(Food.id.in_(ids), available_foods(user_id))
+    ).all()
     if {f.id for f in foods} != ids:
         raise Problem(422, "foodId không tồn tại trong thư viện.")
     profile = planning_profile(db, user_id)
@@ -384,7 +392,7 @@ def list_foods(
     ),
 ):
     page, size = page_query(page, size)
-    query = select(Food)
+    query = select(Food).where(available_foods(user.id))
     if q:
         query = query.where(Food.name.ilike(f"%{q}%"))
     if exclude_allergen:
@@ -447,7 +455,9 @@ def create_meal(body: MealCreate, db: DB, user: Current, response: Response):
     foods = {
         f.id: f
         for f in db.scalars(
-            select(Food).where(Food.id.in_([i.food_id for i in body.items]))
+            select(Food).where(
+                Food.id.in_([i.food_id for i in body.items]), available_foods(user.id)
+            )
         )
     }
     if any(i.food_id not in foods for i in body.items):
@@ -545,7 +555,12 @@ def correct_meal(
     if any(i.item_id and existing[i.item_id].food_id != i.food_id for i in body.items):
         raise Problem(422, "Đổi thực phẩm bằng cách bỏ món cũ và thêm món mới.")
     new_ids = {i.food_id for i in body.items if i.item_id is None}
-    foods = {f.id: f for f in db.scalars(select(Food).where(Food.id.in_(new_ids)))}
+    foods = {
+        f.id: f
+        for f in db.scalars(
+            select(Food).where(Food.id.in_(new_ids), available_foods(user.id))
+        )
+    }
     if new_ids != set(foods):
         raise Problem(422, "foodId không tồn tại trong thư viện.")
     before = meal_snapshot(db, meal)
@@ -690,3 +705,162 @@ def get_targets(db: DB, user: Current):
     if profile is None:
         raise Problem(404, "Cần tạo hồ sơ dinh dưỡng trước khi tính mục tiêu.")
     return nutrition_targets(profile)
+
+
+def rescue_snapshot(db, user_id, resource_id):
+    meal = owned(db, PlannedMeal, resource_id, user_id)
+    policy = meal.template_snapshot
+    if policy:
+        totals = {
+            k: policy[k]
+            for k in ["totalCaloriesKcal", "totalProteinG", "totalCarbsG", "totalFatG"]
+        }
+    else:
+        ids = {UUID(i["foodId"]) for i in meal.snapshot["items"]}
+        foods = {
+            f.id: f
+            for f in db.scalars(
+                select(Food).where(Food.id.in_(ids), available_foods(user_id))
+            )
+        }
+        if set(foods) != ids:
+            raise Problem(422, "Thiếu dữ liệu thực phẩm của bữa dự kiến.")
+        raw = {
+            n: sum(
+                (
+                    Decimal(getattr(foods[UUID(i["foodId"])], n))
+                    * Decimal(str(i["servings"]))
+                    for i in meal.snapshot["items"]
+                ),
+                Decimal(0),
+            )
+            for n in ["calories_kcal", "protein_g", "carbs_g", "fat_g"]
+        }
+        totals = {
+            "totalCaloriesKcal": round_int_half_up(raw["calories_kcal"]),
+            "totalProteinG": float(raw["protein_g"]),
+            "totalCarbsG": float(raw["carbs_g"]),
+            "totalFatG": float(raw["fat_g"]),
+        }
+    return {
+        "totals": totals,
+        "id": str(meal.id),
+        "kind": "meal",
+        "version": meal.version,
+        "title": meal.title,
+        "status": meal.status,
+        "startAt": aware(meal.scheduled_at).isoformat(),
+        "estimatedDurationMinutes": meal.estimated_duration_minutes,
+        "content": deepcopy(meal.snapshot),
+        "policy": deepcopy(meal.template_snapshot),
+    }
+
+
+def rescue_variants(db, user_id, snapshot, templates, allow_replace, max_cost):
+    from .repair import Variant
+    from .reusable import TemplateInput
+
+    policy = snapshot["policy"]
+    cost = policy.get("estimatedCostVnd") if policy else None
+    result = []
+    keep_valid = True
+    if has_planning_profile(db, user_id):
+        try:
+            validate_plan_meal(
+                db,
+                user_id,
+                [MealItemInput.model_validate(i) for i in snapshot["content"]["items"]],
+            )
+        except Problem:
+            keep_valid = False
+    if keep_valid and (
+        max_cost is None or cost is not None and Decimal(str(cost)) <= max_cost
+    ):
+        result.append(
+            Variant(
+                "keep",
+                snapshot["estimatedDurationMinutes"],
+                0,
+                {"content": deepcopy(snapshot["content"]), "cost": cost},
+            )
+        )
+    if allow_replace and has_planning_profile(db, user_id):
+        for template_id, content in templates.items():
+            body = TemplateInput.model_validate(
+                {
+                    k: v
+                    for k, v in content.items()
+                    if k
+                    in {
+                        "title",
+                        "mealType",
+                        "estimatedDurationMinutes",
+                        "estimatedCostVnd",
+                        "items",
+                    }
+                }
+            )
+            if body.meal_type != snapshot["content"]["mealType"]:
+                continue
+            if max_cost is not None and (
+                body.estimated_cost_vnd is None or body.estimated_cost_vnd > max_cost
+            ):
+                continue
+            try:
+                validate_plan_meal(db, user_id, body.items)
+            except Problem:
+                continue
+            result.append(
+                Variant(
+                    "template:" + template_id,
+                    body.estimated_duration_minutes,
+                    1,
+                    {
+                        "content": {
+                            "mealType": body.meal_type,
+                            "items": [
+                                {
+                                    "foodId": str(i.food_id),
+                                    "servings": float(i.servings),
+                                }
+                                for i in body.items
+                            ],
+                        },
+                        "cost": float(body.estimated_cost_vnd)
+                        if body.estimated_cost_vnd is not None
+                        else None,
+                        "title": body.title,
+                        "templateId": template_id,
+                        "totals": {
+                            k: content[k]
+                            for k in [
+                                "totalCaloriesKcal",
+                                "totalProteinG",
+                                "totalCarbsG",
+                                "totalFatG",
+                            ]
+                        },
+                    },
+                )
+            )
+            if len(result) == 3:
+                break
+    return tuple(result)
+
+
+def apply_rescue(db, user_id, resource_id, version, after, template_snapshot=None):
+    meal = owned(db, PlannedMeal, resource_id, user_id, True)
+    if meal.version != version or meal.status != "planned":
+        raise Problem(409, "Bữa ăn không còn ở phiên bản dự kiến.")
+    before = snapshot(meal)
+    if template_snapshot is not None:
+        validate_plan_meal(db, user_id, after.meal_content.items)
+        meal.template_snapshot = deepcopy(template_snapshot)
+    meal.scheduled_at = after.start_at
+    meal.estimated_duration_minutes = after.estimated_duration_minutes
+    meal.title = after.title
+    meal.snapshot = after.meal_content.model_dump(mode="json", by_alias=True)
+    touch(meal)
+    db.flush()
+    record_change(db, user_id, "planned-meal", meal, before, snapshot(meal))
+    return meal

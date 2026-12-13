@@ -1,6 +1,36 @@
 # Hiếu: nutrition (foods, meal-logs, nutrition-profile, targets) và week-plans (luồng demo trọng tâm UC5 theo hướng BYOAI).
 # Khóa là đường dẫn; openapi.yaml tham chiếu bằng JSON pointer.
 /foods:
+  post:
+    tags:
+    - library
+    summary: Create Food
+    operationId: connectedPostFoods
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/connected.yaml#/FoodInput
+    responses:
+      '201':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/nutrition.yaml#/Food
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
   get:
     tags: [foods]
     operationId: listFoods
