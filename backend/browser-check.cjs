@@ -199,6 +199,7 @@ let browser;
   await waitText('#meal-list', '248 kcal');
   checks.push('Meal editor changes portions and notes; server recomputes kcal and keeps historical item snapshots.');
   await open('weekplan');
+  await page.locator('#plan-form [name=mode]').selectOption('mock');
   await formFill('plan-form', { weekStart: '2026-12-07', focus: 'Hoàn thành bản demo UI, giữ thói quen tập luyện.' }); await submit('plan-form');
   await waitText('#plan-detail .badge', 'Kế hoạch có sẵn');
   let planId = await page.locator('#plan-id').inputValue();

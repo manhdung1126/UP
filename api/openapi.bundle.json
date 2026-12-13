@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "UP API",
-    "version": "1.4.0-ux",
-    "description": "API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.\n\nQuy ước chung (xem `docs` của dự án):\n- Lỗi dùng RFC 7807 (`application/problem+json`).\n- Danh sách dùng `page`, `size`, `sort`; trả `items`, `page`, `size`, `total`.\n- Cập nhật dùng `ETag` ở GET và `If-Match` ở PATCH/PUT.\n- Xác thực bằng JWT Bearer. Tài nguyên của người khác trả 404.\n- Phiên bản nằm trong đường dẫn (`/api/v1`).\n\nHợp đồng viết tay là nguồn sự thật; OpenAPI do FastAPI sinh phải được đối chiếu\n(lỗi RFC 7807, alias camelCase, mã HTTP, ETag, security).\n\nCấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,\nphần dùng chung trong `components.yaml`.\n\nCourse Core có 32 operation; G01 thêm GET timeline, tổng 33 operation; UX thêm 9 operation, tổng 42 operation triển khai.\nBody JSON tối đa 256 KiB; nhận kế hoạch dùng If-Match và Idempotency-Key.\nSố operation trong spec không chứng minh tiến độ runtime.\n"
+    "version": "1.6.0-rescue",
+    "description": "API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.\n\nQuy ước chung (xem `docs` của dự án):\n- Lỗi dùng RFC 7807 (`application/problem+json`).\n- Danh sách dùng `page`, `size`, `sort`; trả `items`, `page`, `size`, `total`.\n- Cập nhật dùng `ETag` ở GET và `If-Match` ở PATCH/PUT.\n- Xác thực bằng JWT Bearer. Tài nguyên của người khác trả 404.\n- Phiên bản nằm trong đường dẫn (`/api/v1`).\n\nHợp đồng viết tay là nguồn sự thật; OpenAPI do FastAPI sinh phải được đối chiếu\n(lỗi RFC 7807, alias camelCase, mã HTTP, ETag, security).\n\nCấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,\nphần dùng chung trong `components.yaml`.\n\nCourse Core có 32 operation; G01 thêm GET timeline, tổng 33 operation; UX thêm 9 operation, tổng 42 operation ở UX; Connected bổ sung 16, tổng 58 operation Connected; Rescue thêm 4, tổng 62 operation triển khai.\nBody JSON tối đa 256 KiB; nhận kế hoạch dùng If-Match và Idempotency-Key.\nSố operation trong spec không chứng minh tiến độ runtime.\n"
   },
   "servers": [
     {
@@ -68,6 +68,14 @@
     {
       "name": "planned-meals",
       "description": "Bữa ăn dự kiến; tách biệt nhật ký đã ăn"
+    },
+    {
+      "name": "library",
+      "description": "Thư viện cá nhân và tái sử dụng dữ liệu."
+    },
+    {
+      "name": "rescue",
+      "description": "Điều chỉnh lịch có xem trước và xác nhận."
     }
   ],
   "paths": {
@@ -1417,6 +1425,53 @@
       }
     },
     "/foods": {
+      "post": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Create Food",
+        "operationId": "connectedPostFoods",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoodInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Food"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      },
       "get": {
         "tags": [
           "foods"
@@ -2656,6 +2711,1286 @@
             "$ref": "#/components/responses/PreconditionRequired"
           }
         }
+      }
+    },
+    "/week-plans/{id}/items/{item_id}": {
+      "patch": {
+        "tags": [
+          "week-plans"
+        ],
+        "summary": "Edit Plan Item",
+        "operationId": "connectedPatchWeekPlansIdItemsItem_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekPlanProposalItem"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekPlan"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      }
+    },
+    "/nutrition-summary": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Daily Summary",
+        "operationId": "connectedGetNutritionSummary",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaySummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      }
+    },
+    "/workout-routines": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "List Routines",
+        "operationId": "connectedGetWorkoutRoutines",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutineList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      },
+      "post": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Create Routine",
+        "operationId": "connectedPostWorkoutRoutines",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutineInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutineOut"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Location": {
+                "description": "URI của tài nguyên đã tạo.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      }
+    },
+    "/workout-routines/{id}": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Get Routine",
+        "operationId": "connectedGetWorkoutRoutinesId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutineOut"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      },
+      "put": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Update Routine",
+        "operationId": "connectedPutWorkoutRoutinesId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutineInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutineOut"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      },
+      "delete": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Delete Routine",
+        "operationId": "connectedDeleteWorkoutRoutinesId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      }
+    },
+    "/workout-routines/{id}:schedule": {
+      "post": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Schedule Routine",
+        "operationId": "connectedPostWorkoutRoutinesIdSchedule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutSession"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Location": {
+                "description": "URI của tài nguyên đã tạo.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      }
+    },
+    "/meal-templates": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "List Templates",
+        "operationId": "connectedGetMealTemplates",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      },
+      "post": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Create Template",
+        "operationId": "connectedPostMealTemplates",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateOut"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Location": {
+                "description": "URI của tài nguyên đã tạo.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      }
+    },
+    "/meal-templates/{id}": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Get Template",
+        "operationId": "connectedGetMealTemplatesId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateOut"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      },
+      "put": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Update Template",
+        "operationId": "connectedPutMealTemplatesId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateOut"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      },
+      "delete": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Delete Template",
+        "operationId": "connectedDeleteMealTemplatesId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      }
+    },
+    "/meal-templates/{id}:schedule": {
+      "post": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Schedule Template",
+        "operationId": "connectedPostMealTemplatesIdSchedule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannedMeal"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Location": {
+                "description": "URI của tài nguyên đã tạo.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      }
+    },
+    "/exercises/{id}/last-set": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Last Set",
+        "operationId": "connectedGetExercisesIdLastSet",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LastSetOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến."
+      }
+    },
+    "/rescue-proposals": {
+      "post": {
+        "tags": [
+          "rescue"
+        ],
+        "summary": "Create Rescue",
+        "operationId": "createRescueProposal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescueInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RescueOut"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RescueOut"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Location": {
+                "description": "URI của tài nguyên đã tạo.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tối đa 3 hoạt động × 3 biến thể × 2 lượt = 54 lượt xếp. Snapshot nhất quán, nhả context lock trước tìm kiếm; option lưu bất biến. Apply kiểm owner/version/revision/expiry/time, atomic nhiều domain và exact replay. Không tạo actual hoặc tự nới ràng buộc."
+      }
+    },
+    "/rescue-proposals/{id}": {
+      "get": {
+        "tags": [
+          "rescue"
+        ],
+        "summary": "Get Rescue",
+        "operationId": "getRescueProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalOut"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tối đa 3 hoạt động × 3 biến thể × 2 lượt = 54 lượt xếp. Snapshot nhất quán, nhả context lock trước tìm kiếm; option lưu bất biến. Apply kiểm owner/version/revision/expiry/time, atomic nhiều domain và exact replay. Không tạo actual hoặc tự nới ràng buộc."
+      }
+    },
+    "/rescue-proposals/{id}:apply": {
+      "post": {
+        "tags": [
+          "rescue"
+        ],
+        "summary": "Apply Rescue",
+        "operationId": "applyRescueProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyOut"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tối đa 3 hoạt động × 3 biến thể × 2 lượt = 54 lượt xếp. Snapshot nhất quán, nhả context lock trước tìm kiếm; option lưu bất biến. Apply kiểm owner/version/revision/expiry/time, atomic nhiều domain và exact replay. Không tạo actual hoặc tự nới ràng buộc."
+      }
+    },
+    "/rescue-proposals/{id}:reject": {
+      "post": {
+        "tags": [
+          "rescue"
+        ],
+        "summary": "Reject Rescue",
+        "operationId": "rejectRescueProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalOut"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Tối đa 3 hoạt động × 3 biến thể × 2 lượt = 54 lượt xếp. Snapshot nhất quán, nhả context lock trước tìm kiếm; option lưu bất biến. Apply kiểm owner/version/revision/expiry/time, atomic nhiều domain và exact replay. Không tạo actual hoặc tự nới ràng buộc."
       }
     }
   },
@@ -3936,6 +5271,101 @@
           }
         ]
       },
+      "FoodInput": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "servingSize": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 10000,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "servingUnit": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "caloriesKcal": {
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "proteinG": {
+            "anyOf": [
+              {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "carbsG": {
+            "anyOf": [
+              {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "fatG": {
+            "anyOf": [
+              {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "allergens": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "allergenDataKnown": {
+            "default": false,
+            "type": "boolean"
+          },
+          "source": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "servingSize",
+          "servingUnit",
+          "caloriesKcal",
+          "proteinG",
+          "carbsG",
+          "fatG",
+          "source"
+        ],
+        "type": "object"
+      },
       "MealLogItem": {
         "type": "object",
         "description": "Snapshot món đã ăn tại thời điểm ghi: tên, khẩu phần chuẩn, kcal và macro. Lịch sử tính từ snapshot, không truy lại Food hiện tại. DB giữ kcal chưa làm tròn; response item half-up integer, tổng bữa cộng raw rồi half-up một lần.",
@@ -4588,10 +6018,24 @@
             "type": "string",
             "enum": [
               "mock",
+              "weekly",
               "byoai-export"
             ],
             "default": "mock",
             "description": "mock lưu đồng bộ draft có nhãn mock và UUID catalog hợp lệ. byoai-export lưu awaiting-input kèm prompt đã giảm dữ liệu cá nhân. Cả hai trả 201, không có job pending giả và không sinh cam kết domain."
+          },
+          "routineId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "mealTemplateIds": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           "goals": {
             "$ref": "#/components/schemas/WeekPlanGoals"
@@ -4697,6 +6141,11 @@
           "exercises"
         ],
         "properties": {
+          "routineId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
           "estimatedDurationMinutes": {
             "type": "integer",
             "minimum": 1
@@ -4744,6 +6193,11 @@
           "items"
         ],
         "properties": {
+          "templateId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
           "mealType": {
             "type": "string",
             "enum": [
@@ -5238,6 +6692,984 @@
             }
           }
         }
+      },
+      "DaySummary": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "mealCount": {
+            "type": "integer"
+          },
+          "totalCaloriesKcal": {
+            "type": "integer"
+          },
+          "totalProteinG": {
+            "type": "number"
+          },
+          "totalCarbsG": {
+            "type": "number"
+          },
+          "totalFatG": {
+            "type": "number"
+          },
+          "targetCaloriesKcal": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "date",
+          "timezone",
+          "mealCount",
+          "totalCaloriesKcal",
+          "totalProteinG",
+          "totalCarbsG",
+          "totalFatG",
+          "targetCaloriesKcal"
+        ],
+        "type": "object"
+      },
+      "RoutineExercise": {
+        "additionalProperties": false,
+        "properties": {
+          "exerciseId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "sets": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "reps": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "weightKg": {
+            "default": null,
+            "minimum": 0,
+            "type": "number",
+            "nullable": true
+          },
+          "essential": {
+            "default": true,
+            "type": "boolean"
+          },
+          "minimumSets": {
+            "default": 1,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "exerciseId",
+          "sets",
+          "reps"
+        ],
+        "type": "object"
+      },
+      "RoutineOut": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "estimatedDurationMinutes": {
+            "maximum": 240,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "shortDurationMinutes": {
+            "default": null,
+            "maximum": 240,
+            "minimum": 1,
+            "type": "integer",
+            "nullable": true
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/RoutineExercise"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "estimatedDurationMinutes",
+          "exercises",
+          "id",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "RoutineList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RoutineOut"
+            },
+            "type": "array"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "type": "object"
+      },
+      "RoutineInput": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "estimatedDurationMinutes": {
+            "maximum": 240,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "shortDurationMinutes": {
+            "default": null,
+            "maximum": 240,
+            "minimum": 1,
+            "type": "integer",
+            "nullable": true
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/RoutineExercise"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "title",
+          "estimatedDurationMinutes",
+          "exercises"
+        ],
+        "type": "object"
+      },
+      "ScheduleInput": {
+        "additionalProperties": false,
+        "properties": {
+          "scheduledAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scheduledAt"
+        ],
+        "type": "object"
+      },
+      "MealItemInput": {
+        "additionalProperties": false,
+        "properties": {
+          "foodId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "servings": {
+            "anyOf": [
+              {
+                "maximum": 50,
+                "minimum": 0.1,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "foodId",
+          "servings"
+        ],
+        "type": "object"
+      },
+      "TemplateOut": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "mealType": {
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "type": "string"
+          },
+          "estimatedDurationMinutes": {
+            "maximum": 180,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "estimatedCostVnd": {
+            "default": null,
+            "anyOf": [
+              {
+                "maximum": 100000000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "nullable": true
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MealItemInput"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "totalCaloriesKcal": {
+            "type": "integer"
+          },
+          "totalProteinG": {
+            "type": "number"
+          },
+          "totalCarbsG": {
+            "type": "number"
+          },
+          "totalFatG": {
+            "type": "number"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "mealType",
+          "estimatedDurationMinutes",
+          "items",
+          "id",
+          "version",
+          "totalCaloriesKcal",
+          "totalProteinG",
+          "totalCarbsG",
+          "totalFatG",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "TemplateList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateOut"
+            },
+            "type": "array"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "type": "object"
+      },
+      "TemplateInput": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "mealType": {
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "type": "string"
+          },
+          "estimatedDurationMinutes": {
+            "maximum": 180,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "estimatedCostVnd": {
+            "default": null,
+            "anyOf": [
+              {
+                "maximum": 100000000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "nullable": true
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MealItemInput"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "title",
+          "mealType",
+          "estimatedDurationMinutes",
+          "items"
+        ],
+        "type": "object"
+      },
+      "SetOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "sessionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "exerciseId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "setNumber": {
+            "type": "integer"
+          },
+          "reps": {
+            "type": "integer"
+          },
+          "weightKg": {
+            "type": "number"
+          },
+          "rpe": {
+            "type": "number",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sessionId",
+          "exerciseId",
+          "setNumber",
+          "reps",
+          "weightKg",
+          "rpe",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "LastSetOut": {
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/SetOut",
+            "nullable": true
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "type": "object"
+      },
+      "TimeWindow": {
+        "additionalProperties": false,
+        "properties": {
+          "startAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt"
+        ],
+        "type": "object"
+      },
+      "RescueInput": {
+        "additionalProperties": false,
+        "properties": {
+          "activityIds": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
+          },
+          "availability": {
+            "items": {
+              "$ref": "#/components/schemas/TimeWindow"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "mode": {
+            "default": "preserve_goals",
+            "enum": [
+              "preserve_goals",
+              "minimize_changes"
+            ],
+            "type": "string"
+          },
+          "allowMoveWorkout": {
+            "default": false,
+            "type": "boolean"
+          },
+          "allowMoveMeal": {
+            "default": false,
+            "type": "boolean"
+          },
+          "allowNextDay": {
+            "default": false,
+            "type": "boolean"
+          },
+          "allowShortWorkout": {
+            "default": false,
+            "type": "boolean"
+          },
+          "allowSkipWorkout": {
+            "default": false,
+            "type": "boolean"
+          },
+          "allowReplaceMeal": {
+            "default": false,
+            "type": "boolean"
+          },
+          "mealTemplateIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "maxMealCostVnd": {
+            "default": null,
+            "anyOf": [
+              {
+                "maximum": 100000000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "activityIds"
+        ],
+        "type": "object"
+      },
+      "rescue_PlannedWorkoutExercise": {
+        "additionalProperties": false,
+        "properties": {
+          "exerciseId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "sets": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "reps": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "weightKg": {
+            "default": null,
+            "minimum": 0,
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "exerciseId",
+          "sets",
+          "reps"
+        ],
+        "type": "object"
+      },
+      "PlannedWorkoutContent": {
+        "additionalProperties": false,
+        "properties": {
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/rescue_PlannedWorkoutExercise"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "exercises"
+        ],
+        "type": "object"
+      },
+      "FoodPortionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "foodId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "servings": {
+            "maximum": 50,
+            "minimum": 0.1,
+            "type": "number"
+          }
+        },
+        "required": [
+          "foodId",
+          "servings"
+        ],
+        "type": "object"
+      },
+      "MealContent": {
+        "additionalProperties": false,
+        "properties": {
+          "mealType": {
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FoodPortionOut"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "mealType",
+          "items"
+        ],
+        "type": "object"
+      },
+      "ScheduledState": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "skipped"
+            ],
+            "type": "string"
+          },
+          "startAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "estimatedDurationMinutes": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "workoutContent": {
+            "default": null,
+            "$ref": "#/components/schemas/PlannedWorkoutContent",
+            "nullable": true
+          },
+          "mealContent": {
+            "default": null,
+            "$ref": "#/components/schemas/MealContent",
+            "nullable": true
+          },
+          "estimatedCostVnd": {
+            "default": null,
+            "type": "number",
+            "nullable": true
+          },
+          "totalCaloriesKcal": {
+            "default": null,
+            "type": "integer",
+            "nullable": true
+          },
+          "totalProteinG": {
+            "default": null,
+            "type": "number",
+            "nullable": true
+          },
+          "totalCarbsG": {
+            "default": null,
+            "type": "number",
+            "nullable": true
+          },
+          "totalFatG": {
+            "default": null,
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "title",
+          "status",
+          "startAt",
+          "endAt",
+          "estimatedDurationMinutes"
+        ],
+        "type": "object"
+      },
+      "Change": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "workout",
+              "meal"
+            ],
+            "type": "string"
+          },
+          "resourceId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "resourceUri": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "templateId": {
+            "default": null,
+            "format": "uuid",
+            "type": "string",
+            "nullable": true
+          },
+          "before": {
+            "$ref": "#/components/schemas/ScheduledState"
+          },
+          "after": {
+            "$ref": "#/components/schemas/ScheduledState"
+          }
+        },
+        "required": [
+          "kind",
+          "resourceId",
+          "resourceUri",
+          "version",
+          "variant",
+          "before",
+          "after"
+        ],
+        "type": "object"
+      },
+      "Option": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "goalPenalty": {
+            "type": "integer"
+          },
+          "changedBlocks": {
+            "type": "integer"
+          },
+          "shiftMinutes": {
+            "type": "number"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "goalPenalty",
+          "changedBlocks",
+          "shiftMinutes",
+          "actions",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "AppliedResource": {
+        "additionalProperties": false,
+        "properties": {
+          "resourceUri": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "resourceUri",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ApplyOut": {
+        "additionalProperties": false,
+        "properties": {
+          "proposalId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "applied"
+            ]
+          },
+          "optionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "changedCount": {
+            "type": "integer"
+          },
+          "resources": {
+            "items": {
+              "$ref": "#/components/schemas/AppliedResource"
+            },
+            "type": "array"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposalId",
+          "status",
+          "optionId",
+          "changedCount",
+          "resources",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "ProposalOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "applied",
+              "rejected"
+            ],
+            "type": "string"
+          },
+          "contextRevision": {
+            "type": "integer"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "type": "array"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ApplyOut",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "contextRevision",
+          "expiresAt",
+          "options",
+          "result",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "RescueOut": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ready",
+              "needs_context",
+              "no_solution",
+              "no_changes"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "proposal": {
+            "$ref": "#/components/schemas/ProposalOut",
+            "nullable": true
+          },
+          "placementsTried": {
+            "type": "integer"
+          },
+          "missingContext": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "proposal",
+          "placementsTried",
+          "missingContext"
+        ],
+        "type": "object"
+      },
+      "ApplyInput": {
+        "additionalProperties": false,
+        "properties": {
+          "optionId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "optionId"
+        ],
+        "type": "object"
       }
     },
     "responses": {

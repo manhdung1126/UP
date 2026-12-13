@@ -30,7 +30,7 @@ def record_change(db, user_id, kind, record, before, after):
             user_id=user_id,
             resource_type=kind,
             resource_id=record.id,
-            operation="delete" if record.deleted_at else "update",
+            operation="delete" if getattr(record, "deleted_at", None) else "update",
             before=before,
             after=after,
         )

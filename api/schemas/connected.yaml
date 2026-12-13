@@ -1,0 +1,402 @@
+RoutineExercise:
+  additionalProperties: false
+  properties:
+    exerciseId:
+      format: uuid
+      type: string
+    sets:
+      minimum: 1
+      type: integer
+    reps:
+      minimum: 1
+      type: integer
+    weightKg:
+      default: null
+      minimum: 0
+      type: number
+      nullable: true
+    essential:
+      default: true
+      type: boolean
+    minimumSets:
+      default: 1
+      maximum: 50
+      minimum: 1
+      type: integer
+  required:
+  - exerciseId
+  - sets
+  - reps
+  type: object
+RoutineInput:
+  additionalProperties: false
+  properties:
+    title:
+      maxLength: 120
+      minLength: 1
+      type: string
+    estimatedDurationMinutes:
+      maximum: 240
+      minimum: 1
+      type: integer
+    shortDurationMinutes:
+      default: null
+      maximum: 240
+      minimum: 1
+      type: integer
+      nullable: true
+    exercises:
+      items:
+        $ref: '#/RoutineExercise'
+      maxItems: 30
+      minItems: 1
+      type: array
+  required:
+  - title
+  - estimatedDurationMinutes
+  - exercises
+  type: object
+RoutineOut:
+  additionalProperties: false
+  properties:
+    title:
+      maxLength: 120
+      minLength: 1
+      type: string
+    estimatedDurationMinutes:
+      maximum: 240
+      minimum: 1
+      type: integer
+    shortDurationMinutes:
+      default: null
+      maximum: 240
+      minimum: 1
+      type: integer
+      nullable: true
+    exercises:
+      items:
+        $ref: '#/RoutineExercise'
+      maxItems: 30
+      minItems: 1
+      type: array
+    id:
+      format: uuid
+      type: string
+    version:
+      type: integer
+    createdAt:
+      format: date-time
+      type: string
+    updatedAt:
+      format: date-time
+      type: string
+  required:
+  - title
+  - estimatedDurationMinutes
+  - exercises
+  - id
+  - version
+  - createdAt
+  - updatedAt
+  type: object
+RoutineList:
+  additionalProperties: false
+  properties:
+    items:
+      items:
+        $ref: '#/RoutineOut'
+      type: array
+    page:
+      type: integer
+    size:
+      type: integer
+    total:
+      type: integer
+  required:
+  - items
+  - page
+  - size
+  - total
+  type: object
+MealItemInput:
+  additionalProperties: false
+  properties:
+    foodId:
+      format: uuid
+      type: string
+    servings:
+      anyOf:
+      - maximum: 50.0
+        minimum: 0.1
+        type: number
+      - type: string
+  required:
+  - foodId
+  - servings
+  type: object
+TemplateInput:
+  additionalProperties: false
+  properties:
+    title:
+      maxLength: 200
+      minLength: 1
+      type: string
+    mealType:
+      enum:
+      - breakfast
+      - lunch
+      - dinner
+      - snack
+      type: string
+    estimatedDurationMinutes:
+      maximum: 180
+      minimum: 1
+      type: integer
+    estimatedCostVnd:
+      default: null
+      anyOf:
+      - maximum: 100000000.0
+        minimum: 0.0
+        type: number
+      - type: string
+      nullable: true
+    items:
+      items:
+        $ref: '#/MealItemInput'
+      maxItems: 30
+      minItems: 1
+      type: array
+  required:
+  - title
+  - mealType
+  - estimatedDurationMinutes
+  - items
+  type: object
+TemplateOut:
+  additionalProperties: false
+  properties:
+    title:
+      maxLength: 200
+      minLength: 1
+      type: string
+    mealType:
+      enum:
+      - breakfast
+      - lunch
+      - dinner
+      - snack
+      type: string
+    estimatedDurationMinutes:
+      maximum: 180
+      minimum: 1
+      type: integer
+    estimatedCostVnd:
+      default: null
+      anyOf:
+      - maximum: 100000000.0
+        minimum: 0.0
+        type: number
+      - type: string
+      nullable: true
+    items:
+      items:
+        $ref: '#/MealItemInput'
+      maxItems: 30
+      minItems: 1
+      type: array
+    id:
+      format: uuid
+      type: string
+    version:
+      type: integer
+    totalCaloriesKcal:
+      type: integer
+    totalProteinG:
+      type: number
+    totalCarbsG:
+      type: number
+    totalFatG:
+      type: number
+    createdAt:
+      format: date-time
+      type: string
+    updatedAt:
+      format: date-time
+      type: string
+  required:
+  - title
+  - mealType
+  - estimatedDurationMinutes
+  - items
+  - id
+  - version
+  - totalCaloriesKcal
+  - totalProteinG
+  - totalCarbsG
+  - totalFatG
+  - createdAt
+  - updatedAt
+  type: object
+TemplateList:
+  additionalProperties: false
+  properties:
+    items:
+      items:
+        $ref: '#/TemplateOut'
+      type: array
+    page:
+      type: integer
+    size:
+      type: integer
+    total:
+      type: integer
+  required:
+  - items
+  - page
+  - size
+  - total
+  type: object
+ScheduleInput:
+  additionalProperties: false
+  properties:
+    scheduledAt:
+      format: date-time
+      type: string
+  required:
+  - scheduledAt
+  type: object
+FoodInput:
+  additionalProperties: false
+  properties:
+    name:
+      maxLength: 200
+      minLength: 1
+      type: string
+    servingSize:
+      anyOf:
+      - exclusiveMinimum: 0.0
+        maximum: 10000.0
+        type: number
+      - type: string
+    servingUnit:
+      maxLength: 40
+      minLength: 1
+      type: string
+    caloriesKcal:
+      maximum: 100000
+      minimum: 0
+      type: integer
+    proteinG:
+      anyOf:
+      - maximum: 10000.0
+        minimum: 0.0
+        type: number
+      - type: string
+    carbsG:
+      anyOf:
+      - maximum: 10000.0
+        minimum: 0.0
+        type: number
+      - type: string
+    fatG:
+      anyOf:
+      - maximum: 10000.0
+        minimum: 0.0
+        type: number
+      - type: string
+    allergens:
+      items:
+        type: string
+      maxItems: 50
+      type: array
+    allergenDataKnown:
+      default: false
+      type: boolean
+    source:
+      maxLength: 500
+      minLength: 1
+      type: string
+  required:
+  - name
+  - servingSize
+  - servingUnit
+  - caloriesKcal
+  - proteinG
+  - carbsG
+  - fatG
+  - source
+  type: object
+DaySummary:
+  additionalProperties: false
+  properties:
+    date:
+      format: date
+      type: string
+    timezone:
+      type: string
+    mealCount:
+      type: integer
+    totalCaloriesKcal:
+      type: integer
+    totalProteinG:
+      type: number
+    totalCarbsG:
+      type: number
+    totalFatG:
+      type: number
+    targetCaloriesKcal:
+      type: integer
+      nullable: true
+  required:
+  - date
+  - timezone
+  - mealCount
+  - totalCaloriesKcal
+  - totalProteinG
+  - totalCarbsG
+  - totalFatG
+  - targetCaloriesKcal
+  type: object
+SetOut:
+  additionalProperties: false
+  properties:
+    id:
+      format: uuid
+      type: string
+    sessionId:
+      format: uuid
+      type: string
+    exerciseId:
+      format: uuid
+      type: string
+    setNumber:
+      type: integer
+    reps:
+      type: integer
+    weightKg:
+      type: number
+    rpe:
+      type: number
+      nullable: true
+    createdAt:
+      format: date-time
+      type: string
+  required:
+  - id
+  - sessionId
+  - exerciseId
+  - setNumber
+  - reps
+  - weightKg
+  - rpe
+  - createdAt
+  type: object
+LastSetOut:
+  additionalProperties: false
+  properties:
+    item:
+      $ref: '#/SetOut'
+      nullable: true
+  required:
+  - item
+  type: object

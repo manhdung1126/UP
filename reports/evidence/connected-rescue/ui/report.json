@@ -1,0 +1,12 @@
+{
+  "checks": [
+    "Private food and two meal templates created in UI; prefill creates no log; explicit save updates daily summary to 375 kcal.",
+    "Routine defines 75/35 minutes and minimum essential sets; schedule creates planned content without actual sets.",
+    "Seven-day plan uses chosen routine/templates (17 items); typed editor preserves item IDs; confirmation persists all items.",
+    "Reject preserves scheduled resources; stale context shows 409 without applying; regenerate restores a reviewable preview.",
+    "Rescue reports missing context/no solution until explicit permissions; preview shows 75→35 minutes and 375→125 kcal; cancel keeps versions; apply changes two planned resources while preserving fixed event and actuals.",
+    "390px mobile layout fits all four pages; logout removes private library/proposal data."
+  ],
+  "pageErrors": [],
+  "persistedResources": 6
+}

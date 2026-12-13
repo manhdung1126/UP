@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from starlette.exceptions import HTTPException
 
-from . import fitness, identity, nutrition, planner, plans, timeline
+from . import fitness, identity, nutrition, planner, plans, rescue, reusable, timeline
 from .common import Problem, RequestBodyLimit, problem_response
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,7 +31,7 @@ def create_app(database_url=None, jwt_secret=None):
         raise RuntimeError("Set UP_DATABASE_URL to a PostgreSQL psycopg URL.")
     if len(jwt_secret) < 32:
         raise RuntimeError("UP_JWT_SECRET must contain at least 32 characters.")
-    app = FastAPI(title="UP API", version="1.4.0-ux", docs_url=None, redoc_url=None)
+    app = FastAPI(title="UP API", version="1.6.0-rescue", docs_url=None, redoc_url=None)
     app.state.engine = create_engine(
         database_url, pool_pre_ping=True, connect_args={"options": "-c timezone=UTC"}
     )
@@ -51,6 +51,7 @@ def create_app(database_url=None, jwt_secret=None):
             "/api/v1/auth/login",
             "/api/v1/auth/register",
             "/api/v1/week-plans",
+            "/api/v1/rescue-proposals",
         }
         if limited:
             key = (request.client.host, request.url.path)
@@ -116,7 +117,16 @@ def create_app(database_url=None, jwt_secret=None):
     def http_error(request: Request, error: HTTPException):
         return problem_response(error.status_code, str(error.detail), request.url.path)
 
-    for module in (identity, planner, fitness, nutrition, plans, timeline):
+    for module in (
+        identity,
+        planner,
+        fitness,
+        nutrition,
+        plans,
+        timeline,
+        reusable,
+        rescue,
+    ):
         app.include_router(module.router, prefix="/api/v1")
 
     @app.get("/healthz", include_in_schema=False)
@@ -136,6 +146,16 @@ def create_app(database_url=None, jwt_secret=None):
                 for table in ("events", "workout_sets", "meal_logs"):
                     connection.execute(text(f"SELECT deleted_at FROM {table} LIMIT 0"))
                 connection.execute(text("SELECT id FROM resource_changes LIMIT 0"))
+                connection.execute(text("SELECT id FROM rescue_proposals LIMIT 0"))
+                connection.execute(text("SELECT user_id FROM foods LIMIT 0"))
+                connection.execute(
+                    text("SELECT routine_snapshot FROM workout_sessions LIMIT 0")
+                )
+                connection.execute(
+                    text("SELECT template_snapshot FROM planned_meals LIMIT 0")
+                )
+                for table in ("workout_routines", "meal_templates"):
+                    connection.execute(text(f"SELECT id FROM {table} LIMIT 0"))
         except SQLAlchemyError:
             return problem_response(503, "Database chưa sẵn sàng.", "/ready")
         return {"status": "ready"}
@@ -207,7 +227,7 @@ def create_app(database_url=None, jwt_secret=None):
                     operation["operationId"] = source["operationId"]
                 if not relative.startswith("/auth/"):
                     operation["security"] = [{"bearerAuth": []}]
-                if relative.startswith("/week-plans/") and ":" in relative:
+                if relative != "/nutrition-profile":
                     # Missing conditional headers have custom 428/400 semantics;
                     # route defaults let those guards run instead of FastAPI's 422.
                     for parameter in operation.get("parameters", []):

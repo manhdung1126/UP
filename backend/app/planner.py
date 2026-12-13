@@ -497,3 +497,42 @@ def delete_event(id: UUID, request: Request, db: DB, user: Current):
     bump_context(context)
     record_change(db, user.id, "event", event, before, snapshot(event))
     return Response(status_code=204)
+
+
+def unresolved_deadlines(db, user_id, start, end):
+    from sqlalchemy import or_
+
+    reserved_minutes = (
+        select(
+            func.coalesce(
+                func.sum(func.extract("epoch", Event.end_at - Event.start_at) / 60), 0
+            )
+        )
+        .where(
+            Event.task_id == Task.id,
+            Event.user_id == user_id,
+            Event.deleted_at.is_(None),
+            Event.start_at >= start,
+            Event.end_at <= Task.due_at,
+        )
+        .correlate(Task)
+        .scalar_subquery()
+    )
+    return (
+        db.scalar(
+            select(Task.id)
+            .where(
+                Task.user_id == user_id,
+                Task.deleted_at.is_(None),
+                Task.status != "done",
+                Task.due_at.is_not(None),
+                Task.due_at < end,
+                or_(
+                    Task.estimate_minutes.is_(None),
+                    reserved_minutes < Task.estimate_minutes,
+                ),
+            )
+            .limit(1)
+        )
+        is not None
+    )
