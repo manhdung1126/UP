@@ -2,14 +2,15 @@ from copy import deepcopy
 from datetime import datetime, timedelta
 from decimal import Decimal
 from itertools import groupby
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 from pydantic import AwareDatetime, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import aliased
 
+from .changes import record_change, snapshot
 from .common import (
     DB,
     APIModel,
@@ -24,7 +25,7 @@ from .common import (
     touch,
 )
 from .identity import Current
-from .models import Exercise, WorkoutSession, WorkoutSet
+from .models import Exercise, WorkoutSession, WorkoutSet, now
 from .scheduling import ScheduleBlock
 
 router = APIRouter(tags=["fitness"])
@@ -156,6 +157,22 @@ class SetCreate(APIModel):
     rpe: Decimal | None = Field(default=None, ge=1, le=10)
 
 
+class SetPatch(APIModel):
+    exercise_id: UUID | None = None
+    reps: int | None = Field(default=None, ge=1, strict=True)
+    weight_kg: Decimal | None = Field(default=None, ge=0)
+    rpe: Decimal | None = Field(default=None, ge=1, le=10)
+
+    @model_validator(mode="after")
+    def fields_valid(self):
+        if not self.model_fields_set or any(
+            getattr(self, f) is None
+            for f in self.model_fields_set & {"exercise_id", "reps", "weight_kg"}
+        ):
+            raise ValueError("Cần trường cập nhật; chỉ rpe nhận null.")
+        return self
+
+
 class SetOut(APIModel):
     id: UUID
     session_id: UUID
@@ -238,7 +255,7 @@ class SessionList(APIModel):
 def session_sets(db, session_id):
     return db.scalars(
         select(WorkoutSet)
-        .where(WorkoutSet.session_id == session_id)
+        .where(WorkoutSet.session_id == session_id, WorkoutSet.deleted_at.is_(None))
         .order_by(WorkoutSet.set_number)
     ).all()
 
@@ -266,7 +283,10 @@ def read_sessions(db, parents, sort):
     session = aliased(WorkoutSession, parents.subquery())
     rows = db.execute(
         select(session, WorkoutSet)
-        .outerjoin(WorkoutSet, WorkoutSet.session_id == session.id)
+        .outerjoin(
+            WorkoutSet,
+            (WorkoutSet.session_id == session.id) & WorkoutSet.deleted_at.is_(None),
+        )
         .order_by(*session_order(session, sort), WorkoutSet.set_number)
     )
     return [
@@ -517,3 +537,113 @@ def add_set(
     db.flush()
     etag(response, session)
     return workout_set
+
+
+def correction_set(db, user, session_id, set_id, header):
+    context = lock_context(db, user.id)
+    session = owned(db, WorkoutSession, session_id, user.id, True)
+    check_version(session, header)
+    if session.status not in {"in_progress", "completed"}:
+        raise Problem(409, "Chỉ sửa kết quả của buổi đã bắt đầu.")
+    item = db.scalar(
+        select(WorkoutSet)
+        .where(
+            WorkoutSet.id == set_id,
+            WorkoutSet.session_id == session_id,
+            WorkoutSet.deleted_at.is_(None),
+        )
+        .with_for_update()
+    )
+    if item is None:
+        raise Problem(404, "Không tìm thấy hiệp tập trong buổi này.")
+    return context, session, item
+
+
+@router.patch(
+    "/workout-sessions/{id}/sets/{setId}",
+    response_model=SetOut,
+    openapi_extra={
+        "parameters": [
+            {
+                "name": "If-Match",
+                "in": "header",
+                "required": True,
+                "schema": {"type": "string"},
+            }
+        ]
+    },
+)
+def patch_set(
+    id: UUID,
+    set_id: Annotated[UUID, Path(alias="setId")],
+    body: SetPatch,
+    request: Request,
+    response: Response,
+    db: DB,
+    user: Current,
+):
+    context, session, item = correction_set(
+        db, user, id, set_id, request.headers.get("If-Match")
+    )
+    if body.exercise_id and db.get(Exercise, body.exercise_id) is None:
+        raise Problem(422, "Bài tập không tồn tại.")
+    before = {"set": snapshot(item), "sessionVersion": session.version}
+    for key, value in body.model_dump(exclude_unset=True).items():
+        setattr(item, key, value)
+    touch(session)
+    bump_context(context)
+    db.flush()
+    record_change(
+        db,
+        user.id,
+        "workout-set",
+        item,
+        before,
+        {"set": snapshot(item), "sessionVersion": session.version},
+    )
+    db.flush()
+    etag(response, session)
+    return item
+
+
+@router.delete(
+    "/workout-sessions/{id}/sets/{setId}",
+    status_code=204,
+    openapi_extra={
+        "parameters": [
+            {
+                "name": "If-Match",
+                "in": "header",
+                "required": True,
+                "schema": {"type": "string"},
+            }
+        ]
+    },
+)
+def delete_set(
+    id: UUID,
+    set_id: Annotated[UUID, Path(alias="setId")],
+    request: Request,
+    response: Response,
+    db: DB,
+    user: Current,
+):
+    context, session, item = correction_set(
+        db, user, id, set_id, request.headers.get("If-Match")
+    )
+    before = {"set": snapshot(item), "sessionVersion": session.version}
+    item.deleted_at = now()
+    touch(session)
+    bump_context(context)
+    db.flush()
+    record_change(
+        db,
+        user.id,
+        "workout-set",
+        item,
+        before,
+        {"set": snapshot(item), "sessionVersion": session.version},
+    )
+    etag(response, session)
+    response.status_code = 204
+    return response

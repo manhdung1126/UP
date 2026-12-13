@@ -1,4 +1,4 @@
-# Consumer quickstart — UP 1.3.0-timeline
+# Consumer quickstart — UP 1.4.0-ux
 
 Chạy API native hoặc Compose theo [README](../README.md). `/ready` phải trả 200 trước khi demo. REST là giao diện consumer đang hoạt động; MCP/provider thật chưa triển khai. Swagger `/docs` dùng asset local, có thể dùng khi mất Internet.
 
@@ -54,3 +54,9 @@ Response gồm `blocks`, `conflicts`, `contextRevision`, `coverage`. `conflicts`
 Lỗi có media type `application/problem+json`, `type/title/status/detail/instance`; input có thể kèm `errors`. Với GET Timeline không token, ví dụ: `{"type":"https://up.example/problems/401","title":"Chưa xác thực","status":401,"detail":"Cần đăng nhập để sử dụng API.","instance":"/api/v1/timeline"}`. `X-Request-ID` dùng để đối chiếu lỗi, response riêng tư có `Cache-Control: private, no-store`.
 
 Đo giá trị với consumer: thời gian từ đăng nhập đến đọc lại lịch đã xác nhận, retry không tạo trùng, lỗi có thể xử lý, số truy vấn và độ trễ trên workload rõ ràng. Chưa có pilot người dùng hay SLO production; không suy tỷ lệ sử dụng/thành công sản phẩm từ số endpoint.
+
+## Sửa dữ liệu đã ghi và mở kế hoạch cũ
+
+`GET /week-plans?page=1&size=20&status=draft` trả tóm tắt có id để gọi detail. PATCH/DELETE Event, PATCH/DELETE Set và PUT/DELETE MealLog đều yêu cầu If-Match; Set dùng ETag của **buổi tập**. GET lại tài nguyên để xem kết quả và ETag mới. Không tự retry lỗi 412 với phiên bản mới vì có thể ghi đè người khác. MealLog PUT giữ snapshot cho món có itemId, món mới bỏ itemId; gửi đầy đủ mealType/loggedAt/items. Xóa nhật ký liên kết làm bữa dự kiến trở về planned.
+
+Trình duyệt UP dùng POST `/auth/session` và `/auth/logout` với cookie HttpOnly và Origin cùng nguồn. REST trong các ví dụ phía trên tiếp tục dùng JSON `/auth/refresh`; tránh trộn hai cách rotation trên cùng refresh token. [Chi tiết tương thích, migration và luồng UI](../reports/ux-foundation.md).

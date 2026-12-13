@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import AwareDatetime, Field, model_validator
 from sqlalchemy import func, select
 
+from .changes import record_change, snapshot
 from .common import (
     DB,
     APIModel,
@@ -31,7 +32,12 @@ def schedule_blocks(db, user_id, start, end, limit):
     """Bounded read interface; caller holds the planning context lock."""
     events = db.execute(
         select(Event.id, Event.title, Event.start_at, Event.end_at)
-        .where(Event.user_id == user_id, Event.start_at < end, Event.end_at > start)
+        .where(
+            Event.user_id == user_id,
+            Event.deleted_at.is_(None),
+            Event.start_at < end,
+            Event.end_at > start,
+        )
         .order_by(Event.start_at, Event.id)
         .limit(limit)
     )
@@ -52,7 +58,10 @@ def planning_context(db, user_id, start, end):
     """Called under the user's context lock; expose only scheduling constraints."""
     events = db.scalars(
         select(Event).where(
-            Event.user_id == user_id, Event.start_at < end, Event.end_at > start
+            Event.user_id == user_id,
+            Event.deleted_at.is_(None),
+            Event.start_at < end,
+            Event.end_at > start,
         )
     ).all()
     tasks = db.scalars(
@@ -192,6 +201,25 @@ class EventOut(EventCreate):
     updated_at: datetime
 
 
+class EventPatch(APIModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    category: str | None = Field(default=None, max_length=120)
+    start_at: AwareDatetime | None = None
+    end_at: AwareDatetime | None = None
+    task_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def fields_valid(self):
+        if not self.model_fields_set or any(
+            getattr(self, f) is None
+            for f in self.model_fields_set & {"title", "start_at", "end_at"}
+        ):
+            raise ValueError(
+                "Cần trường cập nhật; title/startAt/endAt không nhận null."
+            )
+        return self
+
+
 class EventList(APIModel):
     items: list[EventOut]
     page: int
@@ -317,7 +345,9 @@ def delete_task(id: UUID, request: Request, db: DB, user: Current):
     check_version(task, request.headers.get("If-Match"))
     events = db.scalars(
         select(Event)
-        .where(Event.task_id == id, Event.user_id == user.id)
+        .where(
+            Event.task_id == id, Event.user_id == user.id, Event.deleted_at.is_(None)
+        )
         .with_for_update()
     ).all()
     for event in events:
@@ -346,7 +376,7 @@ def list_events(
     page, size = page_query(page, size)
     if from_ and to and from_ >= to:
         raise Problem(422, "from phải trước to.")
-    query = select(Event).where(Event.user_id == user.id)
+    query = select(Event).where(Event.user_id == user.id, Event.deleted_at.is_(None))
     if local_date:
         zone = ZoneInfo(user.timezone)
         day_start = datetime.combine(local_date, time.min, zone).astimezone(UTC)
@@ -388,6 +418,82 @@ def create_event(body: EventCreate, response: Response, db: DB, user: Current):
 
 @router.get("/events/{id}", response_model=EventOut)
 def get_event(id: UUID, response: Response, db: DB, user: Current):
-    event = owned(db, Event, id, user.id)
+    event = active_event(db, id, user.id)
     etag(response, event)
     return event
+
+
+def active_event(db, id, user_id, lock=False):
+    event = owned(db, Event, id, user_id, lock)
+    if event.deleted_at:
+        raise Problem(404, "Không tìm thấy lịch.")
+    return event
+
+
+@router.patch(
+    "/events/{id}",
+    response_model=EventOut,
+    openapi_extra={
+        "parameters": [
+            {
+                "name": "If-Match",
+                "in": "header",
+                "required": True,
+                "schema": {"type": "string"},
+            }
+        ]
+    },
+)
+def patch_event(
+    id: UUID,
+    body: EventPatch,
+    request: Request,
+    response: Response,
+    db: DB,
+    user: Current,
+):
+    context = lock_context(db, user.id)
+    event = active_event(db, id, user.id, True)
+    check_version(event, request.headers.get("If-Match"))
+    values = {k: getattr(event, k) for k in EventCreate.model_fields}
+    values.update(body.model_dump(exclude_unset=True))
+    if values["end_at"] <= values["start_at"]:
+        raise Problem(422, "Giờ kết thúc phải sau giờ bắt đầu.")
+    valid = EventCreate.model_validate(values)
+    if valid.task_id:
+        active_task(db, valid.task_id, user.id)
+    before = snapshot(event)
+    for key, value in valid.model_dump().items():
+        setattr(event, key, value)
+    touch(event)
+    bump_context(context)
+    record_change(db, user.id, "event", event, before, snapshot(event))
+    db.flush()
+    etag(response, event)
+    return event
+
+
+@router.delete(
+    "/events/{id}",
+    status_code=204,
+    openapi_extra={
+        "parameters": [
+            {
+                "name": "If-Match",
+                "in": "header",
+                "required": True,
+                "schema": {"type": "string"},
+            }
+        ]
+    },
+)
+def delete_event(id: UUID, request: Request, db: DB, user: Current):
+    context = lock_context(db, user.id)
+    event = active_event(db, id, user.id, True)
+    check_version(event, request.headers.get("If-Match"))
+    before = snapshot(event)
+    event.deleted_at = now()
+    touch(event)
+    bump_context(context)
+    record_change(db, user.id, "event", event, before, snapshot(event))
+    return Response(status_code=204)

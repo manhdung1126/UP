@@ -4,7 +4,9 @@ UP là API và web app quản lý cá nhân (công việc, tập luyện, dinh d
 
 Course Core hiện có **32 operation được triển khai**, gồm WeekPlan mock/BYOAI export-import, accept toàn bộ/từng phần và reject. Xem [báo cáo nghiệm thu Core](reports/report-core.md), [kịch bản demo](reports/demo-core.txt), [Postman WeekPlan](reports/UP-core.postman_collection.json) và [bản bàn giao](reports/release-core.md). Bản chạy hiện tại dùng FastAPI, PostgreSQL và frontend trong `frontend/`.
 
-**Cập nhật 13/12/2026:** G01 thêm `GET /api/v1/timeline` và lịch tổng hợp trong Công việc & lịch: **33 API runtime** (32 Core + 1 Timeline). Có nhóm trùng giờ, timezone/DST, coverage chưa đủ, giới hạn 7 ngày/500 khối; không tự điều chỉnh lịch. Xem [báo cáo tuần 15](reports/report-T15.md), [quickstart consumer](api/quickstart.md) và [kiểm chứng Quality](reports/quality-T15.md). Rescue/Hybrid chưa triển khai.
+**Mốc G01 ngày 13/12/2026:** thêm `GET /api/v1/timeline` và lịch tổng hợp trong Công việc & lịch: **33 API tại mốc G01** (32 Core + 1 Timeline). Có nhóm trùng giờ, timezone/DST, coverage chưa đủ, giới hạn 7 ngày/500 khối; không tự điều chỉnh lịch. Xem [báo cáo tuần 15](reports/report-T15.md), [quickstart consumer](api/quickstart.md) và [kiểm chứng Quality](reports/quality-T15.md). Rescue/Hybrid chưa triển khai.
+
+**Tiếp nối UX 13/12/2026:** candidate `1.4.0-ux` có **42 API**. Có sửa/xóa Event, hiệp và nhật ký bữa ăn; danh sách kế hoạch; khôi phục/gia hạn phiên; lịch ngày ở đầu trang và thao tác Task nhanh. Xem [phạm vi, cách dùng và kiểm chứng](reports/ux-foundation.md). Routine/templates, kế hoạch đủ bảy ngày và Rescue còn ở các bước tiếp theo.
 
 ## Chạy Course Core với Docker Compose
 
@@ -33,11 +35,11 @@ Lần đầu, lệnh tạo `.env` với mật khẩu database và khóa JWT ng�
 - Web app tại <http://127.0.0.1:8000/>.
 - Swagger của API thật tại <http://127.0.0.1:8000/docs>.
 - Health/readiness tại `/healthz` và `/ready`.
-- Đăng ký tài khoản rồi đăng nhập. Seed chỉ tạo thư viện bài tập/thực phẩm mẫu. Token đăng nhập giữ trong memory của tab. Sau reload, đăng nhập lại để đọc dữ liệu đã lưu trong PostgreSQL.
+- Đăng ký tài khoản rồi đăng nhập. Seed chỉ tạo thư viện bài tập/thực phẩm mẫu. Access token giữ trong memory của tab; refresh cookie HttpOnly khôi phục phiên sau reload. Nếu phiên hết hạn, đăng nhập lại cùng tài khoản để tiếp tục form còn trong tab.
 
 Compose chạy migration đến `head` và seed trước khi mở API. Kiểm tra `/ready` trả `{"status":"ready"}` rồi đăng nhập. PostgreSQL dùng volume `up_data` của project `up-week13`; cổng DB mặc định là localhost 55432. `docker compose stop` giữ dữ liệu. `docker compose logs api` giúp kiểm tra lỗi khởi động. `.env` được Git và Docker build context loại trừ.
 
-Trong Công việc & lịch, chọn ngày ở **Lịch tổng hợp trong ngày** để xem Event, buổi tập và bữa dự kiến cùng nhau. Cảnh báo trùng giờ không tự sửa lịch; khoảng trống chưa chứng minh là giờ rảnh.
+Trong Công việc & lịch, chọn ngày ở **Hôm nay và lịch trong ngày** để xem Event, buổi tập và bữa dự kiến cùng nhau. Cảnh báo trùng giờ không tự sửa lịch; khoảng trống chưa chứng minh là giờ rảnh.
 
 Trong Kế hoạch tuần, tạo draft Mock hoặc xuất prompt BYOAI, nhập JSON và xem trước. Nhận toàn bộ hoặc từng phần để tạo lịch dự kiến. Với bữa dự kiến đã nhận, chọn **Xem Bữa ăn**, nhập thời điểm và các món thực tế rồi bấm **Lưu bữa ăn** để ghi nhật ký có liên kết.
 
@@ -69,7 +71,7 @@ export UP_TEST_DATABASE_URL="postgresql+psycopg://up:${UP_DB_PASSWORD}@127.0.0.1
 .venv-up/bin/pytest backend/tests -q
 ```
 
-Fixture xóa dữ liệu trong database `_test` trước mỗi test. Không dùng URL database demo hoặc database có dữ liệu cá nhân cho kiểm thử. Bộ test kiểm response của cả 33 API, migration, ownership, ETag, ghi đồng thời, replay, rollback và dữ liệu dinh dưỡng.
+Fixture xóa dữ liệu trong database `_test` trước mỗi test. Không dùng URL database demo hoặc database có dữ liệu cá nhân cho kiểm thử. Bộ test kiểm response của cả 42 API, migration, ownership, ETag, ghi đồng thời, replay, rollback và dữ liệu dinh dưỡng.
 
 ### Kiểm thử khi chạy native
 

@@ -54,7 +54,7 @@ Sau bước 15, Terminal in **email A và mật khẩu demo**:
 3. Bấm **Tập luyện** ở thanh bên.
 4. Trong **Buổi tập của bạn**, tìm `Demo tuần 13 - Fitness`, bấm **Xem buổi tập**.
 5. Chỉ phần chi tiết: **Đã hoàn tất**, **1 hiệp**, **500 kg**, **10 reps × 50 kg**.
-6. Nhấn `⌘ R`, đăng nhập lại, mở lại buổi tập. Dữ liệu vẫn có trong PostgreSQL.
+6. Nhấn `⌘ R`, đợi khôi phục phiên rồi mở lại buổi tập. Dữ liệu vẫn có trong PostgreSQL.
 
 Thông tin đăng nhập của lần demo gần nhất nằm trong `.local-demo/last-demo.json`, chỉ ở máy local và không được đưa lên Git. Khóa database/JWT nằm riêng trong `.local-demo/config.json`.
 
@@ -110,7 +110,7 @@ npm install --prefix .local-demo/tools --ignore-scripts --no-audit --no-fund pla
 node backend/demo/check-ui.cjs
 ```
 
-Kiểm này chỉ mở một Chrome profile tạm: Swagger 33 operation, đăng nhập và đọc đúng buổi tập 500 kg, reload/đăng nhập lại, bố cục 390 px. Đóng Chrome kiểm tra sau khi chạy. Kết quả nằm ở `.local-demo/ui/`.
+Kiểm này chỉ mở một Chrome profile tạm: Swagger 42 operation, đăng nhập và đọc đúng buổi tập 500 kg, reload/khôi phục phiên, bố cục 390 px. Đóng Chrome kiểm tra sau khi chạy. Kết quả nằm ở `.local-demo/ui/`.
 
 ## Khi gặp lỗi
 

@@ -383,3 +383,123 @@
         $ref: ../components.yaml#/responses/NotFound
       "422":
         $ref: ../components.yaml#/responses/ValidationError
+
+  patch:
+    tags:
+    - events
+    operationId: updateEvent
+    summary: Sửa sự kiện
+    description: Chỉ tài nguyên của tôi. If-Match bắt buộc, lịch sử trước/sau và revision
+      ghi cùng giao dịch. Tài nguyên đã xóa trả 404.
+    parameters:
+    - $ref: ../components.yaml#/parameters/IfMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/corrections.yaml#/EventPatch
+    responses:
+      '200':
+        description: Đã lưu thay đổi.
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/planner.yaml#/Event
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+  delete:
+    tags:
+    - events
+    operationId: deleteEvent
+    summary: Xóa sự kiện
+    description: Chỉ tài nguyên của tôi. If-Match bắt buộc, lịch sử trước/sau và revision
+      ghi cùng giao dịch. Tài nguyên đã xóa trả 404.
+    parameters:
+    - $ref: ../components.yaml#/parameters/IfMatch
+    responses:
+      '204':
+        description: Đã xóa mềm.
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
+
+/auth/session:
+  post:
+    tags:
+    - auth
+    operationId: restoreBrowserSession
+    summary: Khôi phục hoặc gia hạn phiên trình duyệt
+    description: Cookie HttpOnly up_refresh, SameSite=Strict, path=/api/v1/auth, Secure
+      trên HTTPS. Origin phải bằng origin của UP; sai hoặc thiếu trả 403. Session
+      xoay refresh token; logout thu hồi token family. Không cần Bearer.
+    security: []
+    parameters:
+    - name: Origin
+      in: header
+      required: true
+      description: Origin của trang UP.
+      schema:
+        type: string
+    responses:
+      '200':
+        description: Phiên đã gia hạn.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity.yaml#/BrowserSession
+      '403':
+        description: Origin không hợp lệ.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components.yaml#/schemas/Problem
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+
+/auth/logout:
+  post:
+    tags:
+    - auth
+    operationId: logoutBrowser
+    summary: Đăng xuất trình duyệt
+    description: Cookie HttpOnly up_refresh, SameSite=Strict, path=/api/v1/auth, Secure
+      trên HTTPS. Origin phải bằng origin của UP; sai hoặc thiếu trả 403. Session
+      xoay refresh token; logout thu hồi token family. Không cần Bearer.
+    security: []
+    parameters:
+    - name: Origin
+      in: header
+      required: true
+      description: Origin của trang UP.
+      schema:
+        type: string
+    responses:
+      '204':
+        description: Đã thu hồi phiên và xóa cookie.
+      '403':
+        description: Origin không hợp lệ.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components.yaml#/schemas/Problem

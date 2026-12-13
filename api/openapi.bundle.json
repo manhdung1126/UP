@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "UP API",
-    "version": "1.3.0-timeline",
-    "description": "API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.\n\nQuy ước chung (xem `docs` của dự án):\n- Lỗi dùng RFC 7807 (`application/problem+json`).\n- Danh sách dùng `page`, `size`, `sort`; trả `items`, `page`, `size`, `total`.\n- Cập nhật dùng `ETag` ở GET và `If-Match` ở PATCH/PUT.\n- Xác thực bằng JWT Bearer. Tài nguyên của người khác trả 404.\n- Phiên bản nằm trong đường dẫn (`/api/v1`).\n\nHợp đồng viết tay là nguồn sự thật; OpenAPI do FastAPI sinh phải được đối chiếu\n(lỗi RFC 7807, alias camelCase, mã HTTP, ETag, security).\n\nCấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,\nphần dùng chung trong `components.yaml`.\n\nCourse Core có 32 operation; G01 thêm GET timeline, tổng 33 operation triển khai.\nBody JSON tối đa 256 KiB; nhận kế hoạch dùng If-Match và Idempotency-Key.\nSố operation trong spec không chứng minh tiến độ runtime.\n"
+    "version": "1.4.0-ux",
+    "description": "API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.\n\nQuy ước chung (xem `docs` của dự án):\n- Lỗi dùng RFC 7807 (`application/problem+json`).\n- Danh sách dùng `page`, `size`, `sort`; trả `items`, `page`, `size`, `total`.\n- Cập nhật dùng `ETag` ở GET và `If-Match` ở PATCH/PUT.\n- Xác thực bằng JWT Bearer. Tài nguyên của người khác trả 404.\n- Phiên bản nằm trong đường dẫn (`/api/v1`).\n\nHợp đồng viết tay là nguồn sự thật; OpenAPI do FastAPI sinh phải được đối chiếu\n(lỗi RFC 7807, alias camelCase, mã HTTP, ETag, security).\n\nCấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,\nphần dùng chung trong `components.yaml`.\n\nCourse Core có 32 operation; G01 thêm GET timeline, tổng 33 operation; UX thêm 9 operation, tổng 42 operation triển khai.\nBody JSON tối đa 256 KiB; nhận kế hoạch dùng If-Match và Idempotency-Key.\nSố operation trong spec không chứng minh tiến độ runtime.\n"
   },
   "servers": [
     {
@@ -152,6 +152,90 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/auth/session": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "restoreBrowserSession",
+        "summary": "Khôi phục hoặc gia hạn phiên trình duyệt",
+        "description": "Cookie HttpOnly up_refresh, SameSite=Strict, path=/api/v1/auth, Secure trên HTTPS. Origin phải bằng origin của UP; sai hoặc thiếu trả 403. Session xoay refresh token; logout thu hồi token family. Không cần Bearer.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "description": "Origin của trang UP.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Phiên đã gia hạn.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Origin không hợp lệ.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "logoutBrowser",
+        "summary": "Đăng xuất trình duyệt",
+        "description": "Cookie HttpOnly up_refresh, SameSite=Strict, path=/api/v1/auth, Secure trên HTTPS. Origin phải bằng origin của UP; sai hoặc thiếu trả 403. Session xoay refresh token; logout thu hồi token family. Không cần Bearer.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "description": "Origin của trang UP.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Đã thu hồi phiên và xóa cookie."
+          },
+          "403": {
+            "description": "Origin không hợp lệ.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -1122,6 +1206,127 @@
         }
       }
     },
+    "/workout-sessions/{id}/sets/{setId}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "UUID của id.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "setId",
+          "in": "path",
+          "required": true,
+          "description": "UUID của setId.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "patch": {
+        "tags": [
+          "workout-sessions"
+        ],
+        "operationId": "updateWorkoutSet",
+        "summary": "Sửa hiệp đã ghi",
+        "description": "Sửa hiệp của buổi đang tập hoặc đã hoàn tất. If-Match và ETag là phiên bản buổi tập. Tính lại volume, giữ số hiệp, trạng thái và lịch sử sửa.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã lưu thay đổi.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutSet"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "workout-sessions"
+        ],
+        "operationId": "deleteWorkoutSet",
+        "summary": "Xóa hiệp đã ghi",
+        "description": "Xóa mềm hiệp. If-Match và ETag là phiên bản buổi tập. Tính lại volume; số hiệp mới không dùng lại số đã xóa.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Đã xóa mềm."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        }
+      }
+    },
     "/workout-sessions/{id}/sets": {
       "parameters": [
         {
@@ -1577,6 +1782,55 @@
       }
     },
     "/week-plans": {
+      "get": {
+        "tags": [
+          "week-plans"
+        ],
+        "operationId": "listWeekPlans",
+        "summary": "Kế hoạch đã lưu",
+        "description": "Danh sách tóm tắt của tôi, mới cập nhật trước; không trả prompt hoặc nội dung chi tiết.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Size"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Lọc trạng thái.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "awaiting-input",
+                "draft",
+                "accepted",
+                "partially_accepted",
+                "rejected"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Một trang kế hoạch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
       "post": {
         "tags": [
           "week-plans"
@@ -1974,6 +2228,97 @@
             "$ref": "#/components/responses/ValidationError"
           }
         }
+      },
+      "patch": {
+        "tags": [
+          "events"
+        ],
+        "operationId": "updateEvent",
+        "summary": "Sửa sự kiện",
+        "description": "Chỉ tài nguyên của tôi. If-Match bắt buộc, lịch sử trước/sau và revision ghi cùng giao dịch. Tài nguyên đã xóa trả 404.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã lưu thay đổi.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "events"
+        ],
+        "operationId": "deleteEvent",
+        "summary": "Xóa sự kiện",
+        "description": "Chỉ tài nguyên của tôi. If-Match bắt buộc, lịch sử trước/sau và revision ghi cùng giao dịch. Tài nguyên đã xóa trả 404.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Đã xóa mềm."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        }
       }
     },
     "/meal-logs/{id}": {
@@ -2020,6 +2365,103 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "meal-logs"
+        ],
+        "operationId": "updateMealLog",
+        "summary": "Sửa bữa ăn đã ghi",
+        "description": "Thay nội dung bữa đã ghi; itemId thuộc bữa giữ snapshot thực phẩm cũ và đổi theo khẩu phần. Món mới dùng catalog hiện tại. Không sửa liên kết bữa dự kiến.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MealCorrection"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã lưu thay đổi.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealLog"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "meal-logs"
+        ],
+        "operationId": "deleteMealLog",
+        "summary": "Xóa bữa ăn đã ghi",
+        "description": "Xóa mềm nhật ký; bữa dự kiến liên kết trở về planned trong cùng giao dịch để ghi lại. Không xóa bữa dự kiến; lịch sử giữ liên kết cũ.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Đã xóa mềm."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
           }
         }
       }
@@ -2481,6 +2923,30 @@
             "items": {
               "$ref": "#/components/schemas/FieldError"
             }
+          }
+        }
+      },
+      "BrowserSession": {
+        "type": "object",
+        "required": [
+          "accessToken",
+          "tokenType",
+          "expiresIn"
+        ],
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "tokenType": {
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ],
+            "default": "Bearer"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "default": 900
           }
         }
       },
@@ -3314,6 +3780,31 @@
           }
         }
       },
+      "SetPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "exerciseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reps": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "weightKg": {
+            "type": "number",
+            "minimum": 0
+          },
+          "rpe": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 10
+          }
+        }
+      },
       "WorkoutSetCreate": {
         "type": "object",
         "description": "Ghi dữ liệu một hiệp đã thực hiện. Exercise không tồn tại trả 422.",
@@ -3956,6 +4447,89 @@
           }
         }
       },
+      "PlanSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "weekStart",
+          "status",
+          "source",
+          "focus",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "weekStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "awaiting-input",
+              "draft",
+              "accepted",
+              "partially_accepted",
+              "rejected"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "mock",
+              "byoai-import",
+              "official-connector",
+              "local-llm"
+            ]
+          },
+          "focus": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PlanList": {
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanSummary"
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
       "WeekPlanGoals": {
         "type": "object",
         "additionalProperties": false,
@@ -4478,6 +5052,94 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "EventPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "category": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "taskId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "MealCorrection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mealType",
+          "loggedAt",
+          "items"
+        ],
+        "properties": {
+          "mealType": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "loggedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 30,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "foodId",
+                "servings"
+              ],
+              "properties": {
+                "itemId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "nullable": true
+                },
+                "foodId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "servings": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 50
+                }
+              }
+            }
           }
         }
       },

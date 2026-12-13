@@ -82,3 +82,11 @@ TokenPair:
       type: integer
       description: Số giây access token còn hiệu lực.
       example: 900
+
+BrowserSession:
+  type: object
+  required: [accessToken, tokenType, expiresIn]
+  properties:
+    accessToken: {type: string}
+    tokenType: {type: string, enum: [Bearer], default: Bearer}
+    expiresIn: {type: integer, default: 900}

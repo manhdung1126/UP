@@ -93,6 +93,7 @@ class Event(OwnedRecord, Base):
     start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     task_id: Mapped[UUID | None] = mapped_column(Uuid)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     __table_args__ = (
         ForeignKeyConstraint(["task_id", "user_id"], ["tasks.id", "tasks.user_id"]),
         CheckConstraint("end_at > start_at"),
@@ -140,6 +141,7 @@ class WorkoutSet(Record, Base):
     reps: Mapped[int] = mapped_column(Integer)
     weight_kg: Mapped[Decimal] = mapped_column(Numeric())
     rpe: Mapped[Decimal | None] = mapped_column(Numeric())
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     __table_args__ = (
         UniqueConstraint("session_id", "set_number"),
         CheckConstraint("set_number > 0"),
@@ -189,6 +191,7 @@ class MealLog(OwnedRecord, Base):
     logged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     note: Mapped[str | None] = mapped_column(Text)
     planned_meal_id: Mapped[UUID | None] = mapped_column(Uuid)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     __table_args__ = (
         UniqueConstraint("planned_meal_id"),
         ForeignKeyConstraint(
@@ -266,3 +269,13 @@ class IdempotencyRecord(Record, Base):
     response_etag: Mapped[str] = mapped_column(String(40))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     __table_args__ = (UniqueConstraint("user_id", "scope", "key"),)
+
+
+class ResourceChange(Record, Base):
+    __tablename__ = "resource_changes"
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    resource_type: Mapped[str] = mapped_column(String(40))
+    resource_id: Mapped[UUID] = mapped_column(Uuid, index=True)
+    operation: Mapped[str] = mapped_column(String(20))
+    before: Mapped[dict] = mapped_column(JSON)
+    after: Mapped[dict] = mapped_column(JSON)

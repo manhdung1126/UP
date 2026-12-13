@@ -5,11 +5,12 @@ from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Header, Query, Response
+from fastapi import APIRouter, Header, Query, Request, Response
 from pydantic import AwareDatetime, Field
 from sqlalchemy import cast, func, select
 from sqlalchemy.dialects.postgresql import JSONB
 
+from .changes import record_change, snapshot
 from .common import (
     DB,
     APIModel,
@@ -198,6 +199,17 @@ class MealCreate(APIModel):
     note: str | None = Field(default=None, max_length=500)
     planned_meal_id: UUID | None = None
     items: list[MealItemInput] = Field(min_length=1, max_length=30)
+
+
+class MealCorrectionItem(MealItemInput):
+    item_id: UUID | None = None
+
+
+class MealCorrection(APIModel):
+    meal_type: MealType
+    logged_at: AwareDatetime
+    note: str | None = Field(default=None, max_length=500)
+    items: list[MealCorrectionItem] = Field(min_length=1, max_length=30)
 
 
 class MealItemOut(APIModel):
@@ -400,7 +412,9 @@ def list_meals(
     meal_type: MealType | None = Query(None, alias="mealType"),
 ):
     page, size = page_query(page, size)
-    query = select(MealLog).where(MealLog.user_id == user.id)
+    query = select(MealLog).where(
+        MealLog.user_id == user.id, MealLog.deleted_at.is_(None)
+    )
     if local_date:
         zone = ZoneInfo(user.timezone)
         start = datetime.combine(local_date, time.min, zone)
@@ -475,9 +489,138 @@ def create_meal(body: MealCreate, db: DB, user: Current, response: Response):
 
 @router.get("/meal-logs/{id}", response_model=MealOut)
 def get_meal(id: UUID, db: DB, user: Current, response: Response):
-    meal = owned(db, MealLog, id, user.id)
+    meal = active_meal(db, id, user.id)
     etag(response, meal)
     return meal_output(db, meal)
+
+
+def active_meal(db, resource_id, user_id, lock=False):
+    meal = owned(db, MealLog, resource_id, user_id, lock)
+    if meal.deleted_at:
+        raise Problem(404, "Không tìm thấy nhật ký bữa ăn.")
+    return meal
+
+
+def meal_snapshot(db, meal):
+    items = db.scalars(
+        select(MealLogItem)
+        .where(MealLogItem.meal_log_id == meal.id)
+        .order_by(MealLogItem.id)
+    ).all()
+    return {"meal": snapshot(meal), "items": [snapshot(i) for i in items]}
+
+
+@router.put(
+    "/meal-logs/{id}",
+    response_model=MealOut,
+    openapi_extra={
+        "parameters": [
+            {
+                "name": "If-Match",
+                "in": "header",
+                "required": True,
+                "schema": {"type": "string"},
+            }
+        ]
+    },
+)
+def correct_meal(
+    id: UUID,
+    body: MealCorrection,
+    db: DB,
+    user: Current,
+    response: Response,
+    request: Request,
+):
+    context = lock_context(db, user.id)
+    meal = active_meal(db, id, user.id, True)
+    check_version(meal, request.headers.get("If-Match"))
+    existing = {
+        i.id: i
+        for i in db.scalars(select(MealLogItem).where(MealLogItem.meal_log_id == id))
+    }
+    ids = [i.item_id for i in body.items if i.item_id is not None]
+    if len(ids) != len(set(ids)) or any(i not in existing for i in ids):
+        raise Problem(422, "itemId phải duy nhất và thuộc bữa ăn đang sửa.")
+    if any(i.item_id and existing[i.item_id].food_id != i.food_id for i in body.items):
+        raise Problem(422, "Đổi thực phẩm bằng cách bỏ món cũ và thêm món mới.")
+    new_ids = {i.food_id for i in body.items if i.item_id is None}
+    foods = {f.id: f for f in db.scalars(select(Food).where(Food.id.in_(new_ids)))}
+    if new_ids != set(foods):
+        raise Problem(422, "foodId không tồn tại trong thư viện.")
+    before = meal_snapshot(db, meal)
+    for item in body.items:
+        if item.item_id:
+            row = existing[item.item_id]
+            # Preserve the historical food snapshot when changing portions.
+            for nutrient in ("calories_kcal", "protein_g", "carbs_g", "fat_g"):
+                setattr(
+                    row, nutrient, getattr(row, nutrient) / row.servings * item.servings
+                )
+            row.servings = item.servings
+        else:
+            food = foods[item.food_id]
+            db.add(
+                MealLogItem(
+                    meal_log_id=id,
+                    food_id=food.id,
+                    food_name=food.name,
+                    serving_size=food.serving_size,
+                    serving_unit=food.serving_unit,
+                    servings=item.servings,
+                    calories_kcal=Decimal(food.calories_kcal) * item.servings,
+                    protein_g=food.protein_g * item.servings,
+                    carbs_g=food.carbs_g * item.servings,
+                    fat_g=food.fat_g * item.servings,
+                )
+            )
+    for item_id, row in existing.items():
+        if item_id not in ids:
+            db.delete(row)
+    meal.meal_type, meal.logged_at, meal.note = (
+        body.meal_type,
+        aware(body.logged_at),
+        body.note,
+    )
+    touch(meal)
+    bump_context(context)
+    db.flush()
+    record_change(db, user.id, "meal-log", meal, before, meal_snapshot(db, meal))
+    etag(response, meal)
+    return meal_output(db, meal)
+
+
+@router.delete(
+    "/meal-logs/{id}",
+    status_code=204,
+    openapi_extra={
+        "parameters": [
+            {
+                "name": "If-Match",
+                "in": "header",
+                "required": True,
+                "schema": {"type": "string"},
+            }
+        ]
+    },
+)
+def delete_meal(id: UUID, db: DB, user: Current, request: Request):
+    context = lock_context(db, user.id)
+    meal = active_meal(db, id, user.id, True)
+    check_version(meal, request.headers.get("If-Match"))
+    before = meal_snapshot(db, meal)
+    if meal.planned_meal_id:
+        planned = owned(db, PlannedMeal, meal.planned_meal_id, user.id, True)
+        if planned.status != "logged":
+            raise Problem(409, "Trạng thái bữa dự kiến không còn khớp nhật ký.")
+        planned.status = "planned"
+        touch(planned)
+        meal.planned_meal_id = None
+    meal.deleted_at = now()
+    touch(meal)
+    bump_context(context)
+    record_change(db, user.id, "meal-log", meal, before, meal_snapshot(db, meal))
+    return Response(status_code=204)
 
 
 @router.get("/planned-meals/{id}", response_model=PlannedMealOut)

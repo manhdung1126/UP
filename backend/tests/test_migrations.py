@@ -24,6 +24,8 @@ def test_postgresql_migration_upgrade_downgrade_and_upgrade(
     command.upgrade(config, "0001")
     assert client.get("/healthz").status_code == 200
     not_ready = client.get("/ready")
+    command.upgrade(config, "0002")
+    assert client.get("/ready").status_code == 503
     command.upgrade(config, "head")
     assert client.get("/ready").json() == {"status": "ready"}
     assert not_ready.status_code == 503

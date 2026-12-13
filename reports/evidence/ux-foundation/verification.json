@@ -1,0 +1,105 @@
+{
+  "checkedAt": "2026-12-13T12:23:25.348383+00:00",
+  "baseCommit": "b70473c",
+  "candidate": "1.4.0-ux",
+  "sourceFingerprints": {
+    "api/openapi.bundle.json": "47af76b7b33db04d20c4085e51bae638e9d91b1531d2e2c6dd8f683fa2809bb0",
+    "api/openapi.yaml": "02237dfe950bb53ba7e4d5dc2b20323973a43b95b8ef31d58d88682f4bd9a17b",
+    "api/paths/auth-planner.yaml": "57ea5254a10cc8f3d447a72af782948b9c439f9f3875f764a9d0e2f73af62f7e",
+    "api/paths/fitness.yaml": "22801b2850f3ba7b795793f5818d22a0549f113ae8cde7a3d0609bbba8fda865",
+    "api/paths/nutrition-plans.yaml": "112e4c3188c185602ab2585c0d333211c389dc78ac8a7695eaeb6917970d5b81",
+    "api/paths/timeline.yaml": "6bfc5d086428824f89617c016d2354755ecf65271b08ac10f4554f3506a874ec",
+    "api/schemas/corrections.yaml": "1749965dab965f74f656f68d30fd8b4c27e52ca89de25d07f52f71e064f4d296",
+    "api/schemas/fitness.yaml": "49559b0c89d44147cffd81f1a586c8e7d59a105ad5130f4fbe12639caada7bd4",
+    "api/schemas/identity.yaml": "a09996b3b8a860d0226da3222d5627772b1ddf8a041e93c083f2adbb4a169f67",
+    "api/schemas/nutrition.yaml": "474754401e205ac18edb637a985e392a8c7f16e1c65507765503e783c8b0f553",
+    "api/schemas/planner.yaml": "da653b0d01b1b97be46520c66eb24e83631961b2d7ba95af972d73c3841c5ace",
+    "api/schemas/plans.yaml": "2154054a64fa1039801503840cf2858d37f10d80306eb388543ebba59895f169",
+    "api/schemas/timeline.yaml": "93c02fcaf703696d29a46385fe517098694abbc7efdd53484550a78f3ecc3a47",
+    "backend/app/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "backend/app/asgi.py": "7e06c147b0f8a8aa0b30370b5060eae5e795f56ed5229f16b5037e07150045ce",
+    "backend/app/changes.py": "972a8059187645a6e0be55ce29b881442b6f13e243331cdb25c5830a1428d138",
+    "backend/app/common.py": "739b4af53926cf9aec2383589d6d128d469fac2333f995cbcbfd8f412208b0c0",
+    "backend/app/compatibility.py": "68a647058bca565bd8f18876268ec2200c96fadcab70a5b6d4aca609a1671d29",
+    "backend/app/fitness.py": "fbdd4911a094814cbf0201bb254c1480081590387f2ab68eb3c9fc0cda01f69a",
+    "backend/app/identity.py": "2eee4ae6e234f4642d202244559a998d260bb7c9850a72bb8a6749040eaa82f9",
+    "backend/app/main.py": "6fe63d47a601fb5b291e793d334835e575184eddf9f7b18fae9e54fa365a4140",
+    "backend/app/models.py": "1a903aee3bb869197411c6b8e81c121164641411a4e7c0f8679c087a9158451c",
+    "backend/app/nutrition.py": "e4293b28faa91cc79452c3d4cc6d226b395e396f5af54b8bf46c95cc97e8af8e",
+    "backend/app/planner.py": "4a7f39f69cb02417a3bad02b68cbddc04389a161e2d9d08687e461d09d399a5b",
+    "backend/app/plans.py": "9368d8477e6b4039dc46ccdfe81f0a86190bffce290b1f3671a82cf3bc1df658",
+    "backend/app/scheduling.py": "6025ab5116bc6045217a4d85eb1e8fed8ad3727870311d06ec1c8104cfea145b",
+    "backend/app/seed.py": "f5f98b45f9b79a0495059d4f3542a5f8259b3bf2d34d8346d18585f5725a9270",
+    "backend/app/timeline.py": "3a7daed6653346ab0147ba49b7af8c507eb2514a6d96d61d82f6316e494473de",
+    "backend/browser-check.cjs": "3e552586e875c3c3442f176be34c5682b5f85a31f5b7903557b6041cbde1d767",
+    "backend/check_contract.py": "1aa896ffe8ef2b95fe1553211354ef57a094c691c4749e275db77bdfe75459bc",
+    "backend/demo/check-ui.cjs": "7cd07d64edd592fa6719a2a74af2e6f1f5d1ecba98db04a851791995e97a7bff",
+    "backend/migrations/versions/0003_correction_history.py": "61c83edc8abb21a531019daff4779b9dc59436e522cdc15309bfb5ccfabf8c12",
+    "backend/tests/test_browser_sessions.py": "35c5903d0b0ee03152e2e6e6a16b82676d195afe0454dd43c0b810641c52321f",
+    "backend/tests/test_confirmation.py": "c47557e1d64ead6b69e3f8daec5d075863a6f48ba92e5debf5d1028a34fa3372",
+    "backend/tests/test_contract_responses.py": "8f952d6a9172b1786e16e33793a9127142212d88e3735dd801b5c35540a6b250",
+    "backend/tests/test_core.py": "9baca3db93eb52d988e734d3e418e8eb37473c6c8c86ac6a324de1ec7fb77aa6",
+    "backend/tests/test_corrections.py": "30a702ca7d7f529f723193983a802388ac12377c5b0517ecd36aff6b0bf4cc98",
+    "backend/tests/test_lifecycle.py": "085f163dd80e043c8d0be497fa4c19694d858fe514388e1a86fb43a6e198fd61",
+    "backend/tests/test_migrations.py": "f9f29f6ca34075c0e7ed2d065fdd10709eb1240ba8113f2c861b4b849450c06e",
+    "backend/tests/test_nutrition.py": "7d4fd332f227d365ab2f408f210a3fe9b311248f63cbfaf27b195ea57fb8f4c6",
+    "backend/tests/test_plans.py": "320e6fb540618adf1c74cd5bd8b294f6cc7553b9f031199f2421d0c4cee77f08",
+    "backend/tests/test_security.py": "ba70e954611e676fd36f34e82687196e78aa5c90278473e7968007802c63d141",
+    "backend/tests/test_timeline.py": "527becf4163fa26dd7691d9f453481a84671d49cca18cc889e7b214df210b091",
+    "frontend/app.js": "114081c8ebf8febc95f2af11ecc4608c69325c3c63ce902ea537ffcd4a1a75c2",
+    "frontend/index.html": "38ac8eeeba7e0dd5e090a62c5fd071aeeef0897ee1d70f7783ce5e9f3d2fe76e",
+    "frontend/styles.css": "980cbfdeabef7f4293faa9b91f8e40eb572efead9a7e13ac4aa6101cb960ecd4"
+  },
+  "environment": {
+    "platform": "macOS-12.7.4-x86_64-i386-64bit-Mach-O",
+    "python": "3.13.12",
+    "database": "PostgreSQL 17.7, dedicated *_test database",
+    "workerCount": 1,
+    "execution": "Serial, nice 10; no performance benchmark added"
+  },
+  "pytest": {
+    "passed": 106,
+    "failed": 0,
+    "warnings": 1,
+    "seconds": 55.97,
+    "log": "pytest.txt"
+  },
+  "contract": {
+    "operations": 42,
+    "differences": 0,
+    "log": "contract.txt"
+  },
+  "spectral": {
+    "errors": 0,
+    "log": "spectral.txt"
+  },
+  "browser": {
+    "groups": 22,
+    "pageApiResponsesObserved": 253,
+    "expectedConsoleErrors": 8,
+    "unexpectedErrors": 0,
+    "report": "ui/report.json",
+    "viewports": [
+      1440,
+      390
+    ],
+    "limitations": "Counts exclude APIRequestContext calls; deliberate 401/404/412/aborted-response cases are included. No claim of a full usability study."
+  },
+  "otherChecks": [
+    "Targeted Ruff: passed",
+    "JavaScript syntax: three files passed",
+    "git diff --check: passed"
+  ],
+  "scopeCompleted": [
+    "Correction UI/API and private atomic audit history",
+    "Saved-plan list",
+    "Session restore/rotation/logout and in-tab draft preservation",
+    "Today navigation and Task shortcuts"
+  ],
+  "remaining": [
+    "Routines, copy previous workout, user foods/meal templates, daily totals",
+    "Seven-day planning and editable proposals",
+    "G02 variants, G03 Hybrid Repair, G04 RescueProposal, G05 decision preview",
+    "Human review, target-machine backup/restore, final release"
+  ]
+}
