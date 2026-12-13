@@ -69,7 +69,8 @@
   }
   document.addEventListener("input", (event) => {
     const form = event.target.closest("form");
-    if (guardedForms.has(form?.id)) markDirty(form);
+    if (guardedForms.has(form?.id) && !event.target.matches(".picker-search"))
+      markDirty(form);
   });
   window.addEventListener("beforeunload", (event) => {
     if ((state.token || state.reauth) && dirtyForms.size) {
@@ -169,9 +170,87 @@
     target.textContent = text;
     target.classList.toggle("error", error);
     target.setAttribute("role", error ? "alert" : "status");
+    if (text && text !== "Đang xử lý…")
+      window.dispatchEvent(
+        new CustomEvent("up:feedback", { detail: { text, error } }),
+      );
+  }
+  function revealControl(control) {
+    for (
+      let parent = control?.parentElement;
+      parent;
+      parent = parent.parentElement
+    )
+      if (parent.tagName === "DETAILS") parent.open = true;
+  }
+  document.addEventListener(
+    "invalid",
+    (event) => revealControl(event.target),
+    true,
+  );
+  function humanContent(kind, payload) {
+    const content = node("div", null, "human-content");
+    if (kind === "task") {
+      content.append(
+        node(
+          "p",
+          `Ưu tiên ${labels[payload.priority] || "Vừa"} · ${num(payload.estimateMinutes)} phút`,
+        ),
+      );
+    } else {
+      const list = node("ul");
+      if (kind === "workout") {
+        for (const [i, e] of payload.exercises.entries()) {
+          const name =
+            state.exercises.find((x) => x.id === e.exerciseId)?.name ||
+            `Bài tập ${i + 1}`;
+          list.append(
+            node(
+              "li",
+              `${name} · ${e.sets} hiệp × ${e.reps} lần${e.weightKg != null ? ` · ${num(e.weightKg)} kg` : ""}`,
+            ),
+          );
+        }
+        if (payload.estimatedDurationMinutes)
+          content.append(
+            node("p", `${payload.estimatedDurationMinutes} phút dự kiến`),
+          );
+      } else {
+        content.append(node("p", labels[payload.mealType] || "Bữa ăn"));
+        for (const item of payload.items) {
+          const food = state.foods.find((f) => f.id === item.foodId);
+          list.append(
+            node(
+              "li",
+              `${food ? displayFoodName(food.name) : "Thực phẩm đã chọn"} · ${num(item.servings)} phần${food ? ` (${food.servingSize} ${food.servingUnit}/phần)` : ""}${food && sampleFood(food) ? " · mẫu tham khảo" : ""}`,
+            ),
+          );
+        }
+      }
+      content.append(list);
+    }
+    return content;
   }
   function empty(id, text) {
     $(id).replaceChildren(node("p", text, "empty"));
+    const actions = {
+      "task-list": ["Thêm việc đầu tiên", "task-form"],
+      "session-list": ["Bắt đầu buổi tập", "session-form"],
+      "routine-list": ["Tạo buổi tập mẫu", "routine-form"],
+      "template-list": ["Tạo bữa ăn mẫu", "template-form"],
+      "meal-list": ["Ghi bữa ăn đầu tiên", "meal-form"],
+    };
+    if (actions[id]) {
+      const [label, formId] = actions[id];
+      $(id).append(
+        button(label, () => {
+          const form = $(formId);
+          revealControl(form);
+          form.scrollIntoView({ block: "center" });
+          form.querySelector("input,select,textarea")?.focus();
+        }),
+      );
+    }
   }
   function loading(id) {
     $(id).replaceChildren(node("p", "Đang tải dữ liệu…", "loading"));
@@ -226,7 +305,7 @@
         data = JSON.parse(raw);
       } catch {
         throw new Error(
-          `Máy chủ trả dữ liệu không đọc được (HTTP ${response.status}).`,
+          "Máy chủ chưa phản hồi đúng. Bạn thử lại sau một lát nhé.",
         );
       }
     }
@@ -243,20 +322,31 @@
         });
       }
       if (response.status === 401 && authenticated) requireLogin();
-      const details =
-        typeof data?.detail === "string" ? data.detail : data?.title;
       const sessionExpired = authenticated || path === "/auth/refresh";
       const hints = {
         401: sessionExpired
           ? "Phiên đã hết hạn. Vui lòng đăng nhập lại."
           : "Email hoặc mật khẩu chưa đúng.",
-        409: "Dữ liệu bị xung đột. Kiểm tra thông tin rồi thử lại.",
-        412: "Dữ liệu đã thay đổi ở nơi khác. Bấm Làm mới rồi thử lại.",
-        428: "Cần tải phiên bản mới nhất trước khi lưu. Bấm Làm mới rồi thử lại.",
+        403: "Bạn chưa được phép thực hiện thao tác này.",
+        404: "Mục này không còn tồn tại. Hãy làm mới danh sách.",
+        409: "Lịch hoặc dữ liệu đã thay đổi. Hãy làm mới và kiểm tra lại trước khi lưu.",
+        412: "Dữ liệu đã thay đổi ở nơi khác. Hủy sửa rồi mở lại để lấy bản mới; nội dung bạn đang nhập vẫn được giữ.",
+        428: "Cần tải lại mục này trước khi lưu. Nội dung bạn đang nhập vẫn được giữ.",
         422: "Thông tin chưa hợp lệ. Kiểm tra các trường vừa nhập.",
+        429: "Bạn thao tác hơi nhanh. Chờ một phút rồi thử lại nhé.",
       };
+      let detail = typeof data?.detail === "string" ? data.detail : "";
+      if (
+        /If-Match|Idempotency|UUID|optionId|activityIds|resource|context|revision|JSON|foodId|exerciseId|version/i.test(
+          detail,
+        )
+      )
+        detail = "";
+      if ([401, 403, 404, 412, 428, 429].includes(response.status)) detail = "";
       const error = new Error(
-        `${hints[response.status] || "Không thể thực hiện yêu cầu."}${details ? ` ${details}` : ""} (HTTP ${response.status})`,
+        detail ||
+          hints[response.status] ||
+          "Chưa thể lưu lúc này. Nội dung bạn đang nhập vẫn còn; hãy thử lại sau.",
       );
       error.status = response.status;
       if (response.status === 401 && authenticated) error.cancelled = true;
@@ -371,8 +461,14 @@
     message("auth-message");
   }
   function signOut(note = "Đã đăng xuất trên tab này.") {
+    window.dispatchEvent(new Event("up:account-cleared"));
     resetRescue();
     resetLibrary();
+    document.querySelectorAll("#app-view details[open]").forEach((el) => {
+      el.open = false;
+    });
+    for (const id of ["set-exercise-search", "meal-food-search"])
+      $(id).value = "";
     dirtyForms.clear();
     state.token = null;
     state.userId = null;
@@ -468,6 +564,7 @@
     field($("plan-form"), "weekStart").value = localDate(monday);
   }
   async function openPage(page) {
+    window.dispatchEvent(new Event("up:page-changed"));
     state.page = page;
     document.querySelectorAll(".page").forEach((el) => {
       el.hidden = el.id !== `page-${page}`;
@@ -773,6 +870,7 @@
   }
   function fillTaskForm(task) {
     const form = $("task-form");
+    $("task-options").open = true;
     for (const name of [
       "title",
       "status",
@@ -790,6 +888,7 @@
     $("task-form-title").textContent = "Thêm công việc";
     $("task-submit").textContent = "Lưu công việc";
     $("cancel-task-edit").hidden = true;
+    $("task-options").open = false;
   }
   $("cancel-task-edit").addEventListener("click", cancelTaskEdit);
   formAction("task-form", "planner-message", async (form) => {
@@ -891,6 +990,7 @@
     $("event-form-title").textContent = "Dành một khoảng thời gian";
     $("event-submit").textContent = "Lưu sự kiện";
     $("cancel-event-edit").hidden = true;
+    $("event-options").open = false;
   }
   async function editEvent(id) {
     const result = await prepareEdit("event-form", async () => {
@@ -908,6 +1008,7 @@
     $("event-form-title").textContent = "Sửa sự kiện";
     $("event-submit").textContent = "Lưu thay đổi";
     $("cancel-event-edit").hidden = false;
+    $("event-options").open = true;
     clearDirty(form);
     form.scrollIntoView({ block: "center" });
     field(form, "title").focus();
@@ -1271,7 +1372,7 @@
       );
     if (session.plannedContent || session.sets?.length) {
       target.append(
-        button("Dùng lại làm routine", (click) =>
+        button("Lưu thành buổi tập mẫu", (click) =>
           run("fitness-message", click.currentTarget, async () => {
             let exercises = session.plannedContent?.exercises;
             if (!exercises)
@@ -1283,7 +1384,7 @@
               }));
             if (exercises.length > 30)
               throw new Error(
-                "Buổi có hơn 30 hiệp riêng. Tạo routine và chọn các bài cần dùng lại.",
+                "Buổi có hơn 30 hiệp riêng. Hãy chọn những bài cần lưu vào mẫu.",
               );
             await routineDraft({
               title: session.title,
@@ -1297,8 +1398,8 @@
     if (session.plannedContent) {
       const details = node("details", null, "plan-details below");
       details.append(
-        node("summary", "Nội dung dự kiến (chưa phải kết quả tập)"),
-        node("pre", JSON.stringify(session.plannedContent, null, 2)),
+        node("summary", "Các bài tập dự kiến"),
+        humanContent("workout", session.plannedContent),
       );
       target.append(details);
     }
@@ -1370,6 +1471,10 @@
   });
   formAction("set-form", "fitness-message", async (form) => {
     if (!state.session) throw new Error("Hãy chọn buổi tập trước.");
+    if (!value(form, "exerciseId"))
+      throw new Error(
+        "Chưa chọn được bài tập. Thử từ khóa khác rồi chọn bài trước khi lưu.",
+      );
     const edit = state.setEdit;
     await api(
       `/workout-sessions/${state.session.id}/sets${edit ? `/${edit.id}` : ""}`,
@@ -1387,10 +1492,7 @@
     cancelSetEdit();
     await loadSession(state.session.id);
     await loadSessions();
-    message(
-      "fitness-message",
-      "Đã lưu hiệp. Volume được máy chủ tính từ kết quả của bạn.",
-    );
+    message("fitness-message", "Đã lưu hiệp tập của bạn.");
   });
   $("complete-session").addEventListener("click", (event) =>
     run("fitness-message", event.currentTarget, async () => {
@@ -1410,10 +1512,25 @@
       message("fitness-message", "Đã hoàn tất buổi tập. Kết quả đã được lưu.");
     }),
   );
+  const catalogRequests = { exercise: 0, food: 0 };
+  function mergeCatalog(current, incoming) {
+    return [
+      ...new Map(
+        [...current, ...incoming].map((item) => [item.id, item]),
+      ).values(),
+    ];
+  }
   async function loadExerciseOptions() {
-    const { data } = await api("/exercises?page=1&size=100");
-    state.exercises = data.items;
+    const request = ++catalogRequests.exercise;
+    const q = $("set-exercise-search").value.trim();
+    const { data } = await api(`/exercises${query({ page: 1, size: 100, q })}`);
+    if (request !== catalogRequests.exercise) return;
+    state.exercises = mergeCatalog(state.exercises, data.items);
     fillOptions("set-exercise", data.items);
+    if (!data.items.length)
+      $("set-exercise").append(
+        new Option("Không có bài phù hợp. Thử từ khóa khác.", ""),
+      );
     if (state.session) renderSession();
   }
   async function loadExercises() {
@@ -1440,7 +1557,7 @@
           exercise.instructions.forEach((text) =>
             instructions.append(node("li", text)),
           );
-          details.append(instructions, node("p", `Nguồn: ${exercise.source}`));
+          details.append(instructions);
           card.append(details);
           return card;
         }),
@@ -1499,7 +1616,7 @@
       if (error.status !== 404) throw error;
       state.profileEtag = null;
       $("profile-note").textContent =
-        "Chưa có hồ sơ. Điền thông tin để máy chủ tính mục tiêu tham khảo.";
+        "Điền hồ sơ nếu bạn muốn xem mục tiêu dinh dưỡng tham khảo.";
       $("nutrition-target").replaceChildren();
     }
   }
@@ -1552,17 +1669,27 @@
   function displayFoodName(name) {
     return name.replace(/ — mẫu demo$/, "");
   }
+  function sampleFood(food) {
+    return /UP Week12 OpenAPI fixture/.test(food.source || "");
+  }
+  function foodLabel(food) {
+    return `${displayFoodName(food.name)} · ${food.servingSize} ${food.servingUnit}/phần${sampleFood(food) ? " · mẫu tham khảo" : ""}`;
+  }
   async function loadFoodOptions() {
-    const { data } = await api("/foods?page=1&size=100");
-    state.foods = data.items;
+    const request = ++catalogRequests.food;
+    const q = $("meal-food-search").value.trim();
+    const { data } = await api(`/foods${query({ page: 1, size: 100, q })}`);
+    if (request !== catalogRequests.food) return;
+    state.foods = mergeCatalog(state.foods, data.items);
     fillOptions(
       "meal-food",
-      data.items.map((food) => ({
-        id: food.id,
-        name: `${displayFoodName(food.name)} · ${food.servingSize} ${food.servingUnit}/phần`,
-      })),
+      data.items.map((food) => ({ id: food.id, name: foodLabel(food) })),
     );
     $("add-meal-item").disabled = !data.items.length;
+    if (!data.items.length)
+      $("meal-food").append(
+        new Option("Không có món phù hợp. Thử từ khóa khác.", ""),
+      );
   }
   async function loadFoods() {
     loading("food-list");
@@ -1593,11 +1720,12 @@
               food.allergens?.length
                 ? `Dị ứng: ${food.allergens.join(", ")}`
                 : known
-                  ? "Nguồn ghi nhận không có chất gây dị ứng."
+                  ? "Chưa ghi nhận chất gây dị ứng."
                   : "Dị ứng: chưa xác định đầy đủ.",
             ),
-            node("p", `Nguồn: ${food.source}`),
           );
+          if (sampleFood(food))
+            card.append(node("span", "Dữ liệu mẫu", "sample-badge"));
           return card;
         }),
       );
@@ -1695,6 +1823,7 @@
     state.mealEdit = null;
     $("meal-submit").textContent = "Lưu bữa ăn";
     $("cancel-meal-edit").hidden = true;
+    $("meal-options").open = false;
     clearDirty($("meal-form"));
     state.mealItems = [];
     state.plannedMeal = plannedMeal;
@@ -1750,6 +1879,7 @@
     field(form, "note").value = meal.note || "";
     $("meal-submit").textContent = "Lưu thay đổi bữa ăn";
     $("cancel-meal-edit").hidden = false;
+    $("meal-options").open = true;
     renderMealDraft();
     form.scrollIntoView({ block: "center" });
     field(form, "mealType").focus();
@@ -1788,7 +1918,7 @@
     await loadDaySummary();
     message(
       "nutrition-message",
-      "Đã lưu bữa ăn. Kcal và macro do máy chủ tính theo khẩu phần đã ăn.",
+      "Đã lưu bữa ăn và cập nhật dinh dưỡng trong ngày.",
     );
   });
   async function loadMeals() {
@@ -1821,7 +1951,7 @@
             ),
             node(
               "p",
-              `Đạm ${num(meal.totalProteinG)} g · Carb ${num(meal.totalCarbsG)} g · Béo ${num(meal.totalFatG)} g`,
+              `Đạm ${num(meal.totalProteinG)} g · Tinh bột ${num(meal.totalCarbsG)} g · Béo ${num(meal.totalFatG)} g`,
             ),
           );
           if (meal.note) card.append(node("p", meal.note));
@@ -1903,7 +2033,7 @@
           node("h3", `Tuần ${plan.weekStart} · ${plan.focus}`),
           node(
             "p",
-            `${labels[plan.status]} · ${labels[plan.source]} · Cập nhật ${when(plan.updatedAt)}`,
+            `${labels[plan.status]} · Cập nhật ${when(plan.updatedAt)}`,
           ),
           button("Mở kế hoạch", (click) =>
             run("weekplan-message", click.currentTarget, () =>
@@ -1983,6 +2113,7 @@
     state.plan = plan;
     state.planEtag = etag;
     $("plan-id").value = plan.id;
+    await loadTogether([loadExerciseOptions, loadFoodOptions]);
     renderPlan(plan);
     await loadPlans();
   }
@@ -1997,7 +2128,7 @@
     const head = node("div", null, "item-head");
     head.append(
       node("h3", `Tuần ${plan.weekStart}`),
-      node("span", labels[plan.source] || plan.source, "badge"),
+      node("span", labels[plan.status] || plan.status, "badge"),
     );
     target.append(
       head,
@@ -2006,7 +2137,7 @@
         `Trạng thái: ${labels[plan.status] || plan.status}`,
         "detail-meta",
       ),
-      node("p", `ID: ${plan.id}`, "plan-id"),
+
       button("Làm mới kế hoạch", (event) =>
         run("weekplan-message", event.currentTarget, () => readPlan(plan.id)),
       ),
@@ -2107,7 +2238,7 @@
       const details = node("details", null, "plan-details");
       details.append(
         node("summary", "Nội dung đề xuất"),
-        node("pre", JSON.stringify(item.payload, null, 2)),
+        humanContent(item.kind, item.payload),
       );
       block.append(details);
       if (canAccept && !item.accepted)
@@ -2119,7 +2250,7 @@
           ),
         );
       if (item.accepted) {
-        block.append(node("p", "Đã nhận · Dữ liệu đã lưu", "pill is-done"));
+        block.append(node("p", "Đã thêm vào lịch", "pill is-done"));
         const refs = node("div", null, "resource-links");
         for (const ref of item.createdResources || []) {
           const label = ref.resourceUri.includes("/events/")
@@ -2142,8 +2273,8 @@
     if (canAccept) {
       const controls = node("div", null, "actions below");
       controls.append(
-        button("Nhận các mục đã chọn", () => confirmPlan(false), "primary"),
-        button("Nhận tất cả mục còn lại", () => confirmPlan(true), "primary"),
+        button("Thêm các mục đã chọn", () => confirmPlan(false), "primary"),
+        button("Thêm tất cả vào lịch", () => confirmPlan(true), "primary"),
       );
       target.append(controls);
     }
@@ -2164,7 +2295,7 @@
     target.append(
       node(
         "p",
-        "Nhận kế hoạch tạo lịch dự kiến. Chỉ ghi hiệp tập hoặc nhật ký bữa ăn sau khi thực hiện.",
+        "Các mục đã chọn sẽ được thêm vào lịch. Ghi kết quả tập và bữa ăn sau khi thực hiện.",
         "small muted below",
       ),
     );
@@ -2219,12 +2350,30 @@
     }
     let output = block.querySelector(".saved-resource");
     if (!output) {
-      output = node("pre", null, "saved-resource");
+      output = node("div", null, "saved-resource human-content");
       block.append(output);
     }
-    output.textContent = isPlannedMeal
-      ? `${data.title} · ${labels[data.status] || data.status}`
-      : JSON.stringify(data, null, 2);
+    output.replaceChildren(node("strong", data.title));
+    if (isPlannedMeal)
+      output.append(node("p", labels[data.status] || data.status));
+    else if (path.startsWith("/events/")) {
+      output.append(
+        node("p", `${when(data.startAt)} → ${when(data.endAt)}`),
+        button("Sửa sự kiện", () =>
+          run("weekplan-message", null, async () => {
+            await openPage("planner");
+            await editEvent(data.id);
+          }),
+        ),
+      );
+    } else {
+      output.append(node("p", labels[data.status] || data.status));
+      if (data.dueAt)
+        output.append(node("p", `Hạn hoàn thành: ${when(data.dueAt)}`));
+      if (data.estimateMinutes)
+        output.append(node("p", `${data.estimateMinutes} phút dự kiến`));
+      if (data.description) output.append(node("p", data.description));
+    }
   }
 
   function confirmPlan(acceptAll) {
@@ -2243,8 +2392,8 @@
       if (
         !confirm(
           acceptAll
-            ? "Nhận tất cả mục chưa nhận và tạo lịch dự kiến?"
-            : `Nhận ${ids.length} mục đã chọn và tạo lịch dự kiến?`,
+            ? "Thêm tất cả mục còn lại vào lịch của bạn?"
+            : `Thêm ${ids.length} mục đã chọn vào lịch của bạn?`,
         )
       )
         return;
@@ -2271,7 +2420,7 @@
       await readPlan(plan.id);
       message(
         "weekplan-message",
-        `Đã nhận ${result.data.acceptedCount} mục và lưu lịch dự kiến. Chưa tạo nhật ký thực tế.`,
+        `Đã thêm ${result.data.acceptedCount} mục vào lịch của bạn.`,
       );
     });
   }
@@ -2300,7 +2449,7 @@
       $(id).replaceChildren();
     fillOptions("weekly-routine", [], "Bài minh họa");
     fillOptions("weekly-templates", []);
-    $("routine-save").textContent = "Lưu routine";
+    $("routine-save").textContent = "Lưu buổi tập mẫu";
     $("template-save").textContent = "Lưu bữa mẫu";
     $("routine-cancel").hidden = $("template-cancel").hidden = true;
   }
@@ -2317,21 +2466,69 @@
     wrap.append(input);
     return wrap;
   }
+  function pickerSearch(select, kind) {
+    const search = node("input", null, "picker-search");
+    search.type = "search";
+    search.maxLength = 100;
+    search.placeholder = kind === "exercise" ? "Tìm bài tập…" : "Tìm món ăn…";
+    search.setAttribute("aria-label", search.placeholder.replace("…", ""));
+    let timer,
+      sequence = 0;
+    search.addEventListener("input", () => {
+      clearTimeout(timer);
+      const request = ++sequence;
+      timer = setTimeout(async () => {
+        try {
+          const { data } = await api(
+            `/${kind === "exercise" ? "exercises" : "foods"}${query({ page: 1, size: 100, q: search.value.trim() })}`,
+          );
+          if (request !== sequence || !select.isConnected) return;
+          const key = kind === "exercise" ? "exercises" : "foods";
+          state[key] = mergeCatalog(state[key], data.items);
+          const old = select.value;
+          select.replaceChildren(
+            ...data.items.map(
+              (item) =>
+                new Option(
+                  kind === "food" ? foodLabel(item) : item.name,
+                  item.id,
+                ),
+            ),
+          );
+          if (data.items.some((item) => item.id === old)) select.value = old;
+          select.disabled = !data.items.length;
+          if (!data.items.length)
+            select.append(
+              new Option("Không có kết quả. Thử từ khóa khác.", ""),
+            );
+        } catch (error) {
+          if (!error.cancelled && select.isConnected)
+            message(
+              kind === "exercise" ? "fitness-message" : "nutrition-message",
+              error.message,
+              true,
+            );
+        }
+      }, 250);
+    });
+    return search;
+  }
   function routineRow(exercise = {}) {
     const row = node("div", null, "item"),
       select = node("select");
     row.dataset.routineRow = "";
     select.name = "exerciseId";
+    select.setAttribute("aria-label", "Bài tập");
     select.required = true;
     for (const e of state.exercises) select.append(new Option(e.name, e.id));
     if (exercise.exerciseId) select.value = exercise.exerciseId;
     const label = node("label", "Bài tập");
-    label.append(select);
+    label.append(pickerSearch(select, "exercise"), select);
     row.append(label);
     const numbers = node("div", null, "form-row");
     numbers.append(
       control("Hiệp", "sets", "number", exercise.sets ?? 3, 1, 50),
-      control("Reps", "reps", "number", exercise.reps ?? 10, 1, 10000),
+      control("Số lần", "reps", "number", exercise.reps ?? 10, 1, 10000),
       control(
         "Tạ (kg)",
         "weightKg",
@@ -2340,6 +2537,16 @@
         0,
         10000,
       ),
+    );
+    const essential = node("label", "Bài thiết yếu "),
+      check = node("input");
+    check.type = "checkbox";
+    check.name = "essential";
+    check.checked = exercise.essential ?? true;
+    essential.append(check);
+    const policy = node("details", null, "form-options below-sm");
+    policy.append(
+      node("summary", "Khi dùng phiên bản ngắn"),
       control(
         "Hiệp tối thiểu",
         "minimumSets",
@@ -2348,16 +2555,11 @@
         1,
         50,
       ),
+      essential,
     );
-    const essential = node("label", "Bài thiết yếu "),
-      check = node("input");
-    check.type = "checkbox";
-    check.name = "essential";
-    check.checked = exercise.essential ?? true;
-    essential.append(check);
     row.append(
       numbers,
-      essential,
+      policy,
       button(
         "Bỏ bài",
         () => {
@@ -2374,6 +2576,7 @@
       select = node("select");
     row.dataset.templateRow = "";
     select.name = "foodId";
+    select.setAttribute("aria-label", "Thực phẩm");
     select.required = true;
     for (const food of state.foods)
       select.append(
@@ -2384,7 +2587,7 @@
       );
     if (item.foodId) select.value = item.foodId;
     const label = node("label", "Thực phẩm");
-    label.append(select);
+    label.append(pickerSearch(select, "food"), select);
     row.append(
       label,
       control("Số phần", "servings", "number", item.servings ?? 1, 0.1, 50),
@@ -2419,8 +2622,9 @@
     library.routineEdit = null;
     $("routine-form").reset();
     $("routine-exercises").replaceChildren();
-    $("routine-save").textContent = "Lưu routine";
+    $("routine-save").textContent = "Lưu buổi tập mẫu";
     $("routine-cancel").hidden = true;
+    $("routine-editor").open = false;
     clearDirty($("routine-form"));
   }
   function cancelTemplate() {
@@ -2429,6 +2633,7 @@
     $("template-items").replaceChildren();
     $("template-save").textContent = "Lưu bữa mẫu";
     $("template-cancel").hidden = true;
+    $("template-editor").open = false;
     clearDirty($("template-form"));
   }
   $("routine-cancel").addEventListener("click", cancelRoutine);
@@ -2437,14 +2642,16 @@
     if (!discardForm("routine-form")) return;
     cancelRoutine();
     library.routineEdit = edit;
+    $("routine-editor").open = true;
+    $("routine-options").open = data.shortDurationMinutes != null;
     field($("routine-form"), "title").value = data.title;
     field($("routine-form"), "duration").value = data.estimatedDurationMinutes;
     field($("routine-form"), "shortDuration").value =
       data.shortDurationMinutes ?? "";
     data.exercises.forEach(routineRow);
     $("routine-save").textContent = edit
-      ? "Lưu thay đổi routine"
-      : "Lưu routine";
+      ? "Lưu thay đổi mẫu"
+      : "Lưu buổi tập mẫu";
     $("routine-cancel").hidden = !edit;
     $("routine-library").scrollIntoView({ block: "start" });
     field($("routine-form"), "title").focus();
@@ -2454,6 +2661,8 @@
     if (!discardForm("template-form")) return;
     cancelTemplate();
     library.templateEdit = edit;
+    $("template-editor").open = true;
+    $("template-options").open = !!edit;
     const form = $("template-form");
     field(form, "title").value = data.title;
     field(form, "mealType").value = data.mealType;
@@ -2480,7 +2689,8 @@
         essential: get("essential").checked,
       };
     });
-    if (!exercises.length) throw new Error("Thêm ít nhất một bài vào routine.");
+    if (!exercises.length)
+      throw new Error("Thêm ít nhất một bài vào buổi tập mẫu.");
     const edit = library.routineEdit;
     await api(edit ? `/workout-routines/${edit.id}` : "/workout-routines", {
       method: edit ? "PUT" : "POST",
@@ -2497,7 +2707,7 @@
     cancelRoutine();
     library.routinePage = 1;
     await loadRoutines();
-    message("fitness-message", "Đã lưu routine riêng của bạn.");
+    message("fitness-message", "Đã lưu buổi tập mẫu.");
   });
   formAction("template-form", "nutrition-message", async (form) => {
     const items = [
@@ -2524,11 +2734,12 @@
     cancelTemplate();
     library.templatePage = 1;
     await loadTemplates();
-    message("nutrition-message", "Đã lưu bữa mẫu và snapshot dinh dưỡng.");
+    message("nutrition-message", "Đã lưu bữa ăn mẫu.");
   });
   formAction("food-create-form", "nutrition-message", async (form) => {
     const body = {};
-    for (const n of ["name", "servingUnit", "source"]) body[n] = value(form, n);
+    for (const n of ["name", "servingUnit"]) body[n] = value(form, n);
+    body.source = value(form, "source") || "Người dùng tự nhập";
     for (const n of [
       "servingSize",
       "caloriesKcal",
@@ -2539,7 +2750,8 @@
       body[n] = Number(value(form, n));
     body.allergens = split(value(form, "allergens"));
     body.allergenDataKnown = field(form, "allergenDataKnown").checked;
-    await api("/foods", { method: "POST", body });
+    const created = await api("/foods", { method: "POST", body });
+    state.foods = mergeCatalog(state.foods, [created.data]);
     form.reset();
     await loadFoods();
     await loadFoodOptions();
@@ -2580,7 +2792,9 @@
         },
       );
     });
-    card.append(form);
+    const disclosure = node("details", null, "form-options below-sm");
+    disclosure.append(node("summary", "Lên lịch từ mẫu"), form);
+    card.append(disclosure);
   }
   async function loadRoutines() {
     const { data } = await api(
@@ -2599,14 +2813,14 @@
         );
         const actions = node("div", null, "actions");
         actions.append(
-          button("Sửa routine", (click) =>
+          button("Sửa mẫu", (click) =>
             run("fitness-message", click.currentTarget, async () => {
               const x = await api(`/workout-routines/${r.id}`);
               await routineDraft(x.data, { id: r.id, etag: x.etag });
             }),
           ),
           button(
-            "Xóa routine",
+            "Xóa mẫu",
             (click) =>
               run("fitness-message", click.currentTarget, async () => {
                 if (
@@ -2633,7 +2847,7 @@
     if (!data.items.length)
       empty(
         "routine-list",
-        "Chưa có routine. Thêm bài hoặc dùng lại một buổi đã tập.",
+        "Chưa có buổi tập mẫu. Tạo một mẫu để lên lịch nhanh cho lần sau.",
       );
     paginate("routine-pagination", data, library.routinePage, (p) => {
       library.routinePage = p;
@@ -2816,6 +3030,7 @@
           select = node("select");
         row.dataset.exerciseEditor = "";
         select.name = "exerciseId";
+        select.setAttribute("aria-label", "Bài tập");
         for (const x of state.exercises)
           select.append(new Option(x.name, x.id));
         select.value = e.exerciseId;
@@ -2823,7 +3038,7 @@
         row.append(
           label,
           control("Hiệp", "sets", "number", e.sets, 1, 50),
-          control("Reps", "reps", "number", e.reps, 1, 10000),
+          control("Số lần", "reps", "number", e.reps, 1, 10000),
           control("Tạ (kg)", "weightKg", "number", e.weightKg ?? 0, 0, 10000),
         );
         form.append(row);
@@ -2843,6 +3058,7 @@
           select = node("select");
         row.dataset.foodEditor = "";
         select.name = "foodId";
+        select.setAttribute("aria-label", "Thực phẩm");
         for (const f of state.foods)
           select.append(new Option(displayFoodName(f.name), f.id));
         select.value = i.foodId;
@@ -3090,7 +3306,7 @@
           section.append(
             node(
               "p",
-              "Bản ngắn chỉ giữ bài thiết yếu và số hiệp tối thiểu bạn đã khai báo.",
+              "Bản ngắn giữ các bài quan trọng và số hiệp tối thiểu bạn đã chọn.",
             ),
           );
         if (change.templateId)
@@ -3257,6 +3473,82 @@
       throw error;
     }
   }
+  for (const button of document.querySelectorAll("[data-quick-page]"))
+    button.addEventListener("click", () =>
+      run("global-message", button, async () => {
+        await openPage(button.dataset.quickPage);
+        const form = $(button.dataset.quickFocus);
+        revealControl(form);
+        form.scrollIntoView({
+          block: "center",
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "instant"
+            : "smooth",
+        });
+        form
+          .querySelector("input:not([type=hidden]),select,textarea")
+          ?.focus({ preventScroll: true });
+      }),
+    );
+  function bindPickerSearch(id, loader, scope) {
+    let timer;
+    $(id).addEventListener("input", () => {
+      clearTimeout(timer);
+      // Invalidate already-running searches immediately, before the debounce.
+      catalogRequests[id === "set-exercise-search" ? "exercise" : "food"]++;
+      timer = setTimeout(() => {
+        if (state.token) run(scope, null, loader);
+      }, 250);
+    });
+  }
+  bindPickerSearch(
+    "set-exercise-search",
+    loadExerciseOptions,
+    "fitness-message",
+  );
+  bindPickerSearch("meal-food-search", loadFoodOptions, "nutrition-message");
+  function showDataInfo() {
+    const target = $("data-info-content");
+    target.replaceChildren(
+      node(
+        "p",
+        "Dinh dưỡng được tính theo khẩu phần đã ghi. Thông tin dị ứng chưa đầy đủ sẽ được ghi rõ khi bạn chọn món.",
+        "small muted",
+      ),
+    );
+    for (const [title, items] of [
+      ["Thực phẩm", state.foods],
+      ["Bài tập", state.exercises],
+    ]) {
+      const section = node("details", null, "form-options");
+      section.append(node("summary", `${title} (${items.length})`));
+      const list = node("div", null, "item-list below-sm");
+      for (const item of items) {
+        const card = node("div", null, "item");
+        card.append(
+          node("strong", displayFoodName(item.name)),
+          node("p", item.source || "Người dùng tự nhập"),
+        );
+        list.append(card);
+      }
+      if (!items.length)
+        list.append(
+          node("p", "Mở khu vực tương ứng để xem dữ liệu.", "small muted"),
+        );
+      section.append(list);
+      target.append(section);
+    }
+    const license = node("a", "Giới thiệu dữ liệu và giấy phép ↗");
+    license.href =
+      "https://github.com/manhdung1126/UP/blob/main/docs/DATA-SOURCES.md";
+    license.target = "_blank";
+    license.rel = "noopener";
+    target.append(license);
+    $("data-info").showModal();
+  }
+  for (const id of ["open-data-info", "footer-data-info"])
+    $(id).addEventListener("click", showDataInfo);
+  $("close-data-info").addEventListener("click", () => $("data-info").close());
   configureAuth("login");
   setDefaults();
   restoreSession();

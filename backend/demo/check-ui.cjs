@@ -37,6 +37,7 @@ let browser;
     assert.equal(await page.locator('#set-form').isVisible(), false);
   };
   await page.goto('http://127.0.0.1:8000/');
+  if (await page.locator('#welcome-guide').isVisible()) await page.locator('#guide-skip').click();
   await loginAndOpen(); await openSession();
   await page.screenshot({ path: path.join(out, 'fitness-desktop.png'), fullPage: true });
   checks.push('Login A and read the exact API-demo session: completed, 500kg, add-set form hidden.');
