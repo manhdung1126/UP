@@ -1,0 +1,45 @@
+{
+  "checkedAt": "2026-12-13T09:31:23.400633+00:00",
+  "machine": {
+    "platform": "macOS-12.7.4-x86_64-i386-64bit-Mach-O",
+    "architecture": "x86_64",
+    "logicalCPUs": 4,
+    "python": "3.13.12"
+  },
+  "protocol": {
+    "caseSeconds": 5,
+    "repetitions": 1,
+    "concurrency": 1,
+    "apiWorkers": 1,
+    "clientPacingSeconds": 0.5,
+    "nice": 10,
+    "database": "up_benchmark_test",
+    "datasetPerUser": {
+      "tasks": 10,
+      "exerciseCatalog": 24,
+      "foodCatalog": 2,
+      "events": 40,
+      "plannedWorkouts": 1,
+      "workoutSnapshotBytes": 131072
+    }
+  },
+  "sourceCommit": "532103b5beb6c4f3997fa66ad33ed297c0e82454",
+  "workingTreeDirty": true,
+  "scope": "Short paced loopback HTTP measurements, not saturation, production capacity or the plan's longer benchmark protocol. Timeline fixture includes a synthetic 128 KiB snapshot; observations do not establish a general speedup.",
+  "cases": [
+    {
+      "method": "GET",
+      "path": "/api/v1/timeline?fromDate=2026-12-14&toDate=2026-12-15&timezone=UTC",
+      "samples": 10,
+      "elapsedSeconds": 5.02,
+      "p50Ms": 30.7,
+      "p95Ms": 140.49,
+      "throughputRequestsPerSecond": 1.99,
+      "statusCounts": {
+        "200": 10
+      },
+      "errorRate": 0.0,
+      "expected409or412": 0
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+--- a/backend/app/planner.py
++++ b/backend/app/planner.py
+@@ -32,2 +32,2 @@
+-    events = db.scalars(
+-        select(Event)
++    events = db.execute(
++        select(Event.id, Event.title, Event.start_at, Event.end_at)
+--- a/backend/app/fitness.py
++++ b/backend/app/fitness.py
+@@ -35,2 +35,9 @@
+-    sessions = db.scalars(
+-        select(WorkoutSession)
++    sessions = db.execute(
++        select(
++            WorkoutSession.id,
++            WorkoutSession.title,
++            WorkoutSession.status,
++            WorkoutSession.scheduled_at,
++            WorkoutSession.started_at,
++            WorkoutSession.estimated_duration_minutes,
++        )
+--- a/backend/app/nutrition.py
++++ b/backend/app/nutrition.py
+@@ -36,2 +36,7 @@
+-    meals = db.scalars(
+-        select(PlannedMeal)
++    meals = db.execute(
++        select(
++            PlannedMeal.id,
++            PlannedMeal.title,
++            PlannedMeal.scheduled_at,
++            PlannedMeal.estimated_duration_minutes,
++        )

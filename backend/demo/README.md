@@ -110,7 +110,7 @@ npm install --prefix .local-demo/tools --ignore-scripts --no-audit --no-fund pla
 node backend/demo/check-ui.cjs
 ```
 
-Kiểm này chỉ mở một Chrome profile tạm: Swagger 32 operation, đăng nhập và đọc đúng buổi tập 500 kg, reload/đăng nhập lại, bố cục 390 px. Đóng Chrome kiểm tra sau khi chạy. Kết quả nằm ở `.local-demo/ui/`.
+Kiểm này chỉ mở một Chrome profile tạm: Swagger 33 operation, đăng nhập và đọc đúng buổi tập 500 kg, reload/đăng nhập lại, bố cục 390 px. Đóng Chrome kiểm tra sau khi chạy. Kết quả nằm ở `.local-demo/ui/`.
 
 ## Khi gặp lỗi
 
@@ -120,3 +120,9 @@ Kiểm này chỉ mở một Chrome profile tạm: Swagger 32 operation, đăng 
 - Chẩn đoán: xem `.local-demo/api.log` và `.local-demo/postgres.log`.
 
 Nguồn binary PostgreSQL: [embedded-postgres](https://github.com/leinelissen/embedded-postgres), từ [Zonky binaries](https://github.com/zonkyio/embedded-postgres-binaries). Gói `@embedded-postgres/darwin-x64@17.7.0-beta.15` được kiểm SHA-512 trước khi giải nén; giấy phép đi kèm bản tải local. Ứng dụng vẫn dùng migration, seed và code backend đã có của dự án.
+
+## Tuần 14–15
+
+`05-tests.command` chạy ba ca xác nhận/replay, partial accept/reject và ownership trên `up_core_test`. Bản YAML của hai collection nằm trong `reports/UP Course Core WeekPlan/` và `reports/UP - Demo API thật Tuần 13/`; JSON vẫn được giữ để các lệnh Newman ở trên chạy được. Đừng điền token/mật khẩu thật vào các file sẽ commit.
+
+Xem [quickstart và Timeline](../../api/quickstart.md), [kiểm chứng Quality](../../reports/quality-T15.md) và [lifecycle](../../reports/lifecycle-T15.md). UI Công việc & lịch có bộ chọn ngày cho lịch tổng hợp; lịch giữ nguyên dữ liệu khi chỉ xem.
