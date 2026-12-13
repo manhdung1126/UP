@@ -10,7 +10,7 @@ Ngày 13/12/2026. Nhánh `dung/ux-foundation`, tiếp nối PR #14 (`b70473c`). 
 - Kế hoạch đã lưu có danh sách, phân trang, lọc trạng thái và nút mở. ID còn ở mục nâng cao. Danh sách chỉ trả tóm tắt của chủ tài khoản; GET không sinh kế hoạch hay đổi trạng thái.
 - Lịch ngày nằm trên các form; có nút mở buổi tập, ghi bữa đã ăn hoặc sửa Event. Task có Hoàn thành và Xếp vào lịch, điền tiêu đề, liên kết và thời lượng để người dùng kiểm tra trước khi lưu.
 - Reload khôi phục phiên bằng cookie; access token vẫn chỉ ở memory, không lưu token vào localStorage/sessionStorage. Access hết hạn được gia hạn và retry đúng một lần, giữ body/ETag/idempotency key. Refresh dùng một promise trong tab và Web Locks giữa các tab khi trình duyệt hỗ trợ.
-- Phiên hết hạn hoàn toàn yêu cầu đăng nhập lại, giữ form trong memory của tab cho cùng tài khoản. Đăng nhập tài khoản khác hoặc đăng xuất xóa dữ liệu cũ khỏi DOM. Form chưa lưu có cảnh báo trước khi rời/reload trang, và xác nhận trước khi thay form. Không hứa khôi phục bản nháp sau khi đóng tab hay mất trình duyệt.
+- Phiên hết hạn hoàn toàn yêu cầu đăng nhập lại, giữ form trong memory của tab cho cùng tài khoản. Đăng nhập tài khoản khác hoặc đăng xuất xóa dữ liệu cũ khỏi DOM. Sau refresh phải kiểm lại owner bằng `/users/me`; cookie đổi chủ ở tab khác sẽ hủy pending write trước khi retry và xóa draft cũ, tránh gửi nội dung sang tài khoản mới. Form chưa lưu có cảnh báo trước khi rời/reload trang, và xác nhận trước khi thay form. Không hứa khôi phục bản nháp sau khi đóng tab hay mất trình duyệt.
 
 ## Hợp đồng và tính nhất quán
 
@@ -30,7 +30,7 @@ Cookie `up_refresh`: HttpOnly, SameSite Strict, path `/api/v1/auth`, 7 ngày; Se
 
 ## Kiểm chứng
 
-Local regression: **106 passed, 0 failed, 1 warning trong 55,97 giây**; warning Starlette/httpx đã có từ baseline. Browser cuối: **22 nhóm, 253 response API quan sát**, desktop 1440/mobile 390; 8 console error có chủ ý (401/404/412/abort), không có lỗi ngoài allowlist. Contract 42/42, 0 khác biệt; Spectral 0 error; Ruff/syntax/diff check đạt. Không cộng các lượt chọn lọc hoặc chạy lại vào số test độc lập.
+Local regression: **106 passed, 0 failed, 1 warning trong 55,97 giây**; warning Starlette/httpx đã có từ baseline. Browser cuối: **23 nhóm, 265 response API quan sát**, desktop 1440/mobile 390; 9 console error có chủ ý (401/404/412/abort), không có lỗi ngoài allowlist. Contract 42/42, 0 khác biệt; Spectral 0 error; Ruff/syntax/diff check đạt. Không cộng các lượt chọn lọc hoặc chạy lại vào số test độc lập.
 
 Kết quả cuối và fingerprint nguồn được ghi trong `evidence/ux-foundation/verification.json`; browser report và ảnh desktop/mobile cùng thư mục. Các lần thất bại trong lúc phát triển đã phát hiện race chờ form của test và sai số chia khẩu phần; không được tính là lượt nghiệm thu đạt.
 

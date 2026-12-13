@@ -405,6 +405,28 @@ let browser;
   await shortcutTask.getByRole('button', {name: 'Hoàn thành', exact: true}).click();
   await waitText('#planner-message', 'Đã hoàn thành công việc');
   assert.equal(await shortcutTask.getByRole('button', {name: 'Hoàn thành', exact: true}).count(), 0);
+  // A different account signs in through the shared browser cookie while this
+  // tab still has the old account's access token and an unsaved write.
+  const secondCredentials = {email: `second-ui-${Date.now()}@example.test`, password, displayName: 'Second account'};
+  assert.equal((await page.request.post(base + '/api/v1/auth/register', {data: secondCredentials})).status(), 201);
+  const secondLogin = await page.request.post(base + '/api/v1/auth/login', {data: {email: secondCredentials.email, password}});
+  assert.equal(secondLogin.status(), 200);
+  const secondToken = (await secondLogin.json()).accessToken;
+  await formFill('task-form', {title: 'Never copy this draft into another account'});
+  let interceptedWrites = 0;
+  await page.route('**/api/v1/tasks', async route => {
+    if (route.request().method() === 'POST') {interceptedWrites++; await route.fulfill({status: 401, contentType: 'application/problem+json', body: JSON.stringify({title:'Expired old access', status:401})});}
+    else await route.continue();
+  });
+  await submit('task-form'); await page.locator('#auth-view').waitFor({state: 'visible'});
+  await page.unroute('**/api/v1/tasks');
+  assert.equal(interceptedWrites, 1, 'Old pending write must not retry under another account');
+  assert.equal(await page.locator('#task-form [name=title]').inputValue(), '');
+  assert.equal(await page.locator('#task-list').textContent(), '');
+  assert.equal((await (await page.request.get(base + '/api/v1/tasks', {headers: {Authorization: 'Bearer '+secondToken}})).json()).total, 0);
+  await waitText('#auth-message', 'Tài khoản đã đổi');
+  await login(); await waitText('#task-list', taskTitle);
+  checks.push('Shared-cookie account change cancels the old pending write, clears old drafts/DOM, and never writes into the second account.');
   await open('fitness');
   await page.locator('#session-list article').filter({hasText: 'Buổi tập UI đã thực hiện'}).getByRole('button', {name: 'Xem buổi tập', exact: true}).click();
   await page.locator('#session-detail tbody tr').first().waitFor();

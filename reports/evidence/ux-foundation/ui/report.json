@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-13T12:22:45.964Z",
+  "checkedAt": "2026-12-13T12:27:21.934Z",
   "checks": [
     "Register 201, login 200, /users/me 200; no automatic sign-in after registration.",
     "Event edit rejects stale ETag without losing typed input; cancel and reopen loads the current version.",
@@ -20,6 +20,7 @@
     "Concurrent plan version change produces visible 412; reload reconciles the rejected state.",
     "Reload restores the cookie session; saved data and plan list persist; manual refresh rotation succeeds.",
     "Expired access retries after automatic rotation; expired session asks login and preserves the same-user draft.",
+    "Shared-cookie account change cancels the old pending write, clears old drafts/DOM, and never writes into the second account.",
     "Task scheduling/done shortcuts, Event delete, completed Set delete and linked MealLog delete work; Timeline reopens the restored planned meal.",
     "390px mobile: all four tabs remain within viewport, including Timeline conflicts and a 200-character unbroken title.",
     "Logout clears private list contents and linked task options from DOM."
@@ -33,12 +34,12 @@
     {
       "type": "console",
       "message": "Failed to load resource: the server responded with a status of 412 (Precondition Failed)",
-      "url": "http://127.0.0.1:8000/api/v1/events/6a6e702e-37dd-4a28-92b7-64db74b0820e"
+      "url": "http://127.0.0.1:8000/api/v1/events/31561023-78c3-4218-9be2-dec122bd4d7c"
     },
     {
       "type": "console",
       "message": "Failed to load resource: the server responded with a status of 412 (Precondition Failed)",
-      "url": "http://127.0.0.1:8000/api/v1/tasks/92b4f274-d750-411b-98d5-d3e9c35b55bd"
+      "url": "http://127.0.0.1:8000/api/v1/tasks/2cfd91f4-412a-4b22-aac5-c7598af9e8e8"
     },
     {
       "type": "console",
@@ -48,12 +49,12 @@
     {
       "type": "console",
       "message": "Failed to load resource: net::ERR_FAILED",
-      "url": "http://127.0.0.1:8000/api/v1/week-plans/ab79108e-b25b-4000-9770-98784e571b78:accept"
+      "url": "http://127.0.0.1:8000/api/v1/week-plans/21c8dc32-4392-4879-b22a-0e37b07ccf03:accept"
     },
     {
       "type": "console",
       "message": "Failed to load resource: the server responded with a status of 412 (Precondition Failed)",
-      "url": "http://127.0.0.1:8000/api/v1/week-plans/59b29008-dc36-4322-a892-d87fa70bb062:accept"
+      "url": "http://127.0.0.1:8000/api/v1/week-plans/f159450c-3255-45b7-924b-7ff7451a045e:accept"
     },
     {
       "type": "console",
@@ -64,9 +65,14 @@
       "type": "console",
       "message": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
       "url": "http://127.0.0.1:8000/api/v1/auth/session"
+    },
+    {
+      "type": "console",
+      "message": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "url": "http://127.0.0.1:8000/api/v1/tasks"
     }
   ],
-  "apiRequests": 253,
+  "apiRequests": 265,
   "responses": [
     {
       "method": "POST",
@@ -90,12 +96,12 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/tasks",
+      "path": "/api/v1/events",
       "status": 200
     },
     {
       "method": "GET",
-      "path": "/api/v1/events",
+      "path": "/api/v1/tasks",
       "status": 200
     },
     {
@@ -125,12 +131,12 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/tasks/25457083-3578-4a40-a049-68a15de52d6a",
+      "path": "/api/v1/tasks/eb524bd6-c3d6-4033-87a2-38bf875c1ae9",
       "status": 200
     },
     {
       "method": "PATCH",
-      "path": "/api/v1/tasks/25457083-3578-4a40-a049-68a15de52d6a",
+      "path": "/api/v1/tasks/eb524bd6-c3d6-4033-87a2-38bf875c1ae9",
       "status": 200
     },
     {
@@ -185,7 +191,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/events/6a6e702e-37dd-4a28-92b7-64db74b0820e",
+      "path": "/api/v1/events/31561023-78c3-4218-9be2-dec122bd4d7c",
       "status": 200
     },
     {
@@ -195,12 +201,12 @@
     },
     {
       "method": "PATCH",
-      "path": "/api/v1/events/6a6e702e-37dd-4a28-92b7-64db74b0820e",
+      "path": "/api/v1/events/31561023-78c3-4218-9be2-dec122bd4d7c",
       "status": 412
     },
     {
       "method": "GET",
-      "path": "/api/v1/events/6a6e702e-37dd-4a28-92b7-64db74b0820e",
+      "path": "/api/v1/events/31561023-78c3-4218-9be2-dec122bd4d7c",
       "status": 200
     },
     {
@@ -210,7 +216,7 @@
     },
     {
       "method": "PATCH",
-      "path": "/api/v1/events/6a6e702e-37dd-4a28-92b7-64db74b0820e",
+      "path": "/api/v1/events/31561023-78c3-4218-9be2-dec122bd4d7c",
       "status": 200
     },
     {
@@ -250,8 +256,13 @@
     },
     {
       "method": "DELETE",
-      "path": "/api/v1/tasks/92b4f274-d750-411b-98d5-d3e9c35b55bd",
+      "path": "/api/v1/tasks/2cfd91f4-412a-4b22-aac5-c7598af9e8e8",
       "status": 412
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
     },
     {
       "method": "GET",
@@ -260,22 +271,17 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/tasks",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/tasks",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "path": "/api/v1/timeline",
       "status": 200
     },
     {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
       "method": "DELETE",
-      "path": "/api/v1/tasks/92b4f274-d750-411b-98d5-d3e9c35b55bd",
+      "path": "/api/v1/tasks/2cfd91f4-412a-4b22-aac5-c7598af9e8e8",
       "status": 204
     },
     {
@@ -285,17 +291,12 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/events",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "path": "/api/v1/tasks",
       "status": 200
     },
     {
       "method": "GET",
-      "path": "/api/v1/exercises",
+      "path": "/api/v1/events",
       "status": 200
     },
     {
@@ -309,13 +310,18 @@
       "status": 200
     },
     {
+      "method": "GET",
+      "path": "/api/v1/exercises",
+      "status": 200
+    },
+    {
       "method": "POST",
       "path": "/api/v1/workout-sessions",
       "status": 201
     },
     {
       "method": "GET",
-      "path": "/api/v1/workout-sessions/bcd57afb-3d0d-4fc4-ba86-fc7ed4d8fd5f",
+      "path": "/api/v1/workout-sessions/b0df0ca4-ca30-4523-befb-576acee5f393",
       "status": 200
     },
     {
@@ -325,12 +331,12 @@
     },
     {
       "method": "POST",
-      "path": "/api/v1/workout-sessions/bcd57afb-3d0d-4fc4-ba86-fc7ed4d8fd5f/sets",
+      "path": "/api/v1/workout-sessions/b0df0ca4-ca30-4523-befb-576acee5f393/sets",
       "status": 201
     },
     {
       "method": "GET",
-      "path": "/api/v1/workout-sessions/bcd57afb-3d0d-4fc4-ba86-fc7ed4d8fd5f",
+      "path": "/api/v1/workout-sessions/b0df0ca4-ca30-4523-befb-576acee5f393",
       "status": 200
     },
     {
@@ -340,12 +346,12 @@
     },
     {
       "method": "PATCH",
-      "path": "/api/v1/workout-sessions/bcd57afb-3d0d-4fc4-ba86-fc7ed4d8fd5f",
+      "path": "/api/v1/workout-sessions/b0df0ca4-ca30-4523-befb-576acee5f393",
       "status": 200
     },
     {
       "method": "GET",
-      "path": "/api/v1/workout-sessions/bcd57afb-3d0d-4fc4-ba86-fc7ed4d8fd5f",
+      "path": "/api/v1/workout-sessions/b0df0ca4-ca30-4523-befb-576acee5f393",
       "status": 200
     },
     {
@@ -355,12 +361,12 @@
     },
     {
       "method": "PATCH",
-      "path": "/api/v1/workout-sessions/bcd57afb-3d0d-4fc4-ba86-fc7ed4d8fd5f/sets/c5b8a352-77e8-4942-b788-2b187c67b6af",
+      "path": "/api/v1/workout-sessions/b0df0ca4-ca30-4523-befb-576acee5f393/sets/4316ef85-f8c1-466b-b3d9-2cc99a5b49cc",
       "status": 200
     },
     {
       "method": "GET",
-      "path": "/api/v1/workout-sessions/bcd57afb-3d0d-4fc4-ba86-fc7ed4d8fd5f",
+      "path": "/api/v1/workout-sessions/b0df0ca4-ca30-4523-befb-576acee5f393",
       "status": 200
     },
     {
@@ -370,7 +376,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/meal-logs",
+      "path": "/api/v1/foods",
       "status": 200
     },
     {
@@ -385,7 +391,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/foods",
+      "path": "/api/v1/meal-logs",
       "status": 200
     },
     {
@@ -410,12 +416,12 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/meal-logs/6adc8fae-e608-49a2-90a2-2360f0ba1d42",
+      "path": "/api/v1/meal-logs/4dc10a57-c037-4878-ae2b-756d3435db29",
       "status": 200
     },
     {
       "method": "PUT",
-      "path": "/api/v1/meal-logs/6adc8fae-e608-49a2-90a2-2360f0ba1d42",
+      "path": "/api/v1/meal-logs/4dc10a57-c037-4878-ae2b-756d3435db29",
       "status": 200
     },
     {
@@ -425,12 +431,12 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/meal-logs/6adc8fae-e608-49a2-90a2-2360f0ba1d42",
+      "path": "/api/v1/meal-logs/4dc10a57-c037-4878-ae2b-756d3435db29",
       "status": 200
     },
     {
       "method": "PUT",
-      "path": "/api/v1/meal-logs/6adc8fae-e608-49a2-90a2-2360f0ba1d42",
+      "path": "/api/v1/meal-logs/4dc10a57-c037-4878-ae2b-756d3435db29",
       "status": 200
     },
     {
@@ -450,7 +456,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/week-plans/3a0edce6-c854-4d02-8f23-d2a58639b9aa",
+      "path": "/api/v1/week-plans/4a13e2af-3cf6-403f-9c89-06bdfe117671",
       "status": 200
     },
     {
@@ -465,7 +471,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/week-plans/ab79108e-b25b-4000-9770-98784e571b78",
+      "path": "/api/v1/week-plans/21c8dc32-4392-4879-b22a-0e37b07ccf03",
       "status": 200
     },
     {
@@ -475,12 +481,12 @@
     },
     {
       "method": "POST",
-      "path": "/api/v1/week-plans/ab79108e-b25b-4000-9770-98784e571b78:import",
+      "path": "/api/v1/week-plans/21c8dc32-4392-4879-b22a-0e37b07ccf03:import",
       "status": 200
     },
     {
       "method": "GET",
-      "path": "/api/v1/week-plans/ab79108e-b25b-4000-9770-98784e571b78",
+      "path": "/api/v1/week-plans/21c8dc32-4392-4879-b22a-0e37b07ccf03",
       "status": 200
     },
     {
@@ -490,12 +496,12 @@
     },
     {
       "method": "POST",
-      "path": "/api/v1/week-plans/ab79108e-b25b-4000-9770-98784e571b78:accept",
+      "path": "/api/v1/week-plans/21c8dc32-4392-4879-b22a-0e37b07ccf03:accept",
       "status": 200
     },
     {
       "method": "GET",
-      "path": "/api/v1/week-plans/ab79108e-b25b-4000-9770-98784e571b78",
+      "path": "/api/v1/week-plans/21c8dc32-4392-4879-b22a-0e37b07ccf03",
       "status": 200
     },
     {
@@ -510,7 +516,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/week-plans/ce075535-a280-4990-9258-cc5bb53c600f",
+      "path": "/api/v1/week-plans/507563e8-f926-4754-958e-9e35d8fbdbf6",
       "status": 200
     },
     {
@@ -520,12 +526,12 @@
     },
     {
       "method": "POST",
-      "path": "/api/v1/week-plans/ce075535-a280-4990-9258-cc5bb53c600f:accept",
+      "path": "/api/v1/week-plans/507563e8-f926-4754-958e-9e35d8fbdbf6:accept",
       "status": 200
     },
     {
       "method": "GET",
-      "path": "/api/v1/week-plans/ce075535-a280-4990-9258-cc5bb53c600f",
+      "path": "/api/v1/week-plans/507563e8-f926-4754-958e-9e35d8fbdbf6",
       "status": 200
     },
     {
@@ -535,12 +541,12 @@
     },
     {
       "method": "POST",
-      "path": "/api/v1/week-plans/ce075535-a280-4990-9258-cc5bb53c600f:reject",
+      "path": "/api/v1/week-plans/507563e8-f926-4754-958e-9e35d8fbdbf6:reject",
       "status": 200
     },
     {
       "method": "GET",
-      "path": "/api/v1/week-plans/ce075535-a280-4990-9258-cc5bb53c600f",
+      "path": "/api/v1/week-plans/507563e8-f926-4754-958e-9e35d8fbdbf6",
       "status": 200
     },
     {
@@ -550,7 +556,37 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/nutrition-profile",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/meal-logs",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/foods",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/foods",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/nutrition-profile/targets",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/week-plans",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/planned-meals/e69f17c0-0419-455b-9931-e4f3665bfb55",
       "status": 200
     },
     {
@@ -570,37 +606,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/week-plans",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/nutrition-profile/targets",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/planned-meals/33863580-97ea-4e50-a229-540faf8d6450",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "path": "/api/v1/foods",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/nutrition-profile",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/foods",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/meal-logs",
       "status": 200
     },
     {
@@ -615,77 +621,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/planned-meals/33863580-97ea-4e50-a229-540faf8d6450",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/foods",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/foods",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/nutrition-profile",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/meal-logs",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/nutrition-profile/targets",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/week-plans",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/planned-meals/33863580-97ea-4e50-a229-540faf8d6450",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/foods",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/nutrition-profile",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/foods",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/meal-logs",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/nutrition-profile/targets",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/week-plans",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/planned-meals/33863580-97ea-4e50-a229-540faf8d6450",
+      "path": "/api/v1/planned-meals/e69f17c0-0419-455b-9931-e4f3665bfb55",
       "status": 200
     },
     {
@@ -714,6 +650,76 @@
       "status": 200
     },
     {
+      "method": "GET",
+      "path": "/api/v1/week-plans",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/planned-meals/e69f17c0-0419-455b-9931-e4f3665bfb55",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/nutrition-profile",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/foods",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/foods",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/meal-logs",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/nutrition-profile/targets",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/week-plans",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/planned-meals/e69f17c0-0419-455b-9931-e4f3665bfb55",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/nutrition-profile",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/meal-logs",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/foods",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/foods",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/nutrition-profile/targets",
+      "status": 200
+    },
+    {
       "method": "POST",
       "path": "/api/v1/meal-logs",
       "status": 201
@@ -730,7 +736,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/planned-meals/33863580-97ea-4e50-a229-540faf8d6450",
+      "path": "/api/v1/planned-meals/e69f17c0-0419-455b-9931-e4f3665bfb55",
       "status": 200
     },
     {
@@ -740,7 +746,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/week-plans/2b480dfa-1cdc-4608-a59e-640d5e58d2b0",
+      "path": "/api/v1/week-plans/ce9fc5e2-0ba4-43a6-a56a-23d9ca923f74",
       "status": 200
     },
     {
@@ -750,27 +756,17 @@
     },
     {
       "method": "POST",
-      "path": "/api/v1/week-plans/2b480dfa-1cdc-4608-a59e-640d5e58d2b0:accept",
+      "path": "/api/v1/week-plans/ce9fc5e2-0ba4-43a6-a56a-23d9ca923f74:accept",
       "status": 200
     },
     {
       "method": "GET",
-      "path": "/api/v1/week-plans/2b480dfa-1cdc-4608-a59e-640d5e58d2b0",
+      "path": "/api/v1/week-plans/ce9fc5e2-0ba4-43a6-a56a-23d9ca923f74",
       "status": 200
     },
     {
       "method": "GET",
       "path": "/api/v1/week-plans",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/tasks",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/tasks",
       "status": 200
     },
     {
@@ -780,6 +776,16 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/timeline",
       "status": 200
     },
@@ -800,7 +806,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/workout-sessions/bcd57afb-3d0d-4fc4-ba86-fc7ed4d8fd5f",
+      "path": "/api/v1/workout-sessions/b0df0ca4-ca30-4523-befb-576acee5f393",
       "status": 200
     },
     {
@@ -815,17 +821,17 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/workout-sessions/3d79529e-04aa-428e-b564-2ad089bdc77d",
+      "path": "/api/v1/workout-sessions/3a262895-1726-4472-92dc-98e9ca6545a6",
       "status": 200
     },
     {
       "method": "PATCH",
-      "path": "/api/v1/workout-sessions/3d79529e-04aa-428e-b564-2ad089bdc77d",
+      "path": "/api/v1/workout-sessions/3a262895-1726-4472-92dc-98e9ca6545a6",
       "status": 200
     },
     {
       "method": "GET",
-      "path": "/api/v1/workout-sessions/3d79529e-04aa-428e-b564-2ad089bdc77d",
+      "path": "/api/v1/workout-sessions/3a262895-1726-4472-92dc-98e9ca6545a6",
       "status": 200
     },
     {
@@ -835,12 +841,12 @@
     },
     {
       "method": "PATCH",
-      "path": "/api/v1/workout-sessions/3d79529e-04aa-428e-b564-2ad089bdc77d",
+      "path": "/api/v1/workout-sessions/3a262895-1726-4472-92dc-98e9ca6545a6",
       "status": 200
     },
     {
       "method": "GET",
-      "path": "/api/v1/workout-sessions/3d79529e-04aa-428e-b564-2ad089bdc77d",
+      "path": "/api/v1/workout-sessions/3a262895-1726-4472-92dc-98e9ca6545a6",
       "status": 200
     },
     {
@@ -860,7 +866,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/week-plans/59b29008-dc36-4322-a892-d87fa70bb062",
+      "path": "/api/v1/week-plans/f159450c-3255-45b7-924b-7ff7451a045e",
       "status": 200
     },
     {
@@ -870,12 +876,12 @@
     },
     {
       "method": "POST",
-      "path": "/api/v1/week-plans/59b29008-dc36-4322-a892-d87fa70bb062:accept",
+      "path": "/api/v1/week-plans/f159450c-3255-45b7-924b-7ff7451a045e:accept",
       "status": 412
     },
     {
       "method": "GET",
-      "path": "/api/v1/week-plans/59b29008-dc36-4322-a892-d87fa70bb062",
+      "path": "/api/v1/week-plans/f159450c-3255-45b7-924b-7ff7451a045e",
       "status": 200
     },
     {
@@ -895,12 +901,17 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/events",
+      "path": "/api/v1/users/me",
       "status": 200
     },
     {
       "method": "GET",
       "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
       "status": 200
     },
     {
@@ -915,17 +926,17 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/exercises",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/exercises",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "path": "/api/v1/workout-sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
       "status": 200
     },
     {
@@ -960,7 +971,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/week-plans/ce075535-a280-4990-9258-cc5bb53c600f",
+      "path": "/api/v1/week-plans/507563e8-f926-4754-958e-9e35d8fbdbf6",
       "status": 200
     },
     {
@@ -975,7 +986,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/tasks",
+      "path": "/api/v1/users/me",
       "status": 200
     },
     {
@@ -985,12 +996,17 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/timeline",
+      "path": "/api/v1/tasks",
       "status": 200
     },
     {
       "method": "GET",
       "path": "/api/v1/events",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/timeline",
       "status": 200
     },
     {
@@ -1009,8 +1025,48 @@
       "status": 200
     },
     {
+      "method": "GET",
+      "path": "/api/v1/timeline",
+      "status": 200
+    },
+    {
       "method": "POST",
       "path": "/api/v1/auth/session",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/session",
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
       "status": 200
     },
     {
@@ -1025,8 +1081,88 @@
     },
     {
       "method": "POST",
-      "path": "/api/v1/auth/session",
+      "path": "/api/v1/tasks",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/events",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/timeline",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/events/4c7cd3b7-c56d-4ebf-9cf0-0b999012e314",
+      "status": 204
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/timeline",
+      "status": 200
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tasks/d87574f5-a03e-405b-af7c-6b750c3c93ea",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tasks",
       "status": 401
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/session",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/me",
+      "status": 200
     },
     {
       "method": "POST",
@@ -1059,73 +1195,8 @@
       "status": 200
     },
     {
-      "method": "POST",
-      "path": "/api/v1/tasks",
-      "status": 201
-    },
-    {
       "method": "GET",
-      "path": "/api/v1/tasks",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/tasks",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/events",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/tasks",
-      "status": 200
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/events",
-      "status": 201
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/events",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/timeline",
-      "status": 200
-    },
-    {
-      "method": "DELETE",
-      "path": "/api/v1/events/d1290b2c-1193-4ae6-8750-7c67526b12e4",
-      "status": 204
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/events",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/timeline",
-      "status": 200
-    },
-    {
-      "method": "PATCH",
-      "path": "/api/v1/tasks/65894480-04cd-4532-8f8b-58bfaa377b6e",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/tasks",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/tasks",
+      "path": "/api/v1/exercises",
       "status": 200
     },
     {
@@ -1140,37 +1211,32 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/exercises",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/workout-sessions/bcd57afb-3d0d-4fc4-ba86-fc7ed4d8fd5f",
+      "path": "/api/v1/workout-sessions/b0df0ca4-ca30-4523-befb-576acee5f393",
       "status": 200
     },
     {
       "method": "DELETE",
-      "path": "/api/v1/workout-sessions/bcd57afb-3d0d-4fc4-ba86-fc7ed4d8fd5f/sets/c5b8a352-77e8-4942-b788-2b187c67b6af",
+      "path": "/api/v1/workout-sessions/b0df0ca4-ca30-4523-befb-576acee5f393/sets/4316ef85-f8c1-466b-b3d9-2cc99a5b49cc",
       "status": 204
     },
     {
       "method": "GET",
-      "path": "/api/v1/workout-sessions/bcd57afb-3d0d-4fc4-ba86-fc7ed4d8fd5f",
+      "path": "/api/v1/workout-sessions/b0df0ca4-ca30-4523-befb-576acee5f393",
       "status": 200
     },
     {
       "method": "GET",
       "path": "/api/v1/workout-sessions",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/foods",
       "status": 200
     },
     {
       "method": "GET",
       "path": "/api/v1/nutrition-profile",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/foods",
       "status": 200
     },
     {
@@ -1190,7 +1256,7 @@
     },
     {
       "method": "DELETE",
-      "path": "/api/v1/meal-logs/16f8d2a2-6f02-4b1b-bd33-99d8df75e8a7",
+      "path": "/api/v1/meal-logs/56aa654f-61d1-4642-9e55-7dbcb8c4f85f",
       "status": 204
     },
     {
@@ -1205,11 +1271,6 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/tasks",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "path": "/api/v1/events",
       "status": 200
     },
@@ -1220,12 +1281,27 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/timeline",
       "status": 200
     },
     {
       "method": "GET",
-      "path": "/api/v1/planned-meals/33863580-97ea-4e50-a229-540faf8d6450",
+      "path": "/api/v1/planned-meals/e69f17c0-0419-455b-9931-e4f3665bfb55",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/nutrition-profile",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/foods",
       "status": 200
     },
     {
@@ -1236,16 +1312,6 @@
     {
       "method": "GET",
       "path": "/api/v1/meal-logs",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/foods",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/nutrition-profile",
       "status": 200
     },
     {
@@ -1255,6 +1321,11 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/events",
       "status": 200
     },
@@ -1265,17 +1336,27 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/tasks",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "path": "/api/v1/timeline",
       "status": 200
     },
     {
       "method": "GET",
       "path": "/api/v1/timeline",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workout-sessions/b0df0ca4-ca30-4523-befb-576acee5f393",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/exercises",
       "status": 200
     },
     {
@@ -1285,17 +1366,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/exercises",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/exercises",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/workout-sessions/bcd57afb-3d0d-4fc4-ba86-fc7ed4d8fd5f",
+      "path": "/api/v1/foods",
       "status": 200
     },
     {
@@ -1311,11 +1382,6 @@
     {
       "method": "GET",
       "path": "/api/v1/meal-logs",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/foods",
       "status": 200
     },
     {
@@ -1334,9 +1400,9 @@
       "status": 204
     }
   ],
-  "planId": "ce075535-a280-4990-9258-cc5bb53c600f",
-  "importedPlanId": "ab79108e-b25b-4000-9770-98784e571b78",
-  "fullPlanId": "2b480dfa-1cdc-4608-a59e-640d5e58d2b0",
+  "planId": "507563e8-f926-4754-958e-9e35d8fbdbf6",
+  "importedPlanId": "21c8dc32-4392-4879-b22a-0e37b07ccf03",
+  "fullPlanId": "ce9fc5e2-0ba4-43a6-a56a-23d9ca923f74",
   "screenshotStates": [
     {
       "name": "01-auth-desktop",

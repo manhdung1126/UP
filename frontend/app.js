@@ -191,13 +191,14 @@
       idempotencyKey,
       authenticated = true,
       retry = true,
+      accessToken,
     } = {},
   ) {
     const generation = state.generation;
     const headers = { Accept: "application/json, application/problem+json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
-    if (authenticated && state.token)
-      headers.Authorization = `Bearer ${state.token}`;
+    if (authenticated && (accessToken || state.token))
+      headers.Authorization = `Bearer ${accessToken || state.token}`;
     if (etag) headers["If-Match"] = etag;
     if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
     let response;
@@ -563,6 +564,24 @@
         throw Object.assign(new Error("Phiên đã thay đổi."), {
           cancelled: true,
         });
+      // A shared cookie may now belong to another account signed in on another
+      // tab. Verify identity before retrying any request with the new access token.
+      const identity = await api("/users/me", {
+        accessToken: result.data.accessToken,
+        retry: false,
+      });
+      if (generation !== state.generation)
+        throw Object.assign(new Error("Phiên đã thay đổi."), {
+          cancelled: true,
+        });
+      if (state.userId && state.userId !== identity.data.id) {
+        signOut(
+          "Tài khoản đã đổi ở tab khác. Đã xóa nội dung cũ khỏi tab này; hãy đăng nhập để tiếp tục.",
+        );
+        throw Object.assign(new Error("Tài khoản đã thay đổi."), {
+          cancelled: true,
+        });
+      }
       state.token = result.data.accessToken;
     };
     refreshPromise = (

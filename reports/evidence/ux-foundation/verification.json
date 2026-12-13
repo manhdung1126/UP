@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-13T12:23:25.348383+00:00",
+  "checkedAt": "2026-12-13T12:28:41.074076+00:00",
   "baseCommit": "b70473c",
   "candidate": "1.4.0-ux",
   "sourceFingerprints": {
@@ -31,7 +31,7 @@
     "backend/app/scheduling.py": "6025ab5116bc6045217a4d85eb1e8fed8ad3727870311d06ec1c8104cfea145b",
     "backend/app/seed.py": "f5f98b45f9b79a0495059d4f3542a5f8259b3bf2d34d8346d18585f5725a9270",
     "backend/app/timeline.py": "3a7daed6653346ab0147ba49b7af8c507eb2514a6d96d61d82f6316e494473de",
-    "backend/browser-check.cjs": "3e552586e875c3c3442f176be34c5682b5f85a31f5b7903557b6041cbde1d767",
+    "backend/browser-check.cjs": "dde4fceb4646801e9c7f4fd97377b0825140b4bd80c8ae0bbac0635ba14dfe4c",
     "backend/check_contract.py": "1aa896ffe8ef2b95fe1553211354ef57a094c691c4749e275db77bdfe75459bc",
     "backend/demo/check-ui.cjs": "7cd07d64edd592fa6719a2a74af2e6f1f5d1ecba98db04a851791995e97a7bff",
     "backend/migrations/versions/0003_correction_history.py": "61c83edc8abb21a531019daff4779b9dc59436e522cdc15309bfb5ccfabf8c12",
@@ -46,7 +46,7 @@
     "backend/tests/test_plans.py": "320e6fb540618adf1c74cd5bd8b294f6cc7553b9f031199f2421d0c4cee77f08",
     "backend/tests/test_security.py": "ba70e954611e676fd36f34e82687196e78aa5c90278473e7968007802c63d141",
     "backend/tests/test_timeline.py": "527becf4163fa26dd7691d9f453481a84671d49cca18cc889e7b214df210b091",
-    "frontend/app.js": "114081c8ebf8febc95f2af11ecc4608c69325c3c63ce902ea537ffcd4a1a75c2",
+    "frontend/app.js": "8294a94f1f54dc3ac0ea8237d2f7b14b51316b77e7bcc2e3b1d0a427f4dba43a",
     "frontend/index.html": "38ac8eeeba7e0dd5e090a62c5fd071aeeef0897ee1d70f7783ce5e9f3d2fe76e",
     "frontend/styles.css": "980cbfdeabef7f4293faa9b91f8e40eb572efead9a7e13ac4aa6101cb960ecd4"
   },
@@ -62,7 +62,8 @@
     "failed": 0,
     "warnings": 1,
     "seconds": 55.97,
-    "log": "pytest.txt"
+    "log": "pytest.txt",
+    "note": "Backend sources unchanged since the full 106-test local run; identity-switch fix affects frontend and browser regression only."
   },
   "contract": {
     "operations": 42,
@@ -74,9 +75,9 @@
     "log": "spectral.txt"
   },
   "browser": {
-    "groups": 22,
-    "pageApiResponsesObserved": 253,
-    "expectedConsoleErrors": 8,
+    "groups": 23,
+    "pageApiResponsesObserved": 265,
+    "expectedConsoleErrors": 9,
     "unexpectedErrors": 0,
     "report": "ui/report.json",
     "viewports": [
