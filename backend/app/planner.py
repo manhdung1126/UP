@@ -22,8 +22,30 @@ from .common import (
 )
 from .identity import Current
 from .models import Event, Task, now
+from .scheduling import ScheduleBlock
 
 router = APIRouter(tags=["planner"])
+
+
+def schedule_blocks(db, user_id, start, end, limit):
+    """Bounded read interface; caller holds the planning context lock."""
+    events = db.execute(
+        select(Event.id, Event.title, Event.start_at, Event.end_at)
+        .where(Event.user_id == user_id, Event.start_at < end, Event.end_at > start)
+        .order_by(Event.start_at, Event.id)
+        .limit(limit)
+    )
+    return [
+        ScheduleBlock(
+            "event",
+            event.id,
+            event.title,
+            aware(event.start_at),
+            aware(event.end_at),
+            "fixed",
+        )
+        for event in events
+    ]
 
 
 def planning_context(db, user_id, start, end):

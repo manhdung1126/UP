@@ -108,6 +108,21 @@ def run(args):
                 if resource.get("kind") == "meal":
                     assert value["status"] == "planned"
                 state["snapshots"][uri] = digest(value)
+            # Recompute the same schedule from persisted resources after restart.
+            timeline_uri = f"/api/v1/timeline?fromDate={monday}&toDate={monday + timedelta(days=1)}"
+            timeline = checked(client.get(timeline_uri)).json()
+            assert {b["kind"] for b in timeline["blocks"]} == {
+                "event",
+                "workout",
+                "meal",
+            }
+            assert len(timeline["blocks"]) == 3 and timeline["contextRevision"] == 1
+            assert {b["resourceUri"] for b in timeline["blocks"]} == {
+                r["resourceUri"]
+                for r in body["createdResources"]
+                if "/tasks/" not in r["resourceUri"]
+            }
+            state["snapshots"][timeline_uri] = digest(timeline)
             # os.open sets restrictive permissions before writing credentials.
             fd = os.open(args.write_state, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w") as handle:

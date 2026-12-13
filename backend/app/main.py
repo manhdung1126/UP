@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 from starlette.exceptions import HTTPException
 
-from . import fitness, identity, nutrition, planner, plans
+from . import fitness, identity, nutrition, planner, plans, timeline
 from .common import Problem, RequestBodyLimit, problem_response
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,7 +31,7 @@ def create_app(database_url=None, jwt_secret=None):
         raise RuntimeError("Set UP_DATABASE_URL to a PostgreSQL psycopg URL.")
     if len(jwt_secret) < 32:
         raise RuntimeError("UP_JWT_SECRET must contain at least 32 characters.")
-    app = FastAPI(title="UP API", version="1.2.0-core", docs_url=None, redoc_url=None)
+    app = FastAPI(title="UP API", version="1.3.0-timeline", docs_url=None, redoc_url=None)
     app.state.engine = create_engine(
         database_url, pool_pre_ping=True, connect_args={"options": "-c timezone=UTC"}
     )
@@ -116,7 +116,7 @@ def create_app(database_url=None, jwt_secret=None):
     def http_error(request: Request, error: HTTPException):
         return problem_response(error.status_code, str(error.detail), request.url.path)
 
-    for module in (identity, planner, fitness, nutrition, plans):
+    for module in (identity, planner, fitness, nutrition, plans, timeline):
         app.include_router(module.router, prefix="/api/v1")
 
     @app.get("/healthz", include_in_schema=False)

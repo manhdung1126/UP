@@ -1,0 +1,81 @@
+newman
+
+UP Course Core WeekPlan
+
+→ 01 Register
+  POST http://127.0.0.1:8000/api/v1/auth/register [201 Created, 435B, 97ms]
+  ✓  HTTP 201
+
+→ 02 Login
+  POST http://127.0.0.1:8000/api/v1/auth/login [200 OK, 733B, 81ms]
+  ✓  HTTP 200
+
+→ 03 Create mock draft
+  POST http://127.0.0.1:8000/api/v1/week-plans [201 Created, 2.26kB, 29ms]
+  ✓  HTTP 201
+  ✓  Three unaccepted proposals
+
+→ 04 Accept all atomically
+  POST http://127.0.0.1:8000/api/v1/week-plans/de5ecc43-0ecf-4f6f-9d50-0ac7ccac60d0:accept [200 OK, 1.16kB, 47ms]
+  ✓  HTTP 200
+  ✓  Three items and four resource refs
+
+→ 05 Replay original request
+  POST http://127.0.0.1:8000/api/v1/week-plans/de5ecc43-0ecf-4f6f-9d50-0ac7ccac60d0:accept [200 OK, 1.16kB, 18ms]
+  ✓  HTTP 200
+  ✓  Exact replay
+
+→ 06 Read confirmed plan
+  GET http://127.0.0.1:8000/api/v1/week-plans/de5ecc43-0ecf-4f6f-9d50-0ac7ccac60d0 [200 OK, 2.94kB, 17ms]
+  ✓  HTTP 200
+  ✓  Accepted items persist refs
+
+→ 07 Planned workout has no fake sets
+  GET http://127.0.0.1:8000/api/v1/workout-sessions/6bc60c58-d719-480d-88fd-f1b93edfa8da [200 OK, 723B, 17ms]
+  ✓  HTTP 200
+  ✓  Planned is not actual
+
+→ 08 Planned meal
+  GET http://127.0.0.1:8000/api/v1/planned-meals/2f052f8e-2d83-484c-89ad-0f09cee9e85e [200 OK, 664B, 11ms]
+  ✓  HTTP 200
+  ✓  Meal remains planned
+
+→ 09 Export BYOAI prompt
+  POST http://127.0.0.1:8000/api/v1/week-plans [201 Created, 4.12kB, 24ms]
+  ✓  HTTP 201
+  ✓  Awaiting user input
+
+→ 10 Import typed JSON
+  POST http://127.0.0.1:8000/api/v1/week-plans/c8070e8d-f63c-4e8e-be87-00f85b988c51:import [200 OK, 4.31kB, 28ms]
+  ✓  HTTP 200
+  ✓  Draft only
+
+→ 11 Reject unaccepted draft
+  POST http://127.0.0.1:8000/api/v1/week-plans/c8070e8d-f63c-4e8e-be87-00f85b988c51:reject [200 OK, 4.32kB, 16ms]
+  ✓  HTTP 200
+  ✓  Rejected
+
+→ 12 Repeated reject is a state conflict
+  POST http://127.0.0.1:8000/api/v1/week-plans/c8070e8d-f63c-4e8e-be87-00f85b988c51:reject [409 Conflict, 479B, 14ms]
+  ✓  HTTP 409
+  ✓  Problem Details
+
+┌─────────────────────────┬───────────────────┬──────────────────┐
+│                         │          executed │           failed │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              iterations │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│                requests │                12 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│            test-scripts │                12 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│      prerequest-scripts │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              assertions │                22 │                0 │
+├─────────────────────────┴───────────────────┴──────────────────┤
+│ total run duration: 750ms                                      │
+├────────────────────────────────────────────────────────────────┤
+│ total data received: 20.09kB (approx)                          │
+├────────────────────────────────────────────────────────────────┤
+│ average response time: 33ms [min: 11ms, max: 97ms, s.d.: 26ms] │
+└────────────────────────────────────────────────────────────────┘

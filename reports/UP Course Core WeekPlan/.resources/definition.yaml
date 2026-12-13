@@ -1,0 +1,16 @@
+$kind: collection
+description: API thật, database demo. Mỗi lượt tạo user riêng. Mock giữ nhãn minh họa; accept không tạo actuals. Không dùng collection này với dữ liệu cá nhân.
+variables:
+  baseUrl: http://127.0.0.1:8000/api/v1
+  email: not-set-yet
+  password: not-set-yet
+  token: not-set-yet
+  planId: not-set-yet
+  originalEtag: not-set-yet
+  acceptResult: not-set-yet
+  workoutPath: not-set-yet
+  mealPath: not-set-yet
+  exportId: not-set-yet
+  exportEtag: not-set-yet
+  importEtag: not-set-yet
+  rejectEtag: not-set-yet

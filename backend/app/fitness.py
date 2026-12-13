@@ -25,8 +25,62 @@ from .common import (
 )
 from .identity import Current
 from .models import Exercise, WorkoutSession, WorkoutSet
+from .scheduling import ScheduleBlock
 
 router = APIRouter(tags=["fitness"])
+
+
+def schedule_blocks(db, user_id, start, end, limit):
+    """No set queries or actual writes. Ongoing sessions reserve to range end."""
+    sessions = db.execute(
+        select(
+            WorkoutSession.id,
+            WorkoutSession.title,
+            WorkoutSession.status,
+            WorkoutSession.scheduled_at,
+            WorkoutSession.started_at,
+            WorkoutSession.estimated_duration_minutes,
+        )
+        .where(
+            WorkoutSession.user_id == user_id,
+            (
+                (WorkoutSession.status == "planned")
+                & (WorkoutSession.scheduled_at < end)
+                & (
+                    WorkoutSession.scheduled_at
+                    + WorkoutSession.estimated_duration_minutes * timedelta(minutes=1)
+                    > start
+                )
+            )
+            | (
+                (WorkoutSession.status == "in_progress")
+                & (WorkoutSession.started_at < end)
+            ),
+        )
+        .order_by(WorkoutSession.id)
+        .limit(limit)
+    )
+    blocks = []
+    for session in sessions:
+        ongoing = session.status == "in_progress"
+        at = aware(session.started_at if ongoing else session.scheduled_at)
+        until = (
+            end
+            if ongoing
+            else at + timedelta(minutes=session.estimated_duration_minutes)
+        )
+        blocks.append(
+            ScheduleBlock(
+                "workout",
+                session.id,
+                session.title,
+                at,
+                until,
+                "fixed" if ongoing else "requires-confirmation",
+                ongoing,
+            )
+        )
+    return blocks
 
 
 def exercise_catalog(db):

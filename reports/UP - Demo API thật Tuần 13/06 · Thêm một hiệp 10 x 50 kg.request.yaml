@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{baseUrl}}/workout-sessions/{{sessionId}}/sets"
+method: POST
+headers:
+  Content-Type: application/json
+  If-Match: "{{etagV1}}"
+body:
+  type: json
+  content: |-
+    {
+      "exerciseId": "{{exerciseId}}",
+      "reps": 10,
+      "weightKg": 50,
+      "rpe": 7
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 201", () => pm.response.to.have.status(201));
+      pm.collectionVariables.set("etagV2", pm.response.headers.get("ETag"));
+      pm.test("ETag đã tăng", () => pm.expect(pm.response.headers.get("ETag")).to.not.eql(pm.collectionVariables.get("etagV1")));
+    language: text/javascript
+order: 6000

@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/week-plans/{{exportId}}:reject"
+method: POST
+headers:
+  Authorization: Bearer {{token}}
+  If-Match: "{{importEtag}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.collectionVariables.set('rejectEtag', pm.response.headers.get('ETag'));
+      pm.test('Rejected', () => pm.expect(pm.response.json().status).to.eql('rejected'));
+    language: text/javascript
+order: 11000

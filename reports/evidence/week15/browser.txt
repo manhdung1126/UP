@@ -1,0 +1,44 @@
+{
+  "checks": [
+    "Register 201, login 200, /users/me 200; no automatic sign-in after registration.",
+    "Timeline shows real overlap, explicit missing availability, empty-day state and ignores late responses for an older date.",
+    "Stale Task delete returns 412 and preserves the concurrent edit and linked Event.",
+    "Task create/edit/delete with ETag, linked Event create and local-day filter pass.",
+    "Fitness create session → add 10×20kg set → server volume 200kg → complete; set form hides.",
+    "Nutrition: profile saved → target 2565kcal from server; 1.5 portions chicken → meal total 248kcal.",
+    "WeekPlan POST+GET stores Mock draft and BYOAI prompt; import and confirmation controls available.",
+    "BYOAI malformed JSON → valid import → confirm; lost committed response retries with the same key and no duplicate.",
+    "Partial accept creates one planned meal; cancel reject leaves state; confirmed reject preserves accepted resource link.",
+    "Cancel keeps a time-only, type-only, or combined meal edit; confirming replaces the draft.",
+    "Planned meal opens an empty actual meal form, saves only confirmed inputs, and becomes logged.",
+    "Confirmed WeekPlan resources appear together in Timeline across Planner, Fitness and Nutrition.",
+    "Full mock accept creates four refs; planned workout opens, starts explicitly, and completes without invented sets.",
+    "Concurrent plan version change produces visible 412; reload reconciles the rejected state.",
+    "Reload requires login; saved task, completed session, meal and draft persist; refresh rotation succeeds through UI.",
+    "390px mobile: all four tabs remain within viewport, including Timeline conflicts and a 200-character unbroken title.",
+    "Logout clears private list contents and linked task options from DOM."
+  ],
+  "errors": [
+    {
+      "type": "console",
+      "message": "Failed to load resource: the server responded with a status of 412 (Precondition Failed)",
+      "url": "http://127.0.0.1:8000/api/v1/tasks/04a65967-2643-4ed2-92f0-66b9078b98b6"
+    },
+    {
+      "type": "console",
+      "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:8000/api/v1/nutrition-profile"
+    },
+    {
+      "type": "console",
+      "message": "Failed to load resource: net::ERR_FAILED",
+      "url": "http://127.0.0.1:8000/api/v1/week-plans/102db0fa-2f6a-4bdf-8fc5-b07ea7fd244f:accept"
+    },
+    {
+      "type": "console",
+      "message": "Failed to load resource: the server responded with a status of 412 (Precondition Failed)",
+      "url": "http://127.0.0.1:8000/api/v1/week-plans/b290b49b-5279-4a82-8e15-ac3fbe86d641:accept"
+    }
+  ],
+  "apiRequests": 155
+}

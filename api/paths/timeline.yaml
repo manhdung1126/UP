@@ -1,0 +1,62 @@
+/timeline:
+  get:
+    tags: [timeline]
+    operationId: getTimeline
+    summary: Lịch tổng hợp và nhóm xung đột
+    description: |
+      Read model của Event, WorkoutSession planned/in_progress và PlannedMeal planned.
+      Đọc qua interface từng domain dưới cùng context lock, không tăng revision hoặc tạo actuals.
+      Khoảng [fromDate,toDate) dài 1–7 ngày địa phương theo timezone IANA (mặc định hồ sơ user).
+      Mốc UTC được tính từ hai nửa đêm địa phương nên vẫn đúng khi đổi DST.
+      Chỉ lấy khối giao với khoảng; giữ nguyên startAt/endAt của khối, không cắt ngầm.
+      Vượt 500 khối trả 422 và yêu cầu thu hẹp khoảng, không phân trang/cắt bỏ kết quả.
+      conflicts là các nhóm liên thông theo overlap, KHÔNG khẳng định mọi cặp trong nhóm trùng nhau.
+      startAt/endAt của nhóm bao toàn bộ các thành viên; hai khối kề nhau không xung đột.
+      Buổi tập đang diễn ra có endEstimated=true, giữ chỗ đến cuối khoảng và tạo cảnh báo potential.
+      fixed là Event hoặc buổi đang tập; requires-confirmation là workout/meal dự kiến,
+      không cấp quyền di chuyển tự động. Chưa có availability: không suy ra giờ rảnh từ khoảng trống.
+      GET không trả prompt, token, ghi chú hay snapshot dinh dưỡng/bài tập.
+    parameters:
+      - name: fromDate
+        in: query
+        required: true
+        description: Ngày đầu, bao gồm, theo timezone được chọn.
+        schema: {type: string, format: date}
+        example: '2026-12-14'
+      - name: toDate
+        in: query
+        required: true
+        description: Ngày cuối không bao gồm, tối đa 7 ngày sau fromDate.
+        schema: {type: string, format: date}
+        example: '2026-12-15'
+      - name: timezone
+        in: query
+        description: Tên timezone IANA; mặc định timezone hồ sơ user.
+        schema: {type: string, nullable: true, minLength: 1, maxLength: 80}
+        example: Asia/Ho_Chi_Minh
+    responses:
+      '200':
+        description: Snapshot lịch của user hiện tại, gồm coverage chưa đủ và nhóm xung đột.
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/timeline.yaml#/TimelineOut'
+            example:
+              fromDate: '2026-12-14'
+              toDate: '2026-12-15'
+              timezone: Asia/Ho_Chi_Minh
+              startAt: '2026-12-13T17:00:00Z'
+              endAt: '2026-12-14T17:00:00Z'
+              contextRevision: 0
+              blocks: []
+              conflicts: []
+              coverage:
+                availabilityKnown: false
+                nutritionProfileKnown: false
+                missingContext: [availability, nutritionProfile]
+      '401':
+        $ref: '../components.yaml#/responses/Unauthorized'
+      '409':
+        $ref: '../components.yaml#/responses/Conflict'
+      '422':
+        $ref: '../components.yaml#/responses/ValidationError'

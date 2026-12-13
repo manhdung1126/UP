@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/week-plans/{{exportId}}:reject"
+method: POST
+headers:
+  Authorization: Bearer {{token}}
+  If-Match: "{{rejectEtag}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 409", () => pm.response.to.have.status(409));
+      pm.test('Problem Details', () => {pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');pm.expect(pm.response.json().status).to.eql(409);});
+    language: text/javascript
+order: 12000

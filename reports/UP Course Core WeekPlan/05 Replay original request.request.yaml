@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/week-plans/{{planId}}:accept"
+method: POST
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  If-Match: "{{originalEtag}}"
+  Idempotency-Key: core-{{planId}}
+body:
+  type: json
+  content: |-
+    {
+      "acceptAll": true
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test('Exact replay', () => pm.expect(pm.response.json()).to.deep.eql(JSON.parse(pm.collectionVariables.get('acceptResult'))));
+    language: text/javascript
+order: 5000

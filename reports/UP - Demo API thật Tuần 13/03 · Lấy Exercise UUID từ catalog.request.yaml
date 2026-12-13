@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/exercises?q=Barbell&muscle=chest&size=1"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenA}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("Có bài tập seed", () => pm.expect(pm.response.json().items.length).to.be.greaterThan(0));
+      pm.collectionVariables.set("exerciseId", pm.response.json().items[0].id);
+    language: text/javascript
+order: 3000

@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/week-plans/{{planId}}:accept"
+method: POST
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  If-Match: "{{originalEtag}}"
+  Idempotency-Key: core-{{planId}}
+body:
+  type: json
+  content: |-
+    {
+      "acceptAll": true
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const result = pm.response.json();
+      pm.test('Three items and four resource refs', () => {pm.expect(result.acceptedCount).to.eql(3); pm.expect(result.createdResources.length).to.eql(4);});
+      pm.collectionVariables.set('acceptResult', JSON.stringify(result));
+      for (const ref of result.createdResources) { if (ref.kind === 'workout') pm.collectionVariables.set('workoutPath', ref.resourceUri.replace('/api/v1', '')); if (ref.kind === 'meal') pm.collectionVariables.set('mealPath', ref.resourceUri.replace('/api/v1', ''));}
+    language: text/javascript
+order: 4000

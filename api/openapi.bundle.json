@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "UP API",
-    "version": "1.2.0-core",
-    "description": "API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.\n\nQuy ước chung (xem `docs` của dự án):\n- Lỗi dùng RFC 7807 (`application/problem+json`).\n- Danh sách dùng `page`, `size`, `sort`; trả `items`, `page`, `size`, `total`.\n- Cập nhật dùng `ETag` ở GET và `If-Match` ở PATCH/PUT.\n- Xác thực bằng JWT Bearer. Tài nguyên của người khác trả 404.\n- Phiên bản nằm trong đường dẫn (`/api/v1`).\n\nHợp đồng viết tay là nguồn sự thật; OpenAPI do FastAPI sinh phải được đối chiếu\n(lỗi RFC 7807, alias camelCase, mã HTTP, ETag, security).\n\nCấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,\nphần dùng chung trong `components.yaml`.\n\nCourse Core có 32 operation được triển khai, gồm WeekPlan import/accept/reject.\nBody JSON tối đa 256 KiB; nhận kế hoạch dùng If-Match và Idempotency-Key.\nSố operation trong spec không chứng minh tiến độ runtime.\n"
+    "version": "1.3.0-timeline",
+    "description": "API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.\n\nQuy ước chung (xem `docs` của dự án):\n- Lỗi dùng RFC 7807 (`application/problem+json`).\n- Danh sách dùng `page`, `size`, `sort`; trả `items`, `page`, `size`, `total`.\n- Cập nhật dùng `ETag` ở GET và `If-Match` ở PATCH/PUT.\n- Xác thực bằng JWT Bearer. Tài nguyên của người khác trả 404.\n- Phiên bản nằm trong đường dẫn (`/api/v1`).\n\nHợp đồng viết tay là nguồn sự thật; OpenAPI do FastAPI sinh phải được đối chiếu\n(lỗi RFC 7807, alias camelCase, mã HTTP, ETag, security).\n\nCấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,\nphần dùng chung trong `components.yaml`.\n\nCourse Core có 32 operation; G01 thêm GET timeline, tổng 33 operation triển khai.\nBody JSON tối đa 256 KiB; nhận kế hoạch dùng If-Match và Idempotency-Key.\nSố operation trong spec không chứng minh tiến độ runtime.\n"
   },
   "servers": [
     {
@@ -21,6 +21,10 @@
     }
   ],
   "tags": [
+    {
+      "name": "timeline",
+      "description": "Lịch tổng hợp từ Planner, Fitness và Nutrition"
+    },
     {
       "name": "auth",
       "description": "Đăng ký, đăng nhập, đổi token"
@@ -67,6 +71,91 @@
     }
   ],
   "paths": {
+    "/timeline": {
+      "get": {
+        "tags": [
+          "timeline"
+        ],
+        "operationId": "getTimeline",
+        "summary": "Lịch tổng hợp và nhóm xung đột",
+        "description": "Read model của Event, WorkoutSession planned/in_progress và PlannedMeal planned.\nĐọc qua interface từng domain dưới cùng context lock, không tăng revision hoặc tạo actuals.\nKhoảng [fromDate,toDate) dài 1–7 ngày địa phương theo timezone IANA (mặc định hồ sơ user).\nMốc UTC được tính từ hai nửa đêm địa phương nên vẫn đúng khi đổi DST.\nChỉ lấy khối giao với khoảng; giữ nguyên startAt/endAt của khối, không cắt ngầm.\nVượt 500 khối trả 422 và yêu cầu thu hẹp khoảng, không phân trang/cắt bỏ kết quả.\nconflicts là các nhóm liên thông theo overlap, KHÔNG khẳng định mọi cặp trong nhóm trùng nhau.\nstartAt/endAt của nhóm bao toàn bộ các thành viên; hai khối kề nhau không xung đột.\nBuổi tập đang diễn ra có endEstimated=true, giữ chỗ đến cuối khoảng và tạo cảnh báo potential.\nfixed là Event hoặc buổi đang tập; requires-confirmation là workout/meal dự kiến,\nkhông cấp quyền di chuyển tự động. Chưa có availability: không suy ra giờ rảnh từ khoảng trống.\nGET không trả prompt, token, ghi chú hay snapshot dinh dưỡng/bài tập.\n",
+        "parameters": [
+          {
+            "name": "fromDate",
+            "in": "query",
+            "required": true,
+            "description": "Ngày đầu, bao gồm, theo timezone được chọn.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-12-14"
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "required": true,
+            "description": "Ngày cuối không bao gồm, tối đa 7 ngày sau fromDate.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-12-15"
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "description": "Tên timezone IANA; mặc định timezone hồ sơ user.",
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "example": "Asia/Ho_Chi_Minh"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Snapshot lịch của user hiện tại, gồm coverage chưa đủ và nhóm xung đột.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineOut"
+                },
+                "example": {
+                  "fromDate": "2026-12-14",
+                  "toDate": "2026-12-15",
+                  "timezone": "Asia/Ho_Chi_Minh",
+                  "startAt": "2026-12-13T17:00:00Z",
+                  "endAt": "2026-12-14T17:00:00Z",
+                  "contextRevision": 0,
+                  "blocks": [],
+                  "conflicts": [],
+                  "coverage": {
+                    "availabilityKnown": false,
+                    "nutritionProfileKnown": false,
+                    "missingContext": [
+                      "availability",
+                      "nutritionProfile"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
     "/auth/register": {
       "post": {
         "tags": [
@@ -2138,6 +2227,263 @@
       }
     },
     "schemas": {
+      "TimelineBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "blockId": {
+            "title": "Blockid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "event",
+              "workout",
+              "meal"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "resourceId": {
+            "format": "uuid",
+            "title": "Resourceid",
+            "type": "string"
+          },
+          "resourceUri": {
+            "title": "Resourceuri",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "startAt": {
+            "format": "date-time",
+            "title": "Startat",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "title": "Endat",
+            "type": "string"
+          },
+          "flexibility": {
+            "enum": [
+              "fixed",
+              "requires-confirmation"
+            ],
+            "title": "Flexibility",
+            "type": "string"
+          },
+          "endEstimated": {
+            "title": "Endestimated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "blockId",
+          "kind",
+          "resourceId",
+          "resourceUri",
+          "title",
+          "startAt",
+          "endAt",
+          "flexibility",
+          "endEstimated"
+        ],
+        "title": "TimelineBlock",
+        "type": "object"
+      },
+      "TimelineConflict": {
+        "additionalProperties": false,
+        "properties": {
+          "blockIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockids",
+            "type": "array"
+          },
+          "startAt": {
+            "format": "date-time",
+            "title": "Startat",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "title": "Endat",
+            "type": "string"
+          },
+          "certainty": {
+            "enum": [
+              "confirmed",
+              "potential"
+            ],
+            "title": "Certainty",
+            "type": "string"
+          }
+        },
+        "required": [
+          "blockIds",
+          "startAt",
+          "endAt",
+          "certainty"
+        ],
+        "title": "TimelineConflict",
+        "type": "object"
+      },
+      "TimelineCoverage": {
+        "additionalProperties": false,
+        "properties": {
+          "availabilityKnown": {
+            "title": "Availabilityknown",
+            "type": "boolean"
+          },
+          "nutritionProfileKnown": {
+            "title": "Nutritionprofileknown",
+            "type": "boolean"
+          },
+          "missingContext": {
+            "items": {
+              "enum": [
+                "availability",
+                "nutritionProfile",
+                "workoutEnd"
+              ],
+              "type": "string"
+            },
+            "title": "Missingcontext",
+            "type": "array"
+          }
+        },
+        "required": [
+          "availabilityKnown",
+          "nutritionProfileKnown",
+          "missingContext"
+        ],
+        "title": "TimelineCoverage",
+        "type": "object"
+      },
+      "TimelineOut": {
+        "additionalProperties": false,
+        "properties": {
+          "fromDate": {
+            "format": "date",
+            "title": "Fromdate",
+            "type": "string"
+          },
+          "toDate": {
+            "format": "date",
+            "title": "Todate",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "startAt": {
+            "format": "date-time",
+            "title": "Startat",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "title": "Endat",
+            "type": "string"
+          },
+          "contextRevision": {
+            "minimum": 0,
+            "title": "Contextrevision",
+            "type": "integer"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineBlock"
+            },
+            "maxItems": 500,
+            "title": "Blocks",
+            "type": "array"
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineConflict"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/TimelineCoverage"
+          }
+        },
+        "required": [
+          "fromDate",
+          "toDate",
+          "timezone",
+          "startAt",
+          "endAt",
+          "contextRevision",
+          "blocks",
+          "conflicts",
+          "coverage"
+        ],
+        "title": "TimelineOut",
+        "type": "object"
+      },
+      "FieldError": {
+        "type": "object",
+        "required": [
+          "field",
+          "message"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "example": "title"
+          },
+          "message": {
+            "type": "string",
+            "example": "Không được để trống."
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "description": "Lỗi theo RFC 7807.",
+        "required": [
+          "type",
+          "title",
+          "status"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "URI định danh loại lỗi.",
+            "example": "https://up.example/problems/not-found"
+          },
+          "title": {
+            "type": "string",
+            "example": "Không tìm thấy"
+          },
+          "status": {
+            "type": "integer",
+            "example": 404
+          },
+          "detail": {
+            "type": "string",
+            "example": "Không có công việc với id này."
+          },
+          "instance": {
+            "type": "string",
+            "example": "/api/v1/tasks/3f6c1c0e-8a53-4c5a-9a37-6d2f0b1a7c11"
+          },
+          "errors": {
+            "type": "array",
+            "description": "Chi tiết từng trường sai (chỉ có ở lỗi 422).",
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            }
+          }
+        }
+      },
       "RegisterRequest": {
         "type": "object",
         "required": [
@@ -2203,62 +2549,6 @@
             "format": "date-time",
             "readOnly": true,
             "example": "2026-11-25T01:00:00Z"
-          }
-        }
-      },
-      "FieldError": {
-        "type": "object",
-        "required": [
-          "field",
-          "message"
-        ],
-        "properties": {
-          "field": {
-            "type": "string",
-            "example": "title"
-          },
-          "message": {
-            "type": "string",
-            "example": "Không được để trống."
-          }
-        }
-      },
-      "Problem": {
-        "type": "object",
-        "description": "Lỗi theo RFC 7807.",
-        "required": [
-          "type",
-          "title",
-          "status"
-        ],
-        "properties": {
-          "type": {
-            "type": "string",
-            "description": "URI định danh loại lỗi.",
-            "example": "https://up.example/problems/not-found"
-          },
-          "title": {
-            "type": "string",
-            "example": "Không tìm thấy"
-          },
-          "status": {
-            "type": "integer",
-            "example": 404
-          },
-          "detail": {
-            "type": "string",
-            "example": "Không có công việc với id này."
-          },
-          "instance": {
-            "type": "string",
-            "example": "/api/v1/tasks/3f6c1c0e-8a53-4c5a-9a37-6d2f0b1a7c11"
-          },
-          "errors": {
-            "type": "array",
-            "description": "Chi tiết từng trường sai (chỉ có ở lỗi 422).",
-            "items": {
-              "$ref": "#/components/schemas/FieldError"
-            }
           }
         }
       },
@@ -4289,6 +4579,22 @@
       }
     },
     "responses": {
+      "Unauthorized": {
+        "description": "Thiếu hoặc sai token.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "https://up.example/problems/unauthorized",
+              "title": "Chưa xác thực",
+              "status": 401,
+              "detail": "Token thiếu, hết hạn hoặc không hợp lệ."
+            }
+          }
+        }
+      },
       "Conflict": {
         "description": "Xung đột trạng thái, ví dụ email đã đăng ký hoặc kế hoạch đã được nhận.",
         "content": {
@@ -4301,16 +4607,6 @@
               "title": "Xung đột",
               "status": 409,
               "detail": "Tài nguyên đã ở trạng thái này."
-            }
-          }
-        }
-      },
-      "PayloadTooLarge": {
-        "description": "Nội dung yêu cầu vượt giới hạn 256 KiB.",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
             }
           }
         }
@@ -4337,18 +4633,12 @@
           }
         }
       },
-      "Unauthorized": {
-        "description": "Thiếu hoặc sai token.",
+      "PayloadTooLarge": {
+        "description": "Nội dung yêu cầu vượt giới hạn 256 KiB.",
         "content": {
           "application/problem+json": {
             "schema": {
               "$ref": "#/components/schemas/Problem"
-            },
-            "example": {
-              "type": "https://up.example/problems/unauthorized",
-              "title": "Chưa xác thực",
-              "status": 401,
-              "detail": "Token thiếu, hết hạn hoặc không hợp lệ."
             }
           }
         }

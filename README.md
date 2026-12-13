@@ -4,6 +4,8 @@ UP là API và web app quản lý cá nhân (công việc, tập luyện, dinh d
 
 Course Core hiện có **32 operation được triển khai**, gồm WeekPlan mock/BYOAI export-import, accept toàn bộ/từng phần và reject. Xem [báo cáo nghiệm thu Core](reports/report-core.md), [kịch bản demo](reports/demo-core.txt), [Postman WeekPlan](reports/UP-core.postman_collection.json) và [bản bàn giao](reports/release-core.md). Bản chạy hiện tại dùng FastAPI, PostgreSQL và frontend trong `frontend/`.
 
+**Cập nhật 13/12/2026:** G01 thêm `GET /api/v1/timeline` và lịch tổng hợp trong Công việc & lịch: **33 API runtime** (32 Core + 1 Timeline). Có nhóm trùng giờ, timezone/DST, coverage chưa đủ, giới hạn 7 ngày/500 khối; không tự điều chỉnh lịch. Xem [báo cáo tuần 15](reports/report-T15.md), [quickstart consumer](api/quickstart.md) và [kiểm chứng Quality](reports/quality-T15.md). Rescue/Hybrid chưa triển khai.
+
 ## Chạy Course Core với Docker Compose
 
 Cần Docker Desktop đang chạy và Python 3 để tạo cấu hình local. Chạy từ thư mục gốc repository.
@@ -35,6 +37,8 @@ Lần đầu, lệnh tạo `.env` với mật khẩu database và khóa JWT ng�
 
 Compose chạy migration đến `head` và seed trước khi mở API. Kiểm tra `/ready` trả `{"status":"ready"}` rồi đăng nhập. PostgreSQL dùng volume `up_data` của project `up-week13`; cổng DB mặc định là localhost 55432. `docker compose stop` giữ dữ liệu. `docker compose logs api` giúp kiểm tra lỗi khởi động. `.env` được Git và Docker build context loại trừ.
 
+Trong Công việc & lịch, chọn ngày ở **Lịch tổng hợp trong ngày** để xem Event, buổi tập và bữa dự kiến cùng nhau. Cảnh báo trùng giờ không tự sửa lịch; khoảng trống chưa chứng minh là giờ rảnh.
+
 Trong Kế hoạch tuần, tạo draft Mock hoặc xuất prompt BYOAI, nhập JSON và xem trước. Nhận toàn bộ hoặc từng phần để tạo lịch dự kiến. Với bữa dự kiến đã nhận, chọn **Xem Bữa ăn**, nhập thời điểm và các món thực tế rồi bấm **Lưu bữa ăn** để ghi nhật ký có liên kết.
 
 ## Chạy native trên Mac Intel
@@ -65,7 +69,7 @@ export UP_TEST_DATABASE_URL="postgresql+psycopg://up:${UP_DB_PASSWORD}@127.0.0.1
 .venv-up/bin/pytest backend/tests -q
 ```
 
-Fixture xóa dữ liệu trong database `_test` trước mỗi test. Không dùng URL database demo hoặc database có dữ liệu cá nhân cho kiểm thử. Bộ test kiểm response của cả 32 API, migration, ownership, ETag, ghi đồng thời, replay, rollback và dữ liệu dinh dưỡng.
+Fixture xóa dữ liệu trong database `_test` trước mỗi test. Không dùng URL database demo hoặc database có dữ liệu cá nhân cho kiểm thử. Bộ test kiểm response của cả 33 API, migration, ownership, ETag, ghi đồng thời, replay, rollback và dữ liệu dinh dưỡng.
 
 ### Kiểm thử khi chạy native
 
@@ -94,7 +98,7 @@ docs/       prototype dữ liệu mẫu trên GitHub Pages
 
 `backend/app/identity.py`, `planner.py`, `fitness.py`, `nutrition.py`, `plans.py` là các module nghiệp vụ. `common.py` cung cấp transaction theo request, khóa planning context, ETag và Problem Details. Các module dùng cùng transaction; dependency DB commit sau khi xử lý/serialize thành công và rollback khi có lỗi. Khóa context theo user được lấy trước khóa tài nguyên để các writer cùng một user được tuần tự hóa.
 
-PostgreSQL lưu dữ liệu thật. Mock tạo draft WeekPlan có nhãn minh họa cho thứ Hai; người dùng có thể nhận toàn bộ hoặc từng phần qua luồng xác nhận Core. BYOAI export dùng numeric goals, public catalog và time windows, bỏ tên/email/free-text để giảm dữ liệu xuất. Import/accept/reject đã có trong Core; Timeline/Rescue và routine/template là phần tiếp theo có điều kiện trong plan.
+PostgreSQL lưu dữ liệu thật. Mock tạo draft WeekPlan có nhãn minh họa cho thứ Hai; người dùng có thể nhận toàn bộ hoặc từng phần qua luồng xác nhận Core. BYOAI export dùng numeric goals, public catalog và time windows, bỏ tên/email/free-text để giảm dữ liệu xuất. Import/accept/reject đã có trong Core. Timeline đọc lịch qua interface của ba domain dưới context lock; chỉ chọn cột metadata, không tải snapshot/log/set. Rescue và routine/template là phần tiếp theo có điều kiện trong plan.
 
 Food seed hiện lấy giá trị từ fixture OpenAPI Tuần 12 và ghi rõ nguồn minh họa; `allergenDataKnown=false`. Exercise seed dùng 24 bản ghi ban đầu từ danh mục đã có trong `docs/data`, UUID ổn định và giấy phép được giữ tại `docs/DATA-SOURCES.md`. Hệ số hoạt động, goal ±300 kcal và quy tắc macro là policy demo cần nhóm review. Giới hạn 1200 kcal trong code là policy tham khảo.
 

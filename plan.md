@@ -10,6 +10,8 @@ Tài liệu này xác định phạm vi, thiết kế, phân công và các mố
 
 ## 1. Bài toán và người dùng
 
+**Tiếp nối 13/12/2026:** đã triển khai G01/C14-3 ở mức read-only: Timeline API/UI tổng hợp ba domain, range/timezone/DST, conflict groups, coverage chưa đủ và giới hạn 500 khối. Runtime/contract hiện 33 operation, 32 Core giữ nguyên. Suite local ban đầu 95 test đạt; sau sửa dependency timezone có 96 ca được collect và 19/19 Timeline chọn lọc đạt; CI Linux bản fix đạt 96/96 cùng Docker restart/browser; Quality được dành riêng cho kiểm security/lifecycle, benchmark ngắn và DX ([báo cáo T15](reports/report-T15.md)). G02–G05, MCP/provider vẫn chưa triển khai; G3 và các duyệt của con người vẫn mở. Chưa có final tag hay bộ slide T15 đã xuất.
+
 UP giúp người dùng quản lý công việc, lịch, tập luyện và dinh dưỡng; phối hợp các mục tiêu khi lịch trình thay đổi. Người dùng thử nghiệm đầu tiên là sinh viên vừa học tập vừa tập luyện, có lịch và thời gian không ổn định. Giả thuyết cần kiểm chứng: việc xử lý xung đột giữa nhiều mục tiêu trong UP nhanh và dễ hiểu hơn tự điều chỉnh từng ứng dụng riêng.
 
 Tính năng mũi nhọn là Rescue My Day. UP thu thập ngữ cảnh, tìm các phương án thay đổi hợp lệ, giải thích đánh đổi và chờ xác nhận. Fitness và Nutrition chịu trách nhiệm về lựa chọn chuyên ngành, Planner cung cấp ràng buộc thời gian, Orchestrator kết hợp và xếp lịch. AI hiểu yêu cầu và giải thích, không tự ghi database.

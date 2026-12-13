@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/workout-sessions/{{sessionId}}"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenB}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 404", () => pm.response.to.have.status(404));
+      pm.test("Problem Details", () => { pm.expect(pm.response.headers.get("Content-Type")).to.include("application/problem+json"); pm.expect(pm.response.json().status).to.eql(404); });
+    language: text/javascript
+order: 12000

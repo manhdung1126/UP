@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/week-plans/{{planId}}"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test('Accepted items persist refs', () => {const p=pm.response.json();pm.expect(p.status).to.eql('accepted');pm.expect(p.items.every(i=>i.accepted && i.createdResources.length)).to.eql(true);});
+    language: text/javascript
+order: 6000
