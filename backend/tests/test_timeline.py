@@ -1,5 +1,6 @@
+import zoneinfo
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from threading import Event as ThreadEvent
 from uuid import UUID, uuid4
 
@@ -14,11 +15,29 @@ from app.models import (
     WorkoutSet,
 )
 from app.scheduling import ScheduleBlock, conflict_groups
+from app.timeline import local_range
 from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
 PARAMS = {"fromDate": "2026-12-14", "toDate": "2026-12-15"}
 START = datetime(2026, 12, 14, tzinfo=UTC)
+
+
+def test_packaged_timezone_fallback_without_system_database():
+    original_path = zoneinfo.TZPATH
+    try:
+        zoneinfo.reset_tzpath(())
+        zoneinfo.ZoneInfo.clear_cache()
+        start, end = local_range(date(2026, 12, 14), date(2026, 12, 15), "Asia/Saigon")
+        assert (start, end) == local_range(
+            date(2026, 12, 14), date(2026, 12, 15), "Asia/Ho_Chi_Minh"
+        )
+        assert start == datetime(2026, 12, 13, 17, tzinfo=UTC)
+        start, end = local_range(date(2026, 3, 8), date(2026, 3, 9), "US/Eastern")
+        assert end - start == timedelta(hours=23)
+    finally:
+        zoneinfo.reset_tzpath(original_path)
+        zoneinfo.ZoneInfo.clear_cache()
 
 
 def owner(client, auth):
