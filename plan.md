@@ -1,5 +1,7 @@
 # Kế hoạch dự án UP — Tuần 13–15 (SOA)
 
+**Tiếp nối UX 13/12/2026:** sửa/xóa dữ liệu, danh sách WeekPlan, phiên trình duyệt và điều hướng Today được triển khai trên `dung/ux-foundation`; 42 operation candidate. [Phạm vi và kiểm chứng](reports/ux-foundation.md). Đây là bước nền tảng, không đánh dấu G02–G05/Rescue hoàn tất; số operation trong bảng scope v0.4 bên dưới là baseline thiết kế lịch sử.
+
 **Nhóm:** Dũng, Hiếu, Cảnh.
 **Ngày cập nhật:** 28/11/2026.
 **Trạng thái:** Đề xuất v0.4, chờ nhóm duyệt trước khi cập nhật hợp đồng và triển khai.

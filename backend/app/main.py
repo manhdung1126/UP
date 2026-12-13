@@ -14,7 +14,7 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from starlette.exceptions import HTTPException
 
@@ -31,7 +31,7 @@ def create_app(database_url=None, jwt_secret=None):
         raise RuntimeError("Set UP_DATABASE_URL to a PostgreSQL psycopg URL.")
     if len(jwt_secret) < 32:
         raise RuntimeError("UP_JWT_SECRET must contain at least 32 characters.")
-    app = FastAPI(title="UP API", version="1.3.0-timeline", docs_url=None, redoc_url=None)
+    app = FastAPI(title="UP API", version="1.4.0-ux", docs_url=None, redoc_url=None)
     app.state.engine = create_engine(
         database_url, pool_pre_ping=True, connect_args={"options": "-c timezone=UTC"}
     )
@@ -133,7 +133,10 @@ def create_app(database_url=None, jwt_secret=None):
                     text("SELECT created_resources FROM week_plan_items LIMIT 0")
                 )
                 connection.execute(text("SELECT id FROM idempotency_records LIMIT 0"))
-        except Exception:
+                for table in ("events", "workout_sets", "meal_logs"):
+                    connection.execute(text(f"SELECT deleted_at FROM {table} LIMIT 0"))
+                connection.execute(text("SELECT id FROM resource_changes LIMIT 0"))
+        except SQLAlchemyError:
             return problem_response(503, "Database chưa sẵn sàng.", "/ready")
         return {"status": "ready"}
 

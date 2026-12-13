@@ -68,6 +68,20 @@ let browser;
   assert.equal(loginResponse.status(), 200);
   const staleToken = (await loginResponse.json()).accessToken;
   const headers = {Authorization: 'Bearer ' + staleToken};
+  const eventCard = page.locator(`[data-event-id="${linkedEvent.id}"]`);
+  await eventCard.getByRole('button', {name: 'Sửa', exact: true}).click();
+  await waitText('#event-form-title', 'Sửa sự kiện');
+  await formFill('event-form', {category: 'Nội dung chưa lưu'});
+  const elsewhere = await page.request.patch(base + '/api/v1/events/' + linkedEvent.id, {headers: {...headers, 'If-Match': '"1"'}, data: {category: 'Tab khác'}});
+  assert.equal(elsewhere.status(), 200);
+  await submit('event-form'); await waitText('#planner-message', 'HTTP 412');
+  assert.equal(await page.locator('#event-form [name=category]').inputValue(), 'Nội dung chưa lưu');
+  await page.locator('#cancel-event-edit').click();
+  await eventCard.getByRole('button', {name: 'Sửa', exact: true}).click();
+  await waitText('#event-form-title', 'Sửa sự kiện');
+  await formFill('event-form', {category: 'Đã sửa bằng giao diện'}); await submit('event-form');
+  await waitText('#event-list', 'Đã sửa bằng giao diện');
+  checks.push('Event edit rejects stale ETag without losing typed input; cancel and reopen loads the current version.');
   const overlap = await page.request.post(base + '/api/v1/events', {headers, data: {
     title: 'Lịch trùng giờ để kiểm tra Timeline', startAt: '2026-12-07T02:30:00Z', endAt: '2026-12-07T03:30:00Z',
   }});
@@ -150,6 +164,14 @@ let browser;
   await waitText('#session-detail', 'Đã hoàn tất');
   assert.equal(await page.locator('#set-form').isVisible(), false);
   checks.push('Fitness create session → add 10×20kg set → server volume 200kg → complete; set form hides.');
+  const actualSet = page.locator('#session-detail tbody tr').first();
+  await actualSet.getByRole('button', {name: 'Sửa', exact: true}).click();
+  await formFill('set-form', {reps: '8', weightKg: '25'}); await submit('set-form');
+  await waitText('#fitness-message', 'Đã lưu hiệp');
+  await waitText('#session-detail', '200 kg');
+  assert.equal(await page.locator('#set-form').isVisible(), false);
+  assert.equal(await actualSet.locator('td').nth(3).textContent(), '8');
+  checks.push('Completed workout allows correcting a set; volume is recomputed and completed status remains.');
   await open('nutrition');
   await page.locator('#meal-food option').first().waitFor({ state: 'attached' });
   await formFill('profile-form', { age: '21', heightCm: '172', weightKg: '68' });
@@ -164,6 +186,18 @@ let browser;
   await waitText('#meal-list', '248 kcal');
   await shot('04-nutrition-desktop');
   checks.push('Nutrition: profile saved → target 2565kcal from server; 1.5 portions chicken → meal total 248kcal.');
+  const originalMeal = page.locator('#meal-list article').filter({hasText: '248 kcal'});
+  await originalMeal.getByRole('button', {name: 'Sửa', exact: true}).click();
+  await waitText('#meal-submit', 'Lưu thay đổi bữa ăn');
+  await formFill('meal-form', {note: 'Ghi chú đã sửa'});
+  await page.locator('#meal-draft input').fill('2'); await submit('meal-form');
+  await waitText('#meal-list', '330 kcal');
+  const editedMeal = page.locator('#meal-list article').filter({hasText: 'Ghi chú đã sửa'});
+  await editedMeal.getByRole('button', {name: 'Sửa', exact: true}).click();
+  await waitText('#meal-submit', 'Lưu thay đổi bữa ăn');
+  await page.locator('#meal-draft input').fill('1.5'); await submit('meal-form');
+  await waitText('#meal-list', '248 kcal');
+  checks.push('Meal editor changes portions and notes; server recomputes kcal and keeps historical item snapshots.');
   await open('weekplan');
   await formFill('plan-form', { weekStart: '2026-12-07', focus: 'Hoàn thành bản demo UI, giữ thói quen tập luyện.' }); await submit('plan-form');
   await waitText('#plan-detail .badge', 'Kế hoạch có sẵn');
@@ -326,19 +360,93 @@ let browser;
   await waitText('#plan-detail', 'Đã từ chối phần còn lại');
   checks.push('Concurrent plan version change produces visible 412; reload reconciles the rejected state.');
   await page.reload({ waitUntil: 'networkidle' });
-  assert.equal(await page.locator('#auth-view').isVisible(), true);
-  await login();
+  assert.equal(await page.locator('#app-view').isVisible(), true);
   await waitText('#task-list', taskTitle);
   await open('fitness');
   await waitText('#session-list', 'Đã hoàn tất');
   await open('nutrition');
   await waitText('#meal-list', '248 kcal');
   await open('weekplan');
-  await page.locator('#plan-id').fill(planId); await submit('read-plan-form');
+  await page.locator(`[data-saved-plan-id="${planId}"]`).getByRole('button', {name: 'Mở kế hoạch', exact: true}).click();
   await waitText('#plan-detail .badge', 'Kế hoạch có sẵn');
   await page.locator('#refresh-auth').click();
   await waitText('#global-message', 'Đã gia hạn');
-  checks.push('Reload requires login; saved task, completed session, meal and draft persist; refresh rotation succeeds through UI.');
+  checks.push('Reload restores the cookie session; saved data and plan list persist; manual refresh rotation succeeds.');
+  await open('planner');
+  await formFill('task-form', {title: 'Bản nháp được giữ qua đăng nhập lại'});
+  let expiredOnce = false;
+  await page.route('**/api/v1/tasks?*', async route => {
+    if (!expiredOnce) {expiredOnce = true; await route.fulfill({status: 401, contentType: 'application/problem+json', body: JSON.stringify({title: 'Expired access',status:401})});}
+    else await route.continue();
+  });
+  await page.locator('#reload-planner').click();
+  await waitText('#task-list', taskTitle);
+  assert.equal(await page.locator('#task-form [name=title]').inputValue(), 'Bản nháp được giữ qua đăng nhập lại');
+  await page.unroute('**/api/v1/tasks?*');
+  await page.route('**/api/v1/auth/session', route => route.fulfill({status: 401, contentType: 'application/problem+json', body: JSON.stringify({title:'Expired session',status:401})}));
+  await page.locator('#refresh-auth').click();
+  await page.locator('#auth-view').waitFor({state: 'visible'});
+  await page.unroute('**/api/v1/auth/session');
+  await login();
+  assert.equal(await page.locator('#task-form [name=title]').inputValue(), 'Bản nháp được giữ qua đăng nhập lại');
+  await submit('task-form'); await waitText('#task-list', 'Bản nháp được giữ qua đăng nhập lại');
+  checks.push('Expired access retries after automatic rotation; expired session asks login and preserves the same-user draft.');
+  // Corrections use visible controls and retain the associated parent records.
+  await page.locator('#event-filter').fill('');
+  const shortcutTask = page.locator('#task-list article').filter({hasText: 'Bản nháp được giữ qua đăng nhập lại'});
+  await shortcutTask.getByRole('button', {name: 'Xếp vào lịch', exact: true}).click();
+  await page.waitForFunction(() => document.querySelector('#event-form [name=title]').value === 'Bản nháp được giữ qua đăng nhập lại');
+  await submit('event-form'); await waitText('#planner-message', 'Đã lưu sự kiện');
+  const shortcutEvent = page.locator('#event-list article').filter({hasText: 'Bản nháp được giữ qua đăng nhập lại'});
+  page.once('dialog', dialog => dialog.accept());
+  await shortcutEvent.getByRole('button', {name: 'Xóa', exact: true}).click();
+  await waitText('#planner-message', 'Đã xóa sự kiện');
+  assert.equal(await shortcutTask.count(), 1);
+  await shortcutTask.getByRole('button', {name: 'Hoàn thành', exact: true}).click();
+  await waitText('#planner-message', 'Đã hoàn thành công việc');
+  assert.equal(await shortcutTask.getByRole('button', {name: 'Hoàn thành', exact: true}).count(), 0);
+  // A different account signs in through the shared browser cookie while this
+  // tab still has the old account's access token and an unsaved write.
+  const secondCredentials = {email: `second-ui-${Date.now()}@example.test`, password, displayName: 'Second account'};
+  assert.equal((await page.request.post(base + '/api/v1/auth/register', {data: secondCredentials})).status(), 201);
+  const secondLogin = await page.request.post(base + '/api/v1/auth/login', {data: {email: secondCredentials.email, password}});
+  assert.equal(secondLogin.status(), 200);
+  const secondToken = (await secondLogin.json()).accessToken;
+  await formFill('task-form', {title: 'Never copy this draft into another account'});
+  let interceptedWrites = 0;
+  await page.route('**/api/v1/tasks', async route => {
+    if (route.request().method() === 'POST') {interceptedWrites++; await route.fulfill({status: 401, contentType: 'application/problem+json', body: JSON.stringify({title:'Expired old access', status:401})});}
+    else await route.continue();
+  });
+  await submit('task-form'); await page.locator('#auth-view').waitFor({state: 'visible'});
+  await page.unroute('**/api/v1/tasks');
+  assert.equal(interceptedWrites, 1, 'Old pending write must not retry under another account');
+  assert.equal(await page.locator('#task-form [name=title]').inputValue(), '');
+  assert.equal(await page.locator('#task-list').textContent(), '');
+  assert.equal((await (await page.request.get(base + '/api/v1/tasks', {headers: {Authorization: 'Bearer '+secondToken}})).json()).total, 0);
+  await waitText('#auth-message', 'Tài khoản đã đổi');
+  await login(); await waitText('#task-list', taskTitle);
+  checks.push('Shared-cookie account change cancels the old pending write, clears old drafts/DOM, and never writes into the second account.');
+  await open('fitness');
+  await page.locator('#session-list article').filter({hasText: 'Buổi tập UI đã thực hiện'}).getByRole('button', {name: 'Xem buổi tập', exact: true}).click();
+  await page.locator('#session-detail tbody tr').first().waitFor();
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#session-detail tbody tr').first().getByRole('button', {name: 'Xóa', exact: true}).click();
+  await waitText('#fitness-message', 'Đã xóa hiệp');
+  assert.equal(await page.locator('#session-detail tbody tr').count(), 0);
+  await waitText('#session-detail', '0 kg'); await waitText('#session-detail', 'Đã hoàn tất');
+  await open('nutrition');
+  const linkedActualCard = page.locator('#meal-list article').filter({hasText: 'Món thực tế khác bản dự kiến.'});
+  page.once('dialog', dialog => dialog.accept());
+  await linkedActualCard.getByRole('button', {name: 'Xóa', exact: true}).click();
+  await waitText('#nutrition-message', 'Đã xóa nhật ký bữa ăn');
+  assert.equal((await (await page.request.get(plannedUrl, {headers})).json()).status, 'planned');
+  await open('planner'); await page.locator('#timeline-date').fill('2026-12-07');
+  const plannedBlock = page.locator(`[data-timeline-block="meal:${plannedRef.resourceId}"]`);
+  await plannedBlock.getByRole('button', {name: 'Ghi bữa đã ăn', exact: true}).click();
+  await waitText('#meal-plan-summary', 'Bữa trưa');
+  assert.equal(await page.locator('#meal-draft').textContent(), '');
+  checks.push('Task scheduling/done shortcuts, Event delete, completed Set delete and linked MealLog delete work; Timeline reopens the restored planned meal.');
   await page.setViewportSize({ width: 390, height: 844 });
   const longTitle = 'x'.repeat(200);
   const longEvent = await page.request.post(base + '/api/v1/events', {headers, data: {
@@ -358,6 +466,7 @@ let browser;
   }
   checks.push('390px mobile: all four tabs remain within viewport, including Timeline conflicts and a 200-character unbroken title.');
   await page.locator('#logout').click();
+  await page.locator('#auth-view').waitFor({state: 'visible'});
   assert.equal(await page.locator('#auth-view').isVisible(), true);
   assert.equal(await page.locator('#event-task').textContent(), 'Không liên kết');
   assert.equal(await page.locator('#task-list').textContent(), '');
@@ -366,6 +475,9 @@ let browser;
   await shot('08-auth-mobile');
   checks.push('Logout clears private list contents and linked task options from DOM.');
   const unexpected = errors.filter(e => !(e.type === 'console' && (
+    (e.url.endsWith('/api/v1/auth/session') && e.message.includes('401')) ||
+    (e.url.includes('/api/v1/events/') && e.message.includes('412')) ||
+    (new URL(e.url).pathname === '/api/v1/tasks' && e.message.includes('401')) ||
     (e.url.endsWith('/api/v1/nutrition-profile') && e.message.includes('404')) ||
     (e.url === taskUrl && e.message.includes('412')) ||
     (e.url.endsWith(':accept') && (e.message.includes('412') || e.message.includes('ERR_FAILED'))))));

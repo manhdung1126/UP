@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Header, Response
 from pydantic import AwareDatetime, Field, field_validator, model_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from . import fitness, nutrition, planner
 from .common import (
@@ -21,6 +21,7 @@ from .common import (
     etag,
     lock_context,
     owned,
+    page_query,
     touch,
 )
 from .identity import Current
@@ -208,6 +209,26 @@ class PlanOut(APIModel):
     version: int
     created_at: datetime
     updated_at: datetime
+
+
+class PlanSummary(APIModel):
+    id: UUID
+    week_start: date
+    status: Literal[
+        "draft", "awaiting-input", "accepted", "partially_accepted", "rejected"
+    ]
+    source: Literal["mock", "byoai-import", "official-connector", "local-llm"]
+    focus: str
+    version: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class PlanList(APIModel):
+    items: list[PlanSummary]
+    page: int
+    size: int
+    total: int
 
 
 def plan_items(db, plan_id):
@@ -472,6 +493,47 @@ def create_plan(body: PlanCreate, db: DB, user: Current, response: Response):
     response.headers["Location"] = f"/api/v1/week-plans/{plan.id}"
     etag(response, plan)
     return plan_output(plan, plan_items(db, plan.id))
+
+
+@router.get("/week-plans", response_model=PlanList)
+def list_plans(
+    db: DB,
+    user: Current,
+    page: int = 1,
+    size: int = 20,
+    status: Literal[
+        "draft", "awaiting-input", "accepted", "partially_accepted", "rejected"
+    ]
+    | None = None,
+):
+    page, size = page_query(page, size)
+    query = select(WeekPlan).where(WeekPlan.user_id == user.id)
+    if status:
+        query = query.where(WeekPlan.status == status)
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+    rows = db.scalars(
+        query.order_by(WeekPlan.updated_at.desc(), WeekPlan.id)
+        .offset((page - 1) * size)
+        .limit(size)
+    )
+    return {
+        "items": [
+            {
+                "id": p.id,
+                "weekStart": p.week_start,
+                "status": p.status,
+                "source": p.source,
+                "focus": p.goals["focus"],
+                "version": p.version,
+                "createdAt": p.created_at,
+                "updatedAt": p.updated_at,
+            }
+            for p in rows
+        ],
+        "page": page,
+        "size": size,
+        "total": total,
+    }
 
 
 @router.get("/week-plans/{id}", response_model=PlanOut)

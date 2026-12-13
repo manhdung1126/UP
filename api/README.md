@@ -29,7 +29,7 @@ Hợp đồng OpenAPI 3.0.3 modular và runtime có **32 operation Course Core**
 | Food | allergenDataKnown phân biệt không có allergen với chưa biết |
 | WeekPlan accept (Tuần14) | Required If-Match + Idempotency-Key; task tạo Task/Event, workout planned session, meal PlannedMeal; không tạo actuals |
 
-32 operation là toàn Course Core. Import lưu typed draft, accept tạo tài nguyên dự kiến và replay trong một transaction, reject giữ phần đã nhận. G01 thêm GET `/timeline`, nâng tổng contract/runtime lên 33 operation; xem [quickstart](quickstart.md). Rescue, routine/template, API planned-create công khai, MCP và provider thật chưa triển khai.
+32 operation là toàn Course Core. Import lưu typed draft, accept tạo tài nguyên dự kiến và replay trong một transaction, reject giữ phần đã nhận. G01 thêm GET `/timeline`, nâng lên 33 operation ở mốc Timeline. Candidate UX 1.4.0 bổ sung sửa/xóa Event, Set, MealLog, list WeekPlan và browser session/logout, nâng contract/runtime lên **42 operation**; xem [quickstart](quickstart.md). Rescue, routine/template, API planned-create công khai, MCP và provider thật chưa triển khai.
 
 ## 3. Kiểm cấu trúc hợp đồng
 

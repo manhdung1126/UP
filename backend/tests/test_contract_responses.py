@@ -23,7 +23,7 @@ def normalize(value):
     return result
 
 
-def test_all_33_implemented_operations_return_contract_responses(client, db):
+def test_all_42_implemented_operations_return_contract_responses(client, db):
     contract = normalize(json.loads((ROOT / "api/openapi.bundle.json").read_text()))
     registry = Registry().with_resource(
         "urn:up", Resource.from_contents(contract, default_specification=DRAFT4)
@@ -230,4 +230,60 @@ def test_all_33_implemented_operations_return_contract_responses(client, db):
         headers={**auth, "If-Match": imported.headers["etag"]},
         route="/week-plans/{id}:reject",
     )
-    assert len(checked) == 33
+    # Seven UX operations, validated against the published response contract.
+    changed_event = call(
+        "PATCH",
+        event.headers["location"],
+        {"title": "Corrected event"},
+        {**auth, "If-Match": '"2"'},
+        "/events/{id}",
+    )
+    call(
+        "DELETE",
+        event.headers["location"],
+        headers={**auth, "If-Match": changed_event.headers["etag"]},
+        route="/events/{id}",
+    )
+    saved_set = client.get(session_path, headers=auth).json()["sets"][0]
+    set_path = session_path + "/sets/" + saved_set["id"]
+    corrected_set = call(
+        "PATCH",
+        set_path,
+        {"reps": 8},
+        {**auth, "If-Match": '"3"'},
+        "/workout-sessions/{id}/sets/{setId}",
+    )
+    call(
+        "DELETE",
+        set_path,
+        headers={**auth, "If-Match": corrected_set.headers["etag"]},
+        route="/workout-sessions/{id}/sets/{setId}",
+    )
+    corrected_meal = call(
+        "PUT",
+        meal.headers["location"],
+        {
+            "mealType": "lunch",
+            "loggedAt": "2026-12-07T05:30:00Z",
+            "items": [
+                {"foodId": "1a2b3c4d-1111-4a2b-8c3d-000000000101", "servings": 1}
+            ],
+        },
+        {**auth, "If-Match": '"1"'},
+        "/meal-logs/{id}",
+    )
+    call(
+        "DELETE",
+        meal.headers["location"],
+        headers={**auth, "If-Match": corrected_meal.headers["etag"]},
+        route="/meal-logs/{id}",
+    )
+    call("GET", "/api/v1/week-plans", headers=auth)
+    call(
+        "POST",
+        "/api/v1/auth/login",
+        {"email": credentials["email"], "password": credentials["password"]},
+    )
+    call("POST", "/api/v1/auth/session", headers={"Origin": "http://testserver"})
+    call("POST", "/api/v1/auth/logout", headers={"Origin": "http://testserver"})
+    assert len(checked) == 42

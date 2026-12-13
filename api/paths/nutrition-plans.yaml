@@ -242,6 +242,38 @@
       '404':
         $ref: '../components.yaml#/responses/NotFound'
 /week-plans:
+  get:
+    tags:
+    - week-plans
+    operationId: listWeekPlans
+    summary: Kế hoạch đã lưu
+    description: Danh sách tóm tắt của tôi, mới cập nhật trước; không trả prompt hoặc
+      nội dung chi tiết.
+    parameters:
+    - $ref: ../components.yaml#/parameters/Page
+    - $ref: ../components.yaml#/parameters/Size
+    - name: status
+      in: query
+      description: Lọc trạng thái.
+      schema:
+        type: string
+        enum:
+        - awaiting-input
+        - draft
+        - accepted
+        - partially_accepted
+        - rejected
+    responses:
+      '200':
+        description: Một trang kế hoạch.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/corrections.yaml#/PlanList
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
   post:
     tags: [week-plans]
     operationId: createWeekPlan
@@ -531,6 +563,70 @@
         $ref: ../components.yaml#/responses/NotFound
       "422":
         $ref: ../components.yaml#/responses/ValidationError
+  put:
+    tags:
+    - meal-logs
+    operationId: updateMealLog
+    summary: Sửa bữa ăn đã ghi
+    description: Thay nội dung bữa đã ghi; itemId thuộc bữa giữ snapshot thực phẩm cũ
+      và đổi theo khẩu phần. Món mới dùng catalog hiện tại. Không sửa liên kết bữa dự
+      kiến.
+    parameters:
+    - $ref: ../components.yaml#/parameters/IfMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/corrections.yaml#/MealCorrection
+    responses:
+      '200':
+        description: Đã lưu thay đổi.
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/nutrition.yaml#/MealLog
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+  delete:
+    tags:
+    - meal-logs
+    operationId: deleteMealLog
+    summary: Xóa bữa ăn đã ghi
+    description: Xóa mềm nhật ký; bữa dự kiến liên kết trở về planned trong cùng giao
+      dịch để ghi lại. Không xóa bữa dự kiến; lịch sử giữ liên kết cũ.
+    parameters:
+    - $ref: ../components.yaml#/parameters/IfMatch
+    responses:
+      '204':
+        description: Đã xóa mềm.
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
 "/planned-meals/{id}":
   parameters:
     - name: id

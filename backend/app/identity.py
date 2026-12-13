@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 import jwt
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import Field, field_validator
 from sqlalchemy import select, update
 
@@ -58,7 +58,13 @@ class UserResponse(APIModel):
     created_at: datetime
 
 
-class TokenPair(APIModel):
+class BrowserSession(APIModel):
+    access_token: str
+    token_type: Literal["Bearer"] = "Bearer"
+    expires_in: int = 900
+
+
+class TokenPair(BrowserSession):
     access_token: str
     refresh_token: str
     token_type: Literal["Bearer"] = "Bearer"
@@ -165,21 +171,99 @@ def register(body: RegisterRequest, db: DB):
 
 
 @router.post("/auth/login", response_model=TokenPair)
-def login(body: LoginRequest, request: Request, db: DB):
+def login(body: LoginRequest, request: Request, response: Response, db: DB):
     user = db.scalar(select(User).where(User.email == body.email.strip().lower()))
     encoded = user.password_hash if user else request.app.state.dummy_password
     valid = verify_password(body.password, encoded)
     if not user or not valid:
         raise Problem(401, "Email hoặc mật khẩu không đúng.")
-    return issue_tokens(db, user, request.app.state.jwt_secret)
+    pair = issue_tokens(db, user, request.app.state.jwt_secret)
+    set_session_cookie(response, request, pair.refresh_token)
+    return pair
+
+
+COOKIE_NAME = "up_refresh"
+COOKIE_PATH = "/api/v1/auth"
+
+
+def set_session_cookie(response, request, token):
+    response.set_cookie(
+        COOKIE_NAME,
+        token,
+        max_age=7 * 24 * 3600,
+        httponly=True,
+        secure=request.url.scheme == "https",
+        samesite="strict",
+        path=COOKIE_PATH,
+    )
+
+
+def clear_session_cookie(response, request):
+    response.delete_cookie(
+        COOKIE_NAME,
+        path=COOKIE_PATH,
+        httponly=True,
+        secure=request.url.scheme == "https",
+        samesite="strict",
+    )
+
+
+def require_same_origin(request):
+    # Cookie endpoints require an explicit browser origin. Tokens remain available
+    # through /auth/refresh for non-browser API clients.
+    if request.headers.get("origin") != str(request.base_url).rstrip("/"):
+        raise Problem(403, "Yêu cầu phiên phải đến từ cùng trang UP.")
+
+
+@router.post("/auth/session", response_model=BrowserSession)
+def browser_session(request: Request, response: Response, db: DB):
+    require_same_origin(request)
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        result = problem_response(401, "Chưa có phiên đăng nhập.", request.url.path)
+    else:
+        try:
+            result = rotate_tokens(token, request, db)
+        except Problem as error:
+            result = problem_response(error.status, error.detail, request.url.path)
+    if isinstance(result, TokenPair):
+        set_session_cookie(response, request, result.refresh_token)
+        return BrowserSession(access_token=result.access_token)
+    clear_session_cookie(result, request)
+    return result
+
+
+@router.post("/auth/logout", status_code=204)
+def logout(request: Request, db: DB):
+    require_same_origin(request)
+    token = request.cookies.get(COOKIE_NAME)
+    record = (
+        db.scalar(
+            select(RefreshToken).where(RefreshToken.token_hash == token_hash(token))
+        )
+        if token
+        else None
+    )
+    if record:
+        db.scalar(select(User).where(User.id == record.user_id).with_for_update())
+        db.execute(
+            update(RefreshToken)
+            .where(RefreshToken.family_id == record.family_id)
+            .values(revoked_at=now())
+        )
+    response = Response(status_code=204)
+    clear_session_cookie(response, request)
+    return response
 
 
 @router.post("/auth/refresh", response_model=TokenPair)
 def refresh(body: RefreshRequest, request: Request, db: DB):
+    return rotate_tokens(body.refresh_token, request, db)
+
+
+def rotate_tokens(token, request, db):
     record = db.scalar(
-        select(RefreshToken).where(
-            RefreshToken.token_hash == token_hash(body.refresh_token)
-        )
+        select(RefreshToken).where(RefreshToken.token_hash == token_hash(token))
     )
     if record is None:
         raise Problem(401, "Refresh token không hợp lệ.")
