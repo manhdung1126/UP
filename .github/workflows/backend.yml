@@ -113,6 +113,11 @@ jobs:
           docker compose stop api db
           docker compose up -d
           python backend/check_connected_restart.py --base-url http://127.0.0.1:18000 | tee docker-connected-after.json
+      - name: Verify AI connection and confirmation with an offline provider
+        timeout-minutes: 4
+        env:
+          UP_PLAYWRIGHT_PATH: ${{ runner.temp }}/up-browser/node_modules/playwright
+        run: python backend/check_ai_browser.py --output "$RUNNER_TEMP/ai-browser"
       - name: Back up Docker data and rehearse restoration in a new database
         timeout-minutes: 2
         run: |
@@ -161,6 +166,13 @@ jobs:
         with:
           name: browser-experience-evidence
           path: ${{ runner.temp }}/experience-browser
+          if-no-files-found: ignore
+      - name: Upload offline AI browser evidence without credentials
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-ai-evidence
+          path: ${{ runner.temp }}/ai-browser
           if-no-files-found: ignore
       - name: Remove only the isolated CI deployment
         if: always()

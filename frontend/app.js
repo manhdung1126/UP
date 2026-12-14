@@ -33,6 +33,9 @@
     timelineRequest: 0,
   };
   const dirtyForms = new Set();
+  let aiConnection = null;
+  let aiRequest = 0;
+  let aiConnectAttempt = 0;
   const guardedForms = new Set([
     "task-form",
     "event-form",
@@ -41,6 +44,7 @@
     "meal-form",
     "profile-form",
     "plan-form",
+    "ai-plan-form",
   ]);
   function markDirty(form) {
     if (form) dirtyForms.add(form.id);
@@ -342,7 +346,11 @@
         )
       )
         detail = "";
-      if ([401, 403, 404, 412, 428, 429].includes(response.status)) detail = "";
+      if (
+        [401, 412, 428].includes(response.status) ||
+        ([403, 404, 429].includes(response.status) && !path.startsWith("/ai/"))
+      )
+        detail = "";
       const error = new Error(
         detail ||
           hints[response.status] ||
@@ -384,6 +392,13 @@
         el.disabled = previous[i];
       });
       if (control) busy.delete(control);
+      if (control?.id === "ai-plan-form") {
+        const active = aiConnection?.profiles.find(
+          (p) => p.id === aiConnection.activeProfileId,
+        );
+        $("ai-generate").disabled =
+          !active?.canGenerate || !$("ai-model").value;
+      }
     }
   }
   function formAction(id, scope, handler) {
@@ -487,6 +502,15 @@
     state.planEtag = null;
     state.pendingPlanAccept = null;
     state.mealItems = [];
+    aiConnection = null;
+    aiRequest++;
+    aiConnectAttempt++;
+    $("ai-status").textContent =
+      "Đã đăng xuất UP. Kết nối AI riêng tư chỉ hiển thị sau khi đăng nhập.";
+    $("ai-profile").replaceChildren();
+    $("ai-model").replaceChildren();
+    $("ai-connections").hidden = true;
+    $("ai-generate").disabled = true;
     state.mealFormDefaults = null;
     state.plannedMeal = null;
     renderMealLink();
@@ -2025,6 +2049,10 @@
   );
 
   async function loadPlans() {
+    // Connection failures must not prevent the manual planning workflow.
+    loadAIConnection().catch((error) => {
+      if (!error.cancelled) $("ai-status").textContent = error.message;
+    });
     await loadWeeklyChoices();
     loading("plan-list");
     const { data } = await api(
@@ -2062,6 +2090,189 @@
   $("plan-filter").addEventListener("change", () => {
     state.planPage = 1;
     run("weekplan-message", null, loadPlans);
+  });
+  async function loadAIConnection(refreshModels = false) {
+    const current = ++aiRequest;
+    const { data } = await api("/ai/chatgpt");
+    if (current !== aiRequest) return;
+    const previous = aiConnection?.activeProfileId;
+    aiConnection = data;
+    const active = data.profiles.find((p) => p.id === data.activeProfileId);
+    $("ai-connect").disabled = !data.enabled;
+    $("ai-connections").hidden = !data.profiles.length;
+    fillOptions(
+      "ai-profile",
+      data.profiles.map((p) => ({
+        id: p.id,
+        name: p.label + (p.connected ? "" : " · cần đăng nhập lại"),
+      })),
+    );
+    if (data.activeProfileId) $("ai-profile").value = data.activeProfileId;
+    $("ai-status").textContent = !data.enabled
+      ? "Kết nối ChatGPT hỗ trợ bản UP local tại 127.0.0.1 trên máy của bạn. Bạn vẫn dùng được mọi thao tác thủ công."
+      : active?.canGenerate
+        ? `Đang dùng ${active.label}. Hạn mức được quản lý trong ChatGPT.`
+        : active?.connected
+          ? "Đã đăng nhập nhưng chưa cấp quyền sử dụng AI. Chọn Đăng nhập lại để cấp quyền, hoặc tiếp tục dùng kế hoạch có sẵn."
+          : "Chưa kết nối ChatGPT. Chọn Continue with ChatGPT để dùng tài khoản của bạn.";
+    $("ai-generate").disabled =
+      !active?.canGenerate || busy.has($("ai-plan-form"));
+    if (!active?.canGenerate) {
+      fillOptions("ai-model", [], "Kết nối và cấp quyền ChatGPT trước");
+      return;
+    }
+    if (
+      refreshModels ||
+      previous !== data.activeProfileId ||
+      !$("ai-model").value
+    ) {
+      $("ai-generate").disabled = true;
+      if (previous !== data.activeProfileId)
+        fillOptions("ai-model", [], "Đang tải model của kết nối này…");
+      const result = await api("/ai/models");
+      if (current !== aiRequest) return;
+      fillOptions("ai-model", result.data.models);
+      $("ai-generate").disabled =
+        !result.data.models.length || busy.has($("ai-plan-form"));
+      if (!result.data.models.length)
+        $("ai-status").textContent =
+          "Kết nối chưa có model khả dụng. Kiểm tra quyền sử dụng tại ChatGPT.";
+    }
+  }
+  async function connectChatGPT(profileId = null) {
+    const popup = window.open("about:blank", "_blank");
+    if (popup) popup.opener = null;
+    const attempt = ++aiConnectAttempt;
+    const generation = state.generation;
+    const before = aiConnection?.connectionRevision || 0;
+    try {
+      const { data } = await api("/ai/chatgpt/connect", {
+        method: "POST",
+        body: { profileId },
+      });
+      if (popup) popup.location.href = data.authorizationUrl;
+      else {
+        const link = node("a", "Mở trang đăng nhập ChatGPT ↗");
+        link.href = data.authorizationUrl;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        $("ai-status").replaceChildren(
+          "Trình duyệt đã chặn cửa sổ đăng nhập. ",
+          link,
+        );
+      }
+      const until = Date.now() + data.expiresIn * 1000;
+      const poll = async () => {
+        if (
+          attempt !== aiConnectAttempt ||
+          generation !== state.generation ||
+          !state.token ||
+          Date.now() >= until
+        )
+          return;
+        try {
+          const result = await api("/ai/chatgpt");
+          if (attempt !== aiConnectAttempt || generation !== state.generation)
+            return;
+          if (result.data.connectionRevision > before) {
+            await loadAIConnection(true);
+            message(
+              "weekplan-message",
+              "Kết nối đã được cập nhật. Kiểm tra tài khoản và model trước khi tạo bản nháp.",
+            );
+            return;
+          }
+        } catch (error) {
+          if (!error.cancelled) $("ai-status").textContent = error.message;
+          return;
+        }
+        setTimeout(poll, 3000);
+      };
+      setTimeout(poll, 1500);
+    } catch (error) {
+      popup?.close();
+      throw error;
+    }
+  }
+  $("ai-connect").addEventListener("click", (event) =>
+    run("weekplan-message", event.currentTarget, () => connectChatGPT()),
+  );
+  $("ai-reconnect").addEventListener("click", (event) =>
+    run("weekplan-message", event.currentTarget, () =>
+      connectChatGPT($("ai-profile").value),
+    ),
+  );
+  $("ai-refresh").addEventListener("click", (event) =>
+    run("weekplan-message", event.currentTarget, () => loadAIConnection(true)),
+  );
+  $("ai-select").addEventListener("click", (event) =>
+    run("weekplan-message", event.currentTarget, async () => {
+      await api("/ai/chatgpt/select", {
+        method: "POST",
+        body: { profileId: $("ai-profile").value },
+      });
+      await loadAIConnection(true);
+    }),
+  );
+  $("ai-disconnect").addEventListener("click", (event) =>
+    run("weekplan-message", event.currentTarget, async () => {
+      if (
+        !confirm(
+          "Ngắt kết nối ChatGPT này? Dữ liệu và bản nháp trong UP được giữ lại.",
+        )
+      )
+        return;
+      const { data } = await api(
+        `/ai/chatgpt/${encodeURIComponent($("ai-profile").value)}`,
+        { method: "DELETE" },
+      );
+      aiConnectAttempt++;
+      await loadAIConnection(true);
+      message(
+        "weekplan-message",
+        data.remoteRevoked
+          ? "Đã ngắt kết nối ChatGPT."
+          : "Đã xóa token trên máy. Chưa xác nhận được thu hồi từ xa; kiểm tra kết nối trong cài đặt ChatGPT.",
+      );
+    }),
+  );
+  formAction("ai-plan-form", "weekplan-message", async (form) => {
+    const settings = $("plan-form");
+    const weekStart = value(settings, "weekStart");
+    if (!weekStart || new Date(`${weekStart}T12:00:00`).getDay() !== 1)
+      throw new Error(
+        "Chọn Thứ Hai đầu tuần trong phần Phác thảo tuần của bạn.",
+      );
+    if (!value(settings, "focus"))
+      throw new Error("Điền mục tiêu tuần trong phần Phác thảo tuần của bạn.");
+    message(
+      "weekplan-message",
+      "ChatGPT đang tạo đề xuất. Lịch chỉ thay đổi sau khi bạn xem và xác nhận.",
+    );
+    const goals = {
+      focus: value(settings, "focus"),
+      workoutDaysPerWeek: Number(value(settings, "workoutDaysPerWeek")),
+      maxStudyHoursPerDay: Number(value(settings, "maxStudyHoursPerDay")),
+    };
+    if (value(settings, "dailyCalorieTargetKcal"))
+      goals.dailyCalorieTargetKcal = Number(
+        value(settings, "dailyCalorieTargetKcal"),
+      );
+    const { data } = await api("/ai/week-plans", {
+      method: "POST",
+      body: {
+        plan: { weekStart, mode: "byoai-export", goals },
+        requestText: value(form, "requestText"),
+        model: value(form, "model"),
+        shareContext: field(form, "shareContext").checked,
+      },
+    });
+    await readPlan(data.plan.id);
+    $("plan-detail").scrollIntoView({ block: "start" });
+    message(
+      "weekplan-message",
+      "Đã lưu bản nháp từ ChatGPT. Xem từng mục, chỉnh nếu cần, rồi xác nhận các mục phù hợp.",
+    );
   });
   $("reload-plans").addEventListener("click", (event) =>
     run("weekplan-message", event.currentTarget, loadPlans),

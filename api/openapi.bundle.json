@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "UP API",
-    "version": "1.6.0-rescue",
-    "description": "API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.\n\nQuy ước chung (xem `docs` của dự án):\n- Lỗi dùng RFC 7807 (`application/problem+json`).\n- Danh sách dùng `page`, `size`, `sort`; trả `items`, `page`, `size`, `total`.\n- Cập nhật dùng `ETag` ở GET và `If-Match` ở PATCH/PUT.\n- Xác thực bằng JWT Bearer. Tài nguyên của người khác trả 404.\n- Phiên bản nằm trong đường dẫn (`/api/v1`).\n\nHợp đồng viết tay là nguồn sự thật; OpenAPI do FastAPI sinh phải được đối chiếu\n(lỗi RFC 7807, alias camelCase, mã HTTP, ETag, security).\n\nCấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,\nphần dùng chung trong `components.yaml`.\n\nCourse Core có 32 operation; G01 thêm GET timeline, tổng 33 operation; UX thêm 9 operation, tổng 42 operation ở UX; Connected bổ sung 16, tổng 58 operation Connected; Rescue thêm 4, tổng 62 operation triển khai.\nBody JSON tối đa 256 KiB; nhận kế hoạch dùng If-Match và Idempotency-Key.\nSố operation trong spec không chứng minh tiến độ runtime.\n"
+    "version": "1.7.0-ai",
+    "description": "API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.\n\nQuy ước chung (xem `docs` của dự án):\n- Lỗi dùng RFC 7807 (`application/problem+json`).\n- Danh sách dùng `page`, `size`, `sort`; trả `items`, `page`, `size`, `total`.\n- Cập nhật dùng `ETag` ở GET và `If-Match` ở PATCH/PUT.\n- Xác thực bằng JWT Bearer. Tài nguyên của người khác trả 404.\n- Phiên bản nằm trong đường dẫn (`/api/v1`).\n\nHợp đồng viết tay là nguồn sự thật; OpenAPI do FastAPI sinh phải được đối chiếu\n(lỗi RFC 7807, alias camelCase, mã HTTP, ETag, security).\n\nCấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,\nphần dùng chung trong `components.yaml`.\n\nCourse Core có 32 operation; G01 thêm GET timeline, tổng 33 operation; UX thêm 9 operation, tổng 42 operation ở UX; Connected bổ sung 16, tổng 58 operation Connected; Rescue thêm 4, tổng 62 operation tại mốc Rescue. AI local bổ sung 8, tổng 70 operation triển khai; OAuth và inference tài khoản thật cần nghiệm thu riêng.\nBody JSON tối đa 256 KiB; nhận kế hoạch dùng If-Match và Idempotency-Key.\nSố operation trong spec không chứng minh tiến độ runtime.\n"
   },
   "servers": [
     {
@@ -76,6 +76,10 @@
     {
       "name": "rescue",
       "description": "Điều chỉnh lịch có xem trước và xác nhận."
+    },
+    {
+      "name": "ai",
+      "description": "Kết nối ChatGPT local và tạo bản nháp có xác nhận."
     }
   ],
   "paths": {
@@ -3992,6 +3996,486 @@
         ],
         "description": "Tối đa 3 hoạt động × 3 biến thể × 2 lượt = 54 lượt xếp. Snapshot nhất quán, nhả context lock trước tìm kiếm; option lưu bất biến. Apply kiểm owner/version/revision/expiry/time, atomic nhiều domain và exact replay. Không tạo actual hoặc tự nới ràng buộc."
       }
+    },
+    "/auth/tool-token": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Create Tool Token",
+        "operationId": "createToolToken",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolTokenInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolTokenOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Issue a separate 15-minute token for context:read and/or proposal:create. It inherits the current UP session family and cannot access apply, account, AI or token-issuance routes. No refresh token is returned."
+      }
+    },
+    "/ai/chatgpt": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Connection Status",
+        "operationId": "getChatGPTConnection",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Read only the current UP user’s local ChatGPT registration labels and connection state. Credentials are never serialized. Disabled on shared hosted deployments."
+      }
+    },
+    "/ai/chatgpt/connect": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Connect",
+        "operationId": "connectChatGPT",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Start user-initiated local OAuth with state, nonce and S256 PKCE. Requires the exact same Origin. Returns the official authorization URL; never receives the ChatGPT password."
+      }
+    },
+    "/ai/chatgpt/callback": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Callback",
+        "operationId": "chatGPTCallback",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [],
+        "description": "Public loopback OAuth callback authenticated by a one-time expiring state bound to an active UP session. Validates signed identity and granted permissions before storing credentials. Returns a static HTML result, never tokens or query values."
+      }
+    },
+    "/ai/chatgpt/select": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Select Profile",
+        "operationId": "selectChatGPTProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Select only a verified registration belonging to the current UP user. Requires same Origin. Does not perform inference or automatically choose another billing source."
+      }
+    },
+    "/ai/chatgpt/{id}": {
+      "delete": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Disconnect",
+        "operationId": "disconnectChatGPT",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisconnectOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Attempt remote refresh-session revocation, then clear local credentials while retaining registration identity. Requires same Origin. remoteRevoked=false explicitly reports unconfirmed remote revocation."
+      }
+    },
+    "/ai/models": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "List Models",
+        "operationId": "listAIModels",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Read models available to the selected authorized ChatGPT connection. May refresh expiring credentials serially. No inference, automatic profile switching or API-key fallback."
+      }
+    },
+    "/ai/week-plans": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Generate Plan",
+        "operationId": "createAIWeekPlan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AIPlanInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIPlanOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "User-initiated local inference with explicit shareContext=true and same Origin. Releases context locks during network I/O. Requires completed structured output; rechecks session, active profile, context revision and domain rules before saving an unconfirmed draft. No actual or scheduled-resource writes. Errors preserve manual planning; confirmation uses the existing accept endpoint."
+      }
     }
   },
   "components": {
@@ -7670,6 +8154,902 @@
           "optionId"
         ],
         "type": "object"
+      },
+      "ToolTokenInput": {
+        "properties": {
+          "scopes": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "context:read",
+                "proposal:create"
+              ]
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Scopes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scopes"
+        ],
+        "title": "ToolTokenInput"
+      },
+      "ToolTokenOut": {
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "title": "Accesstoken"
+          },
+          "tokenType": {
+            "type": "string",
+            "const": "Bearer",
+            "title": "Tokentype",
+            "default": "Bearer"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "title": "Expiresin",
+            "default": 900
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "accessToken",
+          "scopes",
+          "timezone"
+        ],
+        "title": "ToolTokenOut"
+      },
+      "AIProfile": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "connected": {
+            "type": "boolean",
+            "title": "Connected"
+          },
+          "canGenerate": {
+            "type": "boolean",
+            "title": "Cangenerate"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "connected",
+          "canGenerate"
+        ],
+        "title": "AIProfile"
+      },
+      "AIStatus": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "activeProfileId": {
+            "title": "Activeprofileid",
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/AIProfile"
+            },
+            "type": "array",
+            "title": "Profiles"
+          },
+          "connectionRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "title": "Connectionrevision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled",
+          "activeProfileId",
+          "profiles"
+        ],
+        "title": "AIStatus"
+      },
+      "ConnectInput": {
+        "properties": {
+          "profileId": {
+            "title": "Profileid",
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ConnectInput"
+      },
+      "ConnectOut": {
+        "properties": {
+          "authorizationUrl": {
+            "type": "string",
+            "title": "Authorizationurl"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "title": "Expiresin",
+            "default": 300
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "authorizationUrl"
+        ],
+        "title": "ConnectOut"
+      },
+      "SelectInput": {
+        "properties": {
+          "profileId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Profileid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "profileId"
+        ],
+        "title": "SelectInput"
+      },
+      "DisconnectOut": {
+        "properties": {
+          "remoteRevoked": {
+            "type": "boolean",
+            "title": "Remoterevoked"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "remoteRevoked"
+        ],
+        "title": "DisconnectOut"
+      },
+      "ModelChoice": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ModelChoice"
+      },
+      "ModelList": {
+        "properties": {
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelChoice"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "models"
+        ],
+        "title": "ModelList"
+      },
+      "PlanGoals": {
+        "properties": {
+          "focus": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Focus"
+          },
+          "workoutDaysPerWeek": {
+            "type": "integer",
+            "maximum": 7,
+            "minimum": 0,
+            "title": "Workoutdaysperweek"
+          },
+          "dailyCalorieTargetKcal": {
+            "title": "Dailycalorietargetkcal",
+            "type": "integer",
+            "maximum": 6000,
+            "minimum": 1200,
+            "nullable": true
+          },
+          "maxStudyHoursPerDay": {
+            "type": "number",
+            "maximum": 14,
+            "minimum": 0,
+            "title": "Maxstudyhoursperday",
+            "default": 4
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string",
+            "maxLength": 500,
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "focus",
+          "workoutDaysPerWeek"
+        ],
+        "title": "PlanGoals"
+      },
+      "PlanCreate": {
+        "properties": {
+          "weekStart": {
+            "type": "string",
+            "format": "date",
+            "title": "Weekstart"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "mock",
+              "weekly",
+              "byoai-export"
+            ],
+            "title": "Mode",
+            "default": "mock"
+          },
+          "goals": {
+            "$ref": "#/components/schemas/PlanGoals"
+          },
+          "routineId": {
+            "title": "Routineid",
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "mealTemplateIds": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 7,
+            "title": "Mealtemplateids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "weekStart",
+          "goals"
+        ],
+        "title": "PlanCreate"
+      },
+      "AIPlanInput": {
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/PlanCreate"
+          },
+          "requestText": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Requesttext"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Model"
+          },
+          "shareContext": {
+            "type": "boolean",
+            "title": "Sharecontext"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "plan",
+          "requestText",
+          "model",
+          "shareContext"
+        ],
+        "title": "AIPlanInput"
+      },
+      "ai_CreatedResourceRef": {
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Itemid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "task",
+              "workout",
+              "meal"
+            ],
+            "title": "Kind"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Resourceid"
+          },
+          "resourceUri": {
+            "type": "string",
+            "title": "Resourceuri"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "itemId",
+          "kind",
+          "resourceId",
+          "resourceUri"
+        ],
+        "title": "CreatedResourceRef"
+      },
+      "ai_FoodPortionOut": {
+        "properties": {
+          "foodId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Foodid"
+          },
+          "servings": {
+            "type": "number",
+            "maximum": 50,
+            "minimum": 0.1,
+            "title": "Servings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "foodId",
+          "servings"
+        ],
+        "title": "FoodPortionOut"
+      },
+      "MealPayload": {
+        "properties": {
+          "templateId": {
+            "title": "Templateid",
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "mealType": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "title": "Mealtype"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ai_FoodPortionOut"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mealType",
+          "items"
+        ],
+        "title": "MealPayload"
+      },
+      "MealItem": {
+        "properties": {
+          "dayDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Daydate"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Startat"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Endat"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "accepted": {
+            "type": "boolean",
+            "title": "Accepted",
+            "default": false
+          },
+          "createdResources": {
+            "items": {
+              "$ref": "#/components/schemas/ai_CreatedResourceRef"
+            },
+            "type": "array",
+            "title": "Createdresources"
+          },
+          "kind": {
+            "type": "string",
+            "const": "meal",
+            "title": "Kind"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/MealPayload"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dayDate",
+          "startAt",
+          "endAt",
+          "title",
+          "id",
+          "kind",
+          "payload"
+        ],
+        "title": "MealItem"
+      },
+      "TaskPayload": {
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Priority"
+          },
+          "estimateMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Estimateminutes"
+          },
+          "taskId": {
+            "title": "Taskid",
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "priority",
+          "estimateMinutes"
+        ],
+        "title": "TaskPayload"
+      },
+      "TaskItem": {
+        "properties": {
+          "dayDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Daydate"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Startat"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Endat"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "accepted": {
+            "type": "boolean",
+            "title": "Accepted",
+            "default": false
+          },
+          "createdResources": {
+            "items": {
+              "$ref": "#/components/schemas/ai_CreatedResourceRef"
+            },
+            "type": "array",
+            "title": "Createdresources"
+          },
+          "kind": {
+            "type": "string",
+            "const": "task",
+            "title": "Kind"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/TaskPayload"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dayDate",
+          "startAt",
+          "endAt",
+          "title",
+          "id",
+          "kind",
+          "payload"
+        ],
+        "title": "TaskItem"
+      },
+      "ai_PlannedWorkoutExercise": {
+        "properties": {
+          "exerciseId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Exerciseid"
+          },
+          "sets": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Sets"
+          },
+          "reps": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Reps"
+          },
+          "weightKg": {
+            "title": "Weightkg",
+            "type": "number",
+            "minimum": 0,
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "exerciseId",
+          "sets",
+          "reps"
+        ],
+        "title": "PlannedWorkoutExercise"
+      },
+      "WorkoutPayload": {
+        "properties": {
+          "routineId": {
+            "title": "Routineid",
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "estimatedDurationMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Estimateddurationminutes"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/ai_PlannedWorkoutExercise"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Exercises"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "estimatedDurationMinutes",
+          "exercises"
+        ],
+        "title": "WorkoutPayload"
+      },
+      "WorkoutItem": {
+        "properties": {
+          "dayDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Daydate"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Startat"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Endat"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "accepted": {
+            "type": "boolean",
+            "title": "Accepted",
+            "default": false
+          },
+          "createdResources": {
+            "items": {
+              "$ref": "#/components/schemas/ai_CreatedResourceRef"
+            },
+            "type": "array",
+            "title": "Createdresources"
+          },
+          "kind": {
+            "type": "string",
+            "const": "workout",
+            "title": "Kind"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/WorkoutPayload"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dayDate",
+          "startAt",
+          "endAt",
+          "title",
+          "id",
+          "kind",
+          "payload"
+        ],
+        "title": "WorkoutItem"
+      },
+      "PlanOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "weekStart": {
+            "type": "string",
+            "format": "date",
+            "title": "Weekstart"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "awaiting-input",
+              "accepted",
+              "partially_accepted",
+              "rejected"
+            ],
+            "title": "Status"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "mock",
+              "byoai-import",
+              "official-connector",
+              "local-llm"
+            ],
+            "title": "Source"
+          },
+          "goals": {
+            "$ref": "#/components/schemas/PlanGoals"
+          },
+          "exportPrompt": {
+            "title": "Exportprompt",
+            "type": "string",
+            "nullable": true
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string",
+            "nullable": true
+          },
+          "failureReason": {
+            "title": "Failurereason",
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TaskItem"
+                },
+                {
+                  "$ref": "#/components/schemas/WorkoutItem"
+                },
+                {
+                  "$ref": "#/components/schemas/MealItem"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "meal": "#/components/schemas/MealItem",
+                  "task": "#/components/schemas/TaskItem",
+                  "workout": "#/components/schemas/WorkoutItem"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "contextRevision": {
+            "type": "integer",
+            "title": "Contextrevision"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "weekStart",
+          "status",
+          "source",
+          "goals",
+          "exportPrompt",
+          "rationale",
+          "failureReason",
+          "items",
+          "contextRevision",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "PlanOut"
+      },
+      "Usage": {
+        "properties": {
+          "inputTokens": {
+            "title": "Inputtokens",
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "outputTokens": {
+            "title": "Outputtokens",
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Usage"
+      },
+      "AIPlanOut": {
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/PlanOut"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/Usage"
+          },
+          "provider": {
+            "type": "string",
+            "const": "chatgpt",
+            "title": "Provider",
+            "default": "chatgpt"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "plan",
+          "usage",
+          "model"
+        ],
+        "title": "AIPlanOut"
       }
     },
     "responses": {
@@ -7807,7 +9187,7 @@
         }
       },
       "BadRequest": {
-        "description": "Thiếu header Idempotency-Key bắt buộc.",
+        "description": "Yêu cầu không hợp lệ, ví dụ thiếu header Idempotency-Key bắt buộc.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -7818,6 +9198,26 @@
               "title": "Thiếu Idempotency-Key",
               "status": 400,
               "detail": "Cần gửi header Idempotency-Key."
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Kết nối chưa được cấp quyền cho thao tác này.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "Dịch vụ chưa sẵn sàng; có thể tiếp tục dùng luồng thủ công.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
             }
           }
         }

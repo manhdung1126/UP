@@ -128,13 +128,27 @@ def current_user(request: Request, db: DB):
             token,
             request.app.state.jwt_secret,
             algorithms=["HS256"],
-            audience="up-core",
+            audience=["up-core", "up-tools"],
             issuer="up-core",
             options={"require": ["sub", "fid", "exp", "iat", "jti"]},
         )
         user_id, family = UUID(claims["sub"]), UUID(claims["fid"])
     except (jwt.PyJWTError, ValueError, TypeError, KeyError):
         raise Problem(401, "Access token không hợp lệ hoặc đã hết hạn.")
+    if claims.get("aud") == "up-tools":
+        permission = {
+            ("GET", "/api/v1/timeline"): "context:read",
+            ("POST", "/api/v1/rescue-proposals"): "proposal:create",
+        }.get((request.method, request.url.path))
+        scopes = claims.get("scope", "")
+        if (
+            not permission
+            or not isinstance(scopes, str)
+            or permission not in scopes.split()
+        ):
+            raise Problem(403, "Token tích hợp không có quyền thực hiện thao tác này.")
+    elif claims.get("aud") != "up-core":
+        raise Problem(401, "Token không thuộc API này.")
     user = db.get(User, user_id)
     revoked = db.scalar(
         select(RefreshToken.id)
@@ -147,10 +161,43 @@ def current_user(request: Request, db: DB):
     )
     if user is None or revoked:
         raise Problem(401, "Phiên đăng nhập đã bị thu hồi.")
+    request.state.up_family = family
     return user
 
 
 Current = Annotated[User, Depends(current_user)]
+
+
+class ToolTokenInput(APIModel):
+    scopes: list[Literal["context:read", "proposal:create"]] = Field(
+        min_length=1, max_length=2
+    )
+
+
+class ToolTokenOut(BrowserSession):
+    scopes: list[str]
+    timezone: str
+
+
+@router.post("/auth/tool-token", response_model=ToolTokenOut)
+def create_tool_token(body: ToolTokenInput, request: Request, user: Current):
+    issued = now()
+    scopes = sorted(set(body.scopes))
+    access = jwt.encode(
+        {
+            "sub": str(user.id),
+            "fid": str(request.state.up_family),
+            "iat": issued,
+            "exp": issued + timedelta(minutes=15),
+            "jti": str(uuid4()),
+            "iss": "up-core",
+            "aud": "up-tools",
+            "scope": " ".join(scopes),
+        },
+        request.app.state.jwt_secret,
+        algorithm="HS256",
+    )
+    return ToolTokenOut(access_token=access, scopes=scopes, timezone=user.timezone)
 
 
 @router.post("/auth/register", response_model=UserResponse, status_code=201)

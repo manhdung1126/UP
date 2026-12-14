@@ -19,17 +19,28 @@ class RequestJsonFormatter(logging.Formatter):
 
 
 def configure_request_logging():
-    logger = logging.getLogger("up.requests")
-    if not any(getattr(h, "up_request_handler", False) for h in logger.handlers):
-        handler = logging.StreamHandler(sys.stdout)
-        handler.up_request_handler = True
-        handler.setFormatter(RequestJsonFormatter())
-        logger.addHandler(handler)
+    for name in ("up.requests", "up.ai"):
+        logger = logging.getLogger(name)
+        if not any(getattr(h, "up_request_handler", False) for h in logger.handlers):
+            handler = logging.StreamHandler(sys.stdout)
+            handler.up_request_handler = True
+            handler.setFormatter(RequestJsonFormatter())
+            logger.addHandler(handler)
+        logger.setLevel(logging.INFO)
+        logger.propagate = False
     # Uvicorn's default access log includes raw query strings. The structured
     # application logger is the sole access log in the supported entrypoint.
     logging.getLogger("uvicorn.access").disabled = True
-    logger.setLevel(logging.INFO)
-    logger.propagate = False
+
+
+def ai_completion(model, usage):
+    metadata = {"event": "ai.response.completed", "provider": "chatgpt", "model": model}
+    for field in ("input_tokens", "output_tokens"):
+        value = usage.get(field)
+        metadata[field] = value if type(value) is int and value >= 0 else None
+    logging.getLogger("up.ai").info(
+        "AI response completed", extra={"up_request": metadata}
+    )
 
 
 def response_headers(response, path, request_id):

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: UP API
-  version: 1.6.0-rescue
+  version: 1.7.0-ai
   description: |
     API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.
 
@@ -18,7 +18,7 @@ info:
     Cấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,
     phần dùng chung trong `components.yaml`.
 
-    Course Core có 32 operation; G01 thêm GET timeline, tổng 33 operation; UX thêm 9 operation, tổng 42 operation ở UX; Connected bổ sung 16, tổng 58 operation Connected; Rescue thêm 4, tổng 62 operation triển khai.
+    Course Core có 32 operation; G01 thêm GET timeline, tổng 33 operation; UX thêm 9 operation, tổng 42 operation ở UX; Connected bổ sung 16, tổng 58 operation Connected; Rescue thêm 4, tổng 62 operation tại mốc Rescue. AI local bổ sung 8, tổng 70 operation triển khai; OAuth và inference tài khoản thật cần nghiệm thu riêng.
     Body JSON tối đa 256 KiB; nhận kế hoạch dùng If-Match và Idempotency-Key.
     Số operation trong spec không chứng minh tiến độ runtime.
 servers:
@@ -55,6 +55,8 @@ tags:
     description: Thư viện cá nhân và tái sử dụng dữ liệu.
   - name: rescue
     description: Điều chỉnh lịch có xem trước và xác nhận.
+  - name: ai
+    description: Kết nối ChatGPT local và tạo bản nháp có xác nhận.
 security:
   - bearerAuth: []
 
@@ -144,6 +146,23 @@ paths:
     $ref: './paths/rescue.yaml#/~1rescue-proposals~1{id}:apply'
   /rescue-proposals/{id}:reject:
     $ref: './paths/rescue.yaml#/~1rescue-proposals~1{id}:reject'
+  /auth/tool-token:
+    $ref: ./paths/ai.yaml#/~1auth~1tool-token
+  /ai/chatgpt:
+    $ref: ./paths/ai.yaml#/~1ai~1chatgpt
+  /ai/chatgpt/connect:
+    $ref: ./paths/ai.yaml#/~1ai~1chatgpt~1connect
+  /ai/chatgpt/callback:
+    $ref: ./paths/ai.yaml#/~1ai~1chatgpt~1callback
+  /ai/chatgpt/select:
+    $ref: ./paths/ai.yaml#/~1ai~1chatgpt~1select
+  /ai/chatgpt/{id}:
+    $ref: ./paths/ai.yaml#/~1ai~1chatgpt~1{id}
+  /ai/models:
+    $ref: ./paths/ai.yaml#/~1ai~1models
+  /ai/week-plans:
+    $ref: ./paths/ai.yaml#/~1ai~1week-plans
+
 components:
   securitySchemes:
     bearerAuth:

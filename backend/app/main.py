@@ -17,7 +17,18 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from starlette.exceptions import HTTPException
 
-from . import fitness, identity, nutrition, planner, plans, rescue, reusable, timeline
+from . import (
+    ai,
+    fitness,
+    identity,
+    nutrition,
+    planner,
+    plans,
+    rescue,
+    reusable,
+    timeline,
+)
+from .chatgpt import ChatGPT
 from .common import Problem, RequestBodyLimit, problem_response
 from .observability import request_log, request_route, response_headers
 
@@ -31,13 +42,18 @@ def create_app(database_url=None, jwt_secret=None):
         raise RuntimeError("Set UP_DATABASE_URL to a PostgreSQL psycopg URL.")
     if len(jwt_secret) < 32:
         raise RuntimeError("UP_JWT_SECRET must contain at least 32 characters.")
-    app = FastAPI(title="UP API", version="1.6.0-rescue", docs_url=None, redoc_url=None)
+    app = FastAPI(title="UP API", version="1.7.0-ai", docs_url=None, redoc_url=None)
     app.state.engine = create_engine(
         database_url, pool_pre_ping=True, connect_args={"options": "-c timezone=UTC"}
     )
     app.state.sessions = sessionmaker(app.state.engine, expire_on_commit=False)
     app.state.jwt_secret = jwt_secret
     app.state.dummy_password = identity.password_hash("invalid-password-placeholder")
+    app.state.ai_origin = os.environ.get("UP_AI_ORIGIN", "http://127.0.0.1:8000")
+    app.state.chatgpt = ChatGPT(
+        os.environ.get("UP_AI_DIRECTORY", str(ROOT / ".local-demo/chatgpt")),
+        enabled=os.environ.get("UP_AI_LOCAL") == "1",
+    )
 
     # Per-process limiter for the single-worker Compose demo.
     buckets = defaultdict(deque)
@@ -68,6 +84,9 @@ def create_app(database_url=None, jwt_secret=None):
             "/api/v1/auth/register",
             "/api/v1/week-plans",
             "/api/v1/rescue-proposals",
+            "/api/v1/ai/chatgpt/connect",
+            "/api/v1/ai/week-plans",
+            "/api/v1/auth/tool-token",
         }
         if limited:
             key = (request.client.host, request.url.path)
@@ -144,6 +163,7 @@ def create_app(database_url=None, jwt_secret=None):
         timeline,
         reusable,
         rescue,
+        ai,
     ):
         app.include_router(module.router, prefix="/api/v1")
 
@@ -249,7 +269,11 @@ def create_app(database_url=None, jwt_secret=None):
                 source = contract["paths"].get(relative, {}).get(method, {})
                 if source.get("operationId"):
                     operation["operationId"] = source["operationId"]
-                if not relative.startswith("/auth/"):
+                if relative == "/ai/chatgpt/callback":
+                    operation["security"] = []
+                elif (
+                    not relative.startswith("/auth/") or relative == "/auth/tool-token"
+                ):
                     operation["security"] = [{"bearerAuth": []}]
                 if relative != "/nutrition-profile":
                     # Missing conditional headers have custom 428/400 semantics;
@@ -274,6 +298,7 @@ def create_app(database_url=None, jwt_secret=None):
                     "422",
                     "428",
                     "429",
+                    "503",
                 ]:
                     if status in source.get("responses", {}) or status == "422":
                         operation["responses"][status] = {

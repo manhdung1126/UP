@@ -692,6 +692,32 @@ p {
   gap: var(--space-2);
 }
 
+.ai-assistant {
+  border-color: var(--accent-fill);
+}
+.ai-assistant .item-head,
+#ai-connections .form-row {
+  flex-wrap: wrap;
+}
+.ai-assistant .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 400;
+}
+.ai-assistant .check input {
+  width: auto;
+  flex: 0 0 auto;
+  margin-top: 4px;
+}
+.ai-assistant .actions a {
+  align-self: center;
+  padding: 8px 0;
+}
+#ai-profile {
+  max-width: 100%;
+}
+
 .below {
   margin-top: var(--space-6);
 }

@@ -74,6 +74,9 @@ def environment():
         "PYTHONPATH": str(ROOT / "backend"),
         "UP_DATABASE_URL": f"postgresql+psycopg://up:{cfg['db_password']}@127.0.0.1:{DB_PORT}/{database_name()}",
         "UP_JWT_SECRET": cfg["jwt_secret"],
+        "UP_AI_LOCAL": "1",
+        "UP_AI_DIRECTORY": str(STATE / "chatgpt"),
+        "UP_AI_ORIGIN": f"http://127.0.0.1:{API_PORT}",
     }
 
 

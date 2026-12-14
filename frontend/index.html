@@ -1171,6 +1171,99 @@
                 rồi thêm các mục phù hợp vào lịch.
               </p>
             </div>
+            <section
+              aria-labelledby="ai-heading"
+              class="card below ai-assistant"
+            >
+              <div class="item-head">
+                <div>
+                  <span class="eyebrow">TÀI KHOẢN AI CỦA BẠN</span>
+                  <h2 id="ai-heading">Lên kế hoạch cùng ChatGPT</h2>
+                </div>
+                <span class="badge">Bạn luôn là người xác nhận</span>
+              </div>
+              <p>
+                Viết điều bạn muốn thực hiện. ChatGPT đề xuất, UP kiểm tra và
+                lưu thành bản nháp để bạn xem lại.
+              </p>
+              <p aria-live="polite" id="ai-status" class="small muted">
+                Kết nối AI là tùy chọn. Bạn vẫn có thể tạo kế hoạch ở bên dưới.
+              </p>
+              <div class="actions">
+                <button id="ai-connect" type="button">
+                  Continue with ChatGPT
+                </button>
+                <button id="ai-refresh" class="secondary" type="button">
+                  Cập nhật kết nối
+                </button>
+                <a
+                  href="https://chatgpt.com/settings/usage"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >Quản lý hạn mức ChatGPT ↗</a
+                >
+              </div>
+              <p class="small muted">
+                Dùng hạn mức tài khoản ChatGPT đủ điều kiện của bạn. Đăng nhập
+                tại trang OpenAI; UP không nhận mật khẩu ChatGPT.
+              </p>
+              <details id="ai-connections" class="below-sm" hidden>
+                <summary>Tài khoản đã kết nối</summary>
+                <div class="form-row below-sm">
+                  <label>Kết nối<select id="ai-profile"></select></label>
+                  <button id="ai-select" type="button" class="secondary">
+                    Dùng tài khoản này
+                  </button>
+                  <button id="ai-reconnect" type="button" class="secondary">
+                    Đăng nhập lại
+                  </button>
+                  <button id="ai-disconnect" type="button" class="secondary">
+                    Ngắt kết nối
+                  </button>
+                </div>
+              </details>
+              <form id="ai-plan-form" class="below-sm">
+                <label
+                  >Điều bạn muốn trong tuần<textarea
+                    name="requestText"
+                    rows="3"
+                    required
+                    maxlength="1000"
+                    placeholder="Ví dụ: Tôi muốn tập 3 buổi, dành thời gian học mỗi sáng và tránh tối thứ Ba."
+                  ></textarea>
+                </label>
+                <div class="form-row">
+                  <label
+                    >Model từ tài khoản của bạn<select
+                      id="ai-model"
+                      name="model"
+                      required
+                    >
+                      <option value="">Kết nối ChatGPT trước</option>
+                    </select></label
+                  >
+                </div>
+                <p class="small muted">
+                  Dùng tuần bắt đầu và mục tiêu trong “Phác thảo tuần của bạn”
+                  bên dưới. Chưa kết nối AI? Bạn có thể tạo kế hoạch có sẵn ngay
+                  tại đó.
+                </p>
+                <label class="check"
+                  ><input name="shareContext" type="checkbox" required /> Tôi
+                  đồng ý gửi yêu cầu này, mục tiêu dạng số, khung giờ bận, ràng
+                  buộc công việc và danh mục bài/món của tôi tới ChatGPT để tạo
+                  bản nháp.</label
+                >
+                <button id="ai-generate" type="submit" disabled>
+                  Tạo bản nháp AI
+                </button>
+                <p class="small muted">
+                  Kết quả có thể cần chỉnh lại. Khi gặp giới hạn hoặc lỗi kết
+                  nối, dữ liệu của bạn được giữ nguyên; UP không chuyển sang
+                  nguồn tính phí khác.
+                </p>
+              </form>
+            </section>
             <div class="two-columns below">
               <section class="card">
                 <h2>Phác thảo tuần của bạn</h2>

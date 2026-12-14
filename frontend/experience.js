@@ -78,7 +78,7 @@
         "Phác thảo bảy ngày, sửa các mục phù hợp rồi thêm vào lịch. Khi bận đột xuất, mở Điều chỉnh lịch để xem các lựa chọn.",
       tips: [
         "Mọi thay đổi lịch đều chờ bạn xác nhận.",
-        "Bạn luôn có thể xem lại hướng dẫn ở nút phía trên.",
+        "Có thể kết nối ChatGPT để tạo bản nháp bằng yêu cầu của bạn, hoặc dùng kế hoạch có sẵn.",
       ],
       scene: "weekplan",
       label: "MỘT TUẦN CÓ KHOẢNG THỞ",
