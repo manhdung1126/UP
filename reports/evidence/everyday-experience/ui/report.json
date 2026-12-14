@@ -1,0 +1,71 @@
+{
+  "status": "PASS",
+  "groups": 10,
+  "checks": [
+    "First entry shows all five animated steps; back/dots/finish work; keyboard stays in modal; Escape restores focus; reload remembers only a non-sensitive preference; no domain writes.",
+    "All steps and finish remain reachable at 390×844, 320×640 and landscape 844×390; reduced motion disables scene animations.",
+    "Guide remains usable with local storage disabled.",
+    "New user can save a task with its title only; empty-state action focuses the form; optional fields stay collapsed; success feedback is visible.",
+    "Quick workout uses a sensible default title; search ignores a delayed older result; recording one set saves once; previous values only prefill; completion succeeds.",
+    "Meal capture precedes optional profile; own food saves without a source field; searchable serving picker saves 180 kcal; sample labels remain; provenance is available in About.",
+    "Saved meal opens the template editor; cancel closes it without changing the saved template; scheduling is a separate disclosure.",
+    "Default plan covers seven days and all three activity types; proposal details show names/quantities without JSON, source labels or UUIDs.",
+    "All four app areas fit 320px and 390px phone viewports; changing area clears stale feedback.",
+    "Sign-out clears private About data and replaces feedback with a signed-out notice; browser storage contains no account data or tokens."
+  ],
+  "pageErrors": [],
+  "domainWrites": [
+    {
+      "method": "POST",
+      "path": "/api/v1/tasks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workout-sessions"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workout-sessions/d5ef4b34-37ec-4227-9d22-876e1e9d344c/sets"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/workout-sessions/d5ef4b34-37ec-4227-9d22-876e1e9d344c"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/foods"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/meal-logs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/meal-templates"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/week-plans"
+    }
+  ],
+  "baseUrl": "http://127.0.0.1:8000",
+  "viewports": [
+    [
+      1440,
+      1000
+    ],
+    [
+      390,
+      844
+    ],
+    [
+      320,
+      640
+    ],
+    [
+      844,
+      390
+    ]
+  ],
+  "testedAt": "2026-12-13T16:36:39.815Z"
+}

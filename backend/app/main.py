@@ -168,6 +168,12 @@ def create_app(database_url=None, jwt_secret=None):
     def frontend_script():
         return FileResponse(ROOT / "frontend/app.js", media_type="text/javascript")
 
+    @app.get("/experience.js", include_in_schema=False)
+    def frontend_experience():
+        return FileResponse(
+            ROOT / "frontend/experience.js", media_type="text/javascript"
+        )
+
     @app.get("/styles.css", include_in_schema=False)
     def frontend_style():
         return FileResponse(ROOT / "frontend/styles.css", media_type="text/css")

@@ -90,6 +90,15 @@ jobs:
           node backend/browser-connected.cjs
           test -s "$UP_UI_EVIDENCE/report.json"
           test "$(stat -c %a .local-demo/connected-ui-saved.json)" = 600
+      - name: Verify first-entry guide and everyday experience
+        timeout-minutes: 3
+        env:
+          UP_PLAYWRIGHT_PATH: ${{ runner.temp }}/up-browser/node_modules/playwright
+          UP_UI_EVIDENCE: ${{ runner.temp }}/experience-browser
+          UP_DEMO_URL: http://127.0.0.1:18000
+        run: |
+          node backend/browser-experience.cjs
+          test -s "$UP_UI_EVIDENCE/report.json"
       - name: Verify connected resources after another container restart
         run: |
           docker compose stop api db
@@ -118,6 +127,13 @@ jobs:
         with:
           name: browser-connected-evidence
           path: ${{ runner.temp }}/connected-browser
+          if-no-files-found: ignore
+      - name: Upload everyday experience evidence without credentials
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-experience-evidence
+          path: ${{ runner.temp }}/experience-browser
           if-no-files-found: ignore
       - name: Remove only the isolated CI deployment
         if: always()

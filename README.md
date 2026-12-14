@@ -10,6 +10,8 @@ Course Core hiện có **32 operation được triển khai**, gồm WeekPlan mo
 
 **Bản tiếp nối Connected + Rescue:** candidate `1.6.0-rescue`, **62 API**. Có routine/bữa mẫu riêng (tạo/sửa/xóa/lên lịch), dùng lại kết quả, thực phẩm riêng, tổng ăn theo ngày, kế hoạch 7 ngày với form chỉnh từng mục, và Rescue có xem trước/xác nhận. [Cách dùng, giới hạn và kiểm chứng mới](reports/connected-rescue.md). Migration đến **0005**; các PR trước vẫn cần review trước khi merge/release.
 
+**Hoàn thiện giao diện hằng ngày:** mở app lần đầu có hướng dẫn 5 bước với animation, mở lại qua **Hướng dẫn**. Hôm nay có thao tác nhanh; form ít trường hơn, tìm bài/món ngay nơi nhập, kế hoạch hiện tên và số lượng thay JSON. Nguồn chuyển vào **Thông tin ứng dụng**; dữ liệu minh họa vẫn có nhãn. Xem [bàn giao giao diện và kiểm chứng](reports/everyday-experience.md).
+
 ## Chạy Course Core với Docker Compose
 
 Cần Docker Desktop đang chạy và Python 3 để tạo cấu hình local. Chạy từ thư mục gốc repository.
@@ -43,7 +45,7 @@ Compose chạy migration đến `head` và seed trước khi mở API. Kiểm tr
 
 Trong Công việc & lịch, chọn ngày ở **Hôm nay và lịch trong ngày** để xem Event, buổi tập và bữa dự kiến cùng nhau. Cảnh báo trùng giờ không tự sửa lịch; khoảng trống chưa chứng minh là giờ rảnh.
 
-Trong Kế hoạch tuần, chế độ mặc định tạo bản nháp đủ 7 ngày từ routine/bữa mẫu bạn chọn; có thể chỉnh từng mục bằng form. Mock một ngày và BYOAI export/import vẫn có trong lựa chọn. Nhận toàn bộ hoặc từng phần để tạo lịch dự kiến. Với bữa dự kiến đã nhận, chọn **Xem Bữa ăn**, nhập thời điểm và các món thực tế rồi bấm **Lưu bữa ăn** để ghi nhật ký có liên kết.
+Trong Kế hoạch tuần, chế độ mặc định tạo bản nháp đủ 7 ngày từ routine/bữa mẫu bạn chọn; có thể chỉnh từng mục bằng form. Mock một ngày và BYOAI export/import vẫn có trong lựa chọn. Chọn **Thêm tất cả vào lịch** hoặc **Thêm các mục đã chọn** để tạo lịch dự kiến. Với bữa dự kiến đã nhận, chọn **Xem Bữa ăn**, nhập thời điểm và các món thực tế rồi bấm **Lưu bữa ăn** để ghi nhật ký có liên kết.
 
 ## Chạy native trên Mac Intel
 

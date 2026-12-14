@@ -1,0 +1,66 @@
+{
+  "checkedAt": "2026-12-13T16:37:59.711160+00:00",
+  "baseCommit": "27dab3987a0e87b1a4083b1935ce743ac66af547",
+  "scope": "Everyday frontend and animated first-entry guide; domain API candidate 1.6.0-rescue unchanged",
+  "sourceFingerprints": {
+    "frontend/index.html": "4fb88dc908ae454c1a92cfa507f7a91b78f1bed5849bb1a401e1449be1b25e03",
+    "frontend/app.js": "deecaae75d8a871b82e67d0b1102adbb174f81597714de0419a339afa1d40acf",
+    "frontend/experience.js": "7f83e584ff77e04a04704af47b203992aa53da5d7ecf76f7706acf40a887a944",
+    "frontend/styles.css": "a22eeac97ddee78bd5ff26adc105424b0ba9ee5a3f49b3c4bfb3a7deb1d35bb0",
+    "backend/app/main.py": "6e23df371b69c1c8cb4cfaa382467e9cbfefb83ac3fb9fd25c573566c58b84a8",
+    "backend/browser-check.cjs": "0bcae359221bf08aed554a45ada32e9a4200c9f2164dc3b7d5f1c4b1adf9a9b4",
+    "backend/browser-connected.cjs": "f7a26d13786b04416e4ac6948657d2c238b4f0af565a15288daf3f82c568d09a",
+    "backend/browser-experience.cjs": "8e39ea53e62da7cb6b21826f467e198a2b8bb882ca96de14df1dc30c3b67bda0",
+    ".github/workflows/backend.yml": "c3f7fd2a4877538e9a581c6ef3dd505f9a88a9ca134d34914c27fea34352039c",
+    "api/openapi.bundle.json": "a6f6ff7b9bcfd93211b7d7840fed4970146573e65aa55c10222393868d1dc880"
+  },
+  "environment": {
+    "platform": "macOS-12.7.4-x86_64-i386-64bit-Mach-O",
+    "database": "PostgreSQL 17.7, separate *_test DB for pytest",
+    "apiWorkers": 1,
+    "execution": "Serial browser checks, nice 10, no new performance benchmark"
+  },
+  "results": {
+    "coreBrowser": {
+      "groups": 23,
+      "apiResponses": 382,
+      "report": "core-browser.json",
+      "note": "Local run precedes final toast positioning/navigation-clear changes; final source is rechecked in CI."
+    },
+    "connectedBrowser": {
+      "groups": 6,
+      "pageErrors": 0,
+      "report": "connected-browser.json",
+      "note": "Local run precedes final toast positioning/navigation-clear changes; final source is rechecked in CI."
+    },
+    "experienceBrowser": {
+      "groups": 10,
+      "pageErrors": 0,
+      "report": "ui/report.json"
+    },
+    "selectedPytest": {
+      "passed": 3,
+      "failed": 0,
+      "warnings": 1,
+      "seconds": 2.22,
+      "log": "session-tests.txt"
+    },
+    "contract": {
+      "operations": 62,
+      "runtimeOperations": 62,
+      "differences": 0
+    },
+    "codeChecks": [
+      "JavaScript syntax",
+      "Ruff changed Python file",
+      "Prettier frontend",
+      "git diff --check"
+    ]
+  },
+  "privacy": "No credentials, tokens, cookie values, database connection strings or private browser-state files included. Only synthetic test accounts used.",
+  "limits": [
+    "Automated browser acceptance does not replace real-user observation.",
+    "Illustrative food seed remains marked; no assertion of verified production nutrition data.",
+    "No new load/performance claims. Reviewer and T15 release gates remain separate."
+  ]
+}

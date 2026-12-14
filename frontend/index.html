@@ -1,73 +1,83 @@
 <!doctype html>
+
 <html lang="vi">
   <head>
-    <meta charset="UTF-8" />
+    <meta charset="utf-8" />
     <meta
-      name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
+      name="viewport"
     />
-    <meta name="theme-color" content="#09090b" />
-    <meta name="color-scheme" content="dark" />
+    <meta content="#09090b" name="theme-color" />
+    <meta content="dark" name="color-scheme" />
     <link
-      rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309090b'/%3E%3Crect x='2' y='2' width='60' height='60' rx='12' fill='none' stroke='%2352525b' stroke-width='2'/%3E%3Ctext x='11' y='43' font-family='sans-serif' font-size='28' font-weight='800' fill='%23ffffff'%3EUP%3C/text%3E%3C/svg%3E"
+      rel="icon"
     />
     <title>UP — Một nhịp sống chủ động</title>
-    <link rel="stylesheet" href="/styles.css" />
-    <script src="/app.js" defer></script>
+    <link href="/styles.css" rel="stylesheet" />
+    <script defer="" src="/app.js"></script>
+    <script defer="" src="/experience.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Đến nội dung chính</a>
-
     <svg
+      aria-hidden="true"
       class="icon-library"
       xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
     >
       <symbol id="i-planner" viewBox="0 0 24 24">
-        <rect x="3" y="4" width="18" height="17" rx="3" />
-        <path d="M8 2v4m8-4v4M3 10h18M8 15l2.5 2.5L16 12" />
+        <rect height="17" rx="3" width="18" x="3" y="4"></rect>
+        <path d="M8 2v4m8-4v4M3 10h18M8 15l2.5 2.5L16 12"></path>
       </symbol>
       <symbol id="i-fitness" viewBox="0 0 24 24">
-        <path d="M6 5v14M3 9v6M18 5v14M21 9v6M6 12h12" />
+        <path d="M6 5v14M3 9v6M18 5v14M21 9v6M6 12h12"></path>
       </symbol>
       <symbol id="i-nutrition" viewBox="0 0 24 24">
-        <path d="M4 12a8 8 0 0 0 16 0H4Z" />
-        <path d="M7 19h10M12 4v4M8.5 5.5 10 8M15.5 5.5 14 8" />
+        <path d="M4 12a8 8 0 0 0 16 0H4Z"></path>
+        <path d="M7 19h10M12 4v4M8.5 5.5 10 8M15.5 5.5 14 8"></path>
       </symbol>
       <symbol id="i-weekplan" viewBox="0 0 24 24">
-        <rect x="3" y="4" width="18" height="16" rx="2" />
-        <path d="M9 4v16M15 4v16M3 10h18" />
+        <rect height="16" rx="2" width="18" x="3" y="4"></rect>
+        <path d="M9 4v16M15 4v16M3 10h18"></path>
       </symbol>
       <symbol id="i-refresh" viewBox="0 0 24 24">
-        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-        <path d="M21 3v6h-6" />
+        <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+        <path d="M21 3v6h-6"></path>
       </symbol>
       <symbol id="i-docs" viewBox="0 0 24 24">
-        <path d="M7 17 17 7M9 7h8v8" />
+        <path d="M7 17 17 7M9 7h8v8"></path>
       </symbol>
     </svg>
-
     <header class="topbar">
-      <a class="brand" href="/" aria-label="UP, trang chủ">
-        <span class="brand-mark" aria-hidden="true">UP</span>
+      <a aria-label="UP, trang chủ" class="brand" href="/">
+        <span aria-hidden="true" class="brand-mark">UP</span>
         <span class="brand-name">UP</span>
       </a>
-
-      <div class="account" id="account" hidden>
-        <span id="user-name" class="account-name"></span>
-        <button class="text-button" id="refresh-auth" type="button">
-          Gia hạn phiên
+      <div class="topbar-actions">
+        <button
+          aria-haspopup="dialog"
+          class="text-button"
+          id="open-guide"
+          type="button"
+        >
+          Hướng dẫn
         </button>
-        <button class="text-button" id="logout" type="button">Đăng xuất</button>
+        <div class="account" hidden="" id="account">
+          <span class="account-name" id="user-name"></span>
+          <button class="text-button" id="refresh-auth" type="button">
+            Gia hạn phiên
+          </button>
+          <button class="text-button" id="logout" type="button">
+            Đăng xuất
+          </button>
+        </div>
       </div>
     </header>
-
     <main id="main">
       <section
-        id="auth-view"
-        class="auth-layout"
         aria-labelledby="welcome-title"
+        class="auth-layout"
+        id="auth-view"
       >
         <div class="welcome">
           <h1 id="welcome-title">Dành chỗ cho điều quan trọng.</h1>
@@ -76,36 +86,35 @@
           </p>
           <ul class="welcome-notes">
             <li>
-              <span class="note-icon" aria-hidden="true">
-                <svg class="icon"><use href="#i-planner" /></svg>
+              <span aria-hidden="true" class="note-icon">
+                <svg class="icon"><use href="#i-planner"></use></svg>
               </span>
               <span>Sắp xếp công việc và lịch trình theo ngày</span>
             </li>
             <li>
-              <span class="note-icon" aria-hidden="true">
-                <svg class="icon"><use href="#i-fitness" /></svg>
+              <span aria-hidden="true" class="note-icon">
+                <svg class="icon"><use href="#i-fitness"></use></svg>
               </span>
               <span>Ghi lại hiệp tập, khối lượng tạ và dinh dưỡng thật</span>
             </li>
             <li>
-              <span class="note-icon" aria-hidden="true">
-                <svg class="icon"><use href="#i-weekplan" /></svg>
+              <span aria-hidden="true" class="note-icon">
+                <svg class="icon"><use href="#i-weekplan"></use></svg>
               </span>
               <span>Khám phá và xác nhận từng phần bản nháp kế hoạch tuần</span>
             </li>
           </ul>
           <p class="muted small">
-            Dữ liệu lưu trên máy chủ. Bạn có thể xem trước và chọn những mục phù
-            hợp trong kế hoạch tuần.
+            Bắt đầu từ một việc nhỏ. Bạn có thể bổ sung kế hoạch và mục tiêu
+            sau.
           </p>
         </div>
-
         <div class="card auth-card">
-          <div class="segmented" aria-label="Tài khoản">
-            <button type="button" id="show-login" aria-pressed="true">
+          <div aria-label="Tài khoản" class="segmented">
+            <button aria-pressed="true" id="show-login" type="button">
               Đăng nhập
             </button>
-            <button type="button" id="show-register" aria-pressed="false">
+            <button aria-pressed="false" id="show-register" type="button">
               Tạo tài khoản
             </button>
           </div>
@@ -114,133 +123,177 @@
             Đăng nhập để tiếp tục nhịp sống của bạn.
           </p>
           <form id="auth-form">
-            <label id="display-name-field" hidden
+            <label hidden="" id="display-name-field"
               >Tên hiển thị<input
-                name="displayName"
                 autocomplete="name"
                 maxlength="100"
+                name="displayName"
             /></label>
             <label
               >Email<input
-                name="email"
-                type="email"
                 autocomplete="username"
-                required
                 maxlength="254"
+                name="email"
+                required=""
+                type="email"
             /></label>
             <label
               >Mật khẩu<input
-                name="password"
-                type="password"
                 autocomplete="current-password"
-                required
                 maxlength="72"
+                name="password"
+                required=""
+                type="password"
             /></label>
-            <p class="small muted" id="password-help" hidden>
+            <p class="small muted" hidden="" id="password-help">
               Mật khẩu từ 12 đến 72 ký tự.
             </p>
-            <button class="primary full" type="submit" id="auth-submit">
+            <button class="primary full" id="auth-submit" type="submit">
               Đăng nhập
             </button>
           </form>
           <p
-            id="auth-message"
-            class="message"
-            role="status"
             aria-live="polite"
+            class="message"
+            id="auth-message"
+            role="status"
           ></p>
           <p class="small muted auth-hint">
-            Phiên chỉ giữ trong tab hiện tại. Tải lại trang cần đăng nhập lại;
-            dữ liệu đã lưu vẫn còn.
+            Phiên được khôi phục trên trình duyệt này. Đăng xuất khi dùng máy
+            chung.
           </p>
         </div>
       </section>
-
-      <div id="app-view" class="workspace" hidden>
-        <nav class="side-nav" aria-label="Khu vực ứng dụng">
-          <button type="button" data-page="planner" aria-current="page">
-            <svg class="icon" aria-hidden="true"><use href="#i-planner" /></svg>
-            <span>Công việc &amp; lịch</span>
+      <div class="workspace" hidden="" id="app-view">
+        <nav aria-label="Khu vực ứng dụng" class="side-nav">
+          <button aria-current="page" data-page="planner" type="button">
+            <svg aria-hidden="true" class="icon">
+              <use href="#i-planner"></use>
+            </svg>
+            <span>Hôm nay</span>
           </button>
-          <button type="button" data-page="fitness">
-            <svg class="icon" aria-hidden="true"><use href="#i-fitness" /></svg>
+          <button data-page="fitness" type="button">
+            <svg aria-hidden="true" class="icon">
+              <use href="#i-fitness"></use>
+            </svg>
             <span>Tập luyện</span>
           </button>
-          <button type="button" data-page="nutrition">
-            <svg class="icon" aria-hidden="true">
-              <use href="#i-nutrition" />
+          <button data-page="nutrition" type="button">
+            <svg aria-hidden="true" class="icon">
+              <use href="#i-nutrition"></use>
             </svg>
             <span>Dinh dưỡng</span>
           </button>
-          <button type="button" data-page="weekplan">
-            <svg class="icon" aria-hidden="true">
-              <use href="#i-weekplan" />
+          <button data-page="weekplan" type="button">
+            <svg aria-hidden="true" class="icon">
+              <use href="#i-weekplan"></use>
             </svg>
             <span>Kế hoạch tuần</span>
           </button>
           <div class="side-note">
-            <a href="/docs" target="_blank" rel="noopener">
-              <span>Tài liệu API</span>
-              <svg class="icon" aria-hidden="true"><use href="#i-docs" /></svg>
-            </a>
+            <button
+              aria-haspopup="dialog"
+              class="text-button"
+              id="open-data-info"
+              type="button"
+            >
+              Thông tin ứng dụng
+            </button>
           </div>
         </nav>
-
         <div class="content">
           <p
-            id="global-message"
-            class="message"
-            role="status"
             aria-live="polite"
+            class="message"
+            id="global-message"
+            role="status"
           ></p>
-
           <section
-            id="page-planner"
-            class="page"
             aria-labelledby="planner-heading"
+            class="page"
+            id="page-planner"
           >
             <div class="page-heading">
               <div>
-                <h1 id="planner-heading">Công việc &amp; lịch</h1>
+                <h1 id="planner-heading">Hôm nay</h1>
                 <p class="muted">
                   Ghi lại ưu tiên, dành thời gian để thực hiện.
                 </p>
               </div>
-              <button type="button" class="secondary" id="reload-planner">
-                <svg class="icon" aria-hidden="true">
-                  <use href="#i-refresh" />
+              <button class="secondary" id="reload-planner" type="button">
+                <svg aria-hidden="true" class="icon">
+                  <use href="#i-refresh"></use>
                 </svg>
                 <span>Làm mới</span>
               </button>
             </div>
             <p
-              id="planner-message"
-              class="message"
-              role="status"
               aria-live="polite"
+              class="message"
+              id="planner-message"
+              role="status"
             ></p>
-            <section class="card" aria-labelledby="timeline-heading">
+            <section aria-label="Ghi nhanh" class="quick-actions">
+              <button
+                class="quick-action"
+                data-quick-focus="task-form"
+                data-quick-page="planner"
+                type="button"
+              >
+                <svg aria-hidden="true" class="icon">
+                  <use href="#i-planner"></use></svg
+                ><span
+                  ><strong>Thêm công việc</strong
+                  ><small>Một việc cần làm</small></span
+                ></button
+              ><button
+                class="quick-action"
+                data-quick-focus="session-form"
+                data-quick-page="fitness"
+                type="button"
+              >
+                <svg aria-hidden="true" class="icon">
+                  <use href="#i-fitness"></use></svg
+                ><span
+                  ><strong>Ghi buổi tập</strong
+                  ><small>Lưu từng hiệp đã tập</small></span
+                ></button
+              ><button
+                class="quick-action"
+                data-quick-focus="meal-form"
+                data-quick-page="nutrition"
+                type="button"
+              >
+                <svg aria-hidden="true" class="icon">
+                  <use href="#i-nutrition"></use></svg
+                ><span
+                  ><strong>Ghi bữa ăn</strong
+                  ><small>Chọn món, kiểm khẩu phần</small></span
+                >
+              </button>
+            </section>
+            <section aria-labelledby="timeline-heading" class="card">
               <div class="section-title">
                 <h2 id="timeline-heading">Hôm nay và lịch trong ngày</h2>
                 <label class="compact"
-                  >Chọn ngày<input type="date" id="timeline-date" required
+                  >Chọn ngày<input id="timeline-date" required="" type="date"
                 /></label>
               </div>
               <p class="small muted" id="timeline-zone"></p>
               <p
-                id="timeline-message"
+                aria-live="polite"
                 class="message"
+                id="timeline-message"
                 role="status"
-                aria-live="polite"
               ></p>
-              <div id="timeline-coverage" class="small muted"></div>
+              <div class="small muted" id="timeline-coverage"></div>
               <div
-                id="timeline-conflicts"
-                class="below-sm"
-                role="status"
                 aria-live="polite"
+                class="below-sm"
+                id="timeline-conflicts"
+                role="status"
               ></div>
-              <div id="timeline-list" class="item-list below-sm"></div>
+              <div class="item-list below-sm" id="timeline-list"></div>
             </section>
             <details class="card below rescue-disclosure" id="rescue-panel">
               <summary>Điều chỉnh khi lịch thay đổi</summary>
@@ -251,7 +304,7 @@
               <form id="rescue-form">
                 <fieldset>
                   <legend>Chọn tối đa 3 hoạt động dự kiến</legend>
-                  <div id="rescue-activities" class="item-list"></div>
+                  <div class="item-list" id="rescue-activities"></div>
                 </fieldset>
                 <fieldset>
                   <legend>Khoảng có thể dời hoạt động vào</legend>
@@ -259,11 +312,11 @@
                     Nhập giờ bạn thực sự có thể dùng, loại trừ giờ nghỉ và cam
                     kết chưa ghi lịch. Thời gian nhập theo thiết bị.
                   </p>
-                  <div id="rescue-availability" class="item-list"></div>
+                  <div class="item-list" id="rescue-availability"></div>
                   <button
+                    class="secondary"
                     id="rescue-add-window"
                     type="button"
-                    class="secondary"
                   >
                     Thêm khoảng giờ
                   </button>
@@ -280,37 +333,37 @@
                     </select></label
                   ><label
                     >Giới hạn ước tính cho mỗi bữa (VND, tùy chọn)<input
-                      name="maxMealCostVnd"
-                      type="number"
-                      min="0"
                       max="100000000"
+                      min="0"
+                      name="maxMealCostVnd"
                       step="any"
+                      type="number"
                   /></label>
                 </div>
                 <fieldset>
                   <legend>Những thay đổi bạn cho phép</legend>
                   <label class="plan-selection"
-                    ><input type="checkbox" name="allowMoveWorkout" /> Dời giờ
+                    ><input name="allowMoveWorkout" type="checkbox" /> Dời giờ
                     tập</label
                   ><label class="plan-selection"
-                    ><input type="checkbox" name="allowMoveMeal" /> Dời giờ bữa
+                    ><input name="allowMoveMeal" type="checkbox" /> Dời giờ bữa
                     ăn</label
                   ><label class="plan-selection"
-                    ><input type="checkbox" name="allowNextDay" /> Cho phép
+                    ><input name="allowNextDay" type="checkbox" /> Cho phép
                     chuyển từ hôm nay sang ngày mai</label
                   ><label class="plan-selection"
-                    ><input type="checkbox" name="allowShortWorkout" /> Dùng bản
-                    ngắn đã khai báo trong routine</label
+                    ><input name="allowShortWorkout" type="checkbox" /> Dùng bản
+                    ngắn đã khai báo trong buổi tập mẫu</label
                   ><label class="plan-selection"
-                    ><input type="checkbox" name="allowSkipWorkout" /> Bỏ buổi
+                    ><input name="allowSkipWorkout" type="checkbox" /> Bỏ buổi
                     dự kiến</label
                   ><label class="plan-selection"
-                    ><input type="checkbox" name="allowReplaceMeal" /> Thay bằng
+                    ><input name="allowReplaceMeal" type="checkbox" /> Thay bằng
                     bữa mẫu tôi chọn</label
                   ><label
                     >Bữa mẫu thay thế (tối đa 2)<select
                       id="rescue-templates"
-                      multiple
+                      multiple=""
                       size="3"
                     ></select
                   ></label>
@@ -320,107 +373,121 @@
                 </button>
               </form>
               <p
-                id="rescue-message"
-                class="message"
-                role="status"
                 aria-live="polite"
+                class="message"
+                id="rescue-message"
+                role="status"
               ></p>
-              <div id="rescue-preview" class="item-list"></div>
+              <div class="item-list" id="rescue-preview"></div>
             </details>
             <div class="two-columns">
-              <section class="card" aria-labelledby="task-form-title">
+              <section aria-labelledby="task-form-title" class="card">
                 <h2 id="task-form-title">Thêm công việc</h2>
                 <form id="task-form">
                   <label
                     >Tên công việc<input
-                      name="title"
-                      required
                       maxlength="200"
+                      name="title"
                       placeholder="Điều bạn muốn hoàn thành"
+                      required=""
                   /></label>
-                  <div class="form-row">
-                    <label
-                      >Trạng thái<select name="status">
-                        <option value="todo">Cần làm</option>
-                        <option value="doing">Đang làm</option>
-                        <option value="done">Hoàn thành</option>
-                      </select></label
-                    ><label
-                      >Ưu tiên<select name="priority">
-                        <option value="medium">Vừa</option>
-                        <option value="high">Cao</option>
-                        <option value="low">Thấp</option>
-                      </select></label
-                    >
-                  </div>
-                  <div class="form-row">
-                    <label class="date-time"
-                      >Hạn hoàn thành<input
-                        type="datetime-local"
-                        name="dueAt" /></label
-                    ><label
-                      >Ước tính (phút)<input
-                        type="number"
-                        name="estimateMinutes"
-                        min="1"
-                        max="100000"
-                    /></label>
-                  </div>
-                  <label
-                    >Mô tả<textarea
-                      name="description"
-                      rows="2"
-                      maxlength="3000"
-                    ></textarea>
-                  </label>
+                  <details class="form-options" id="task-options">
+                    <summary>Thời hạn, ưu tiên và chi tiết</summary>
+                    <div class="form-options-content">
+                      <div class="form-row">
+                        <label
+                          >Trạng thái<select name="status">
+                            <option value="todo">Cần làm</option>
+                            <option value="doing">Đang làm</option>
+                            <option value="done">Hoàn thành</option>
+                          </select></label
+                        ><label
+                          >Ưu tiên<select name="priority">
+                            <option value="medium">Vừa</option>
+                            <option value="high">Cao</option>
+                            <option value="low">Thấp</option>
+                          </select></label
+                        >
+                      </div>
+                      <div class="form-row">
+                        <label class="date-time"
+                          >Hạn hoàn thành<input
+                            name="dueAt"
+                            type="datetime-local" /></label
+                        ><label
+                          >Ước tính (phút)<input
+                            max="100000"
+                            min="1"
+                            name="estimateMinutes"
+                            type="number"
+                        /></label>
+                      </div>
+                      <label
+                        >Mô tả<textarea
+                          maxlength="3000"
+                          name="description"
+                          rows="2"
+                        ></textarea>
+                      </label>
+                    </div>
+                  </details>
+
                   <div class="actions">
-                    <button class="primary" type="submit" id="task-submit">
+                    <button class="primary" id="task-submit" type="submit">
                       Lưu công việc</button
                     ><button
                       class="secondary"
-                      type="button"
+                      hidden=""
                       id="cancel-task-edit"
-                      hidden
+                      type="button"
                     >
                       Hủy sửa
                     </button>
                   </div>
                 </form>
               </section>
-              <section class="card" aria-labelledby="event-form-title">
+              <section aria-labelledby="event-form-title" class="card">
                 <h2 id="event-form-title">Dành một khoảng thời gian</h2>
                 <form id="event-form">
                   <label
                     >Tên sự kiện<input
-                      name="title"
-                      required
                       maxlength="200"
+                      name="title"
                       placeholder="Ví dụ: Làm bài tập SOA"
+                      required=""
                   /></label>
                   <div class="form-row">
                     <label class="date-time"
                       >Bắt đầu<input
-                        type="datetime-local"
                         name="startAt"
-                        required /></label
+                        required=""
+                        type="datetime-local" /></label
                     ><label class="date-time"
                       >Kết thúc<input
-                        type="datetime-local"
                         name="endAt"
-                        required
+                        required=""
+                        type="datetime-local"
                     /></label>
                   </div>
-                  <label
-                    >Công việc liên quan<select name="taskId" id="event-task">
-                      <option value="">Không liên kết</option>
-                    </select></label
-                  >
-                  <label
-                    >Nhóm sự kiện<input
-                      name="category"
-                      maxlength="100"
-                      placeholder="Ví dụ: Học tập"
-                  /></label>
+                  <details class="form-options" id="event-options">
+                    <summary>Liên kết công việc và phân loại</summary>
+                    <div class="form-options-content">
+                      <label
+                        >Công việc liên quan<select
+                          id="event-task"
+                          name="taskId"
+                        >
+                          <option value="">Không liên kết</option>
+                        </select></label
+                      ><label
+                        >Nhóm sự kiện<input
+                          maxlength="100"
+                          name="category"
+                          placeholder="Ví dụ: Học tập"
+                      /></label>
+                    </div>
+                  </details>
+
                   <p class="small muted">
                     Thời gian nhập theo múi giờ trên thiết bị của bạn.
                   </p>
@@ -429,9 +496,9 @@
                       Lưu sự kiện</button
                     ><button
                       class="secondary"
+                      hidden=""
                       id="cancel-event-edit"
                       type="button"
-                      hidden
                     >
                       Hủy sửa
                     </button>
@@ -439,7 +506,6 @@
                 </form>
               </section>
             </div>
-
             <div class="two-columns below">
               <section aria-labelledby="tasks-heading">
                 <div class="section-title">
@@ -453,27 +519,26 @@
                     </select></label
                   >
                 </div>
-                <div id="task-list" class="item-list"></div>
+                <div class="item-list" id="task-list"></div>
                 <div class="pagination" id="task-pagination"></div>
               </section>
               <section aria-labelledby="events-heading">
                 <div class="section-title">
                   <h2 id="events-heading">Lịch trình</h2>
                   <label class="compact"
-                    >Lọc ngày<input type="date" id="event-filter"
+                    >Lọc ngày<input id="event-filter" type="date"
                   /></label>
                 </div>
-                <div id="event-list" class="item-list"></div>
+                <div class="item-list" id="event-list"></div>
                 <div class="pagination" id="event-pagination"></div>
               </section>
             </div>
           </section>
-
           <section
-            id="page-fitness"
-            class="page"
             aria-labelledby="fitness-heading"
-            hidden
+            class="page"
+            hidden=""
+            id="page-fitness"
           >
             <div class="page-heading">
               <div>
@@ -482,18 +547,18 @@
                   Ghi hiệp đã thực hiện, theo dõi khối lượng tập thật.
                 </p>
               </div>
-              <button class="secondary" type="button" id="reload-fitness">
-                <svg class="icon" aria-hidden="true">
-                  <use href="#i-refresh" />
+              <button class="secondary" id="reload-fitness" type="button">
+                <svg aria-hidden="true" class="icon">
+                  <use href="#i-refresh"></use>
                 </svg>
                 <span>Làm mới</span>
               </button>
             </div>
             <p
-              id="fitness-message"
-              class="message"
-              role="status"
               aria-live="polite"
+              class="message"
+              id="fitness-message"
+              role="status"
             ></p>
             <div class="two-columns">
               <div>
@@ -502,33 +567,41 @@
                   <form id="session-form">
                     <label
                       >Tên buổi tập<input
-                        name="title"
-                        required
                         maxlength="120"
-                        placeholder="Ví dụ: Buổi tập toàn thân" /></label
-                    ><label
-                      >Bắt đầu lúc<input
-                        name="startedAt"
-                        type="datetime-local"
-                        required /></label
-                    ><label
-                      >Ghi chú<textarea
-                        name="note"
-                        maxlength="1000"
-                        rows="2"
-                      ></textarea></label
-                    ><button class="primary" type="submit">Tạo buổi tập</button>
+                        name="title"
+                        placeholder="Ví dụ: Buổi tập toàn thân"
+                        required=""
+                        value="Buổi tập của tôi"
+                    /></label>
+                    <details class="form-options" id="session-options">
+                      <summary>Thời gian và ghi chú</summary>
+                      <div class="form-options-content">
+                        <label
+                          >Bắt đầu lúc<input
+                            name="startedAt"
+                            required=""
+                            type="datetime-local" /></label
+                        ><label
+                          >Ghi chú<textarea
+                            maxlength="1000"
+                            name="note"
+                            rows="2"
+                          ></textarea>
+                        </label>
+                      </div>
+                    </details>
+                    <button class="primary" type="submit">Tạo buổi tập</button>
                   </form>
                 </section>
                 <section class="below">
                   <h2>Buổi tập của bạn</h2>
-                  <div id="session-list" class="item-list"></div>
+                  <div class="item-list" id="session-list"></div>
                   <div class="pagination" id="session-pagination"></div>
                 </section>
               </div>
               <section
-                class="card detail-card"
                 aria-labelledby="session-detail-heading"
+                class="card detail-card"
               >
                 <h2 id="session-detail-heading">Chi tiết buổi tập</h2>
                 <div id="session-detail">
@@ -536,41 +609,55 @@
                     Chọn một buổi tập để xem hiệp và thêm kết quả.
                   </p>
                 </div>
-                <form id="set-form" class="below" hidden>
+                <form class="below" hidden="" id="set-form">
                   <h3>Ghi một hiệp đã tập</h3>
                   <label
-                    >Bài tập<select
-                      name="exerciseId"
+                    >Bài tập<input
+                      aria-label="Tìm bài tập"
+                      autocomplete="off"
+                      class="picker-search"
+                      id="set-exercise-search"
+                      maxlength="100"
+                      placeholder="Tìm bài tập…"
+                      type="search" /><select
+                      aria-label="Bài tập"
                       id="set-exercise"
-                      required
+                      name="exerciseId"
+                      required=""
                     ></select
                   ></label>
                   <div class="form-row">
                     <label
-                      >Số lần (reps)<input
-                        name="reps"
-                        type="number"
-                        min="1"
+                      >Số lần<input
                         max="10000"
-                        value="10"
-                        required /></label
+                        min="1"
+                        name="reps"
+                        required=""
+                        type="number"
+                        value="10" /></label
                     ><label
                       >Tạ ngoài (kg)<input
-                        name="weightKg"
-                        type="number"
-                        min="0"
                         max="10000"
+                        min="0"
+                        name="weightKg"
+                        required=""
                         step="0.1"
-                        value="0"
-                        required /></label
-                    ><label
-                      >RPE (1–10)<input
-                        name="rpe"
                         type="number"
-                        min="1"
-                        max="10"
-                        step="0.5"
+                        value="0"
                     /></label>
+                    <details class="form-options" id="set-options">
+                      <summary>Mức độ gắng sức (tùy chọn)</summary>
+                      <div class="form-options-content">
+                        <label
+                          >Bạn thấy hiệp này nặng đến mức nào? (1–10)<input
+                            max="10"
+                            min="1"
+                            name="rpe"
+                            step="0.5"
+                            type="number"
+                        /></label>
+                      </div>
+                    </details>
                   </div>
                   <p class="small muted">
                     Không tính trọng lượng cơ thể. Bài không dùng tạ ghi 0 kg.
@@ -580,9 +667,9 @@
                       Lưu hiệp</button
                     ><button
                       class="secondary"
+                      hidden=""
                       id="cancel-set-edit"
                       type="button"
-                      hidden
                     >
                       Hủy sửa
                     </button>
@@ -590,92 +677,103 @@
                 </form>
                 <button
                   class="secondary full below"
-                  type="button"
+                  hidden=""
                   id="complete-session"
-                  hidden
+                  type="button"
                 >
                   Hoàn tất buổi tập
                 </button>
               </section>
             </div>
             <section class="card below" id="routine-library">
-              <h2>Routine của bạn</h2>
+              <h2>Buổi tập mẫu</h2>
               <p class="small muted">
                 Lưu bài và số hiệp để dùng lại. Lên lịch tạo buổi dự kiến; chỉ
                 ghi hiệp sau khi tập.
               </p>
-              <form id="routine-form">
-                <label
-                  >Tên routine<input name="title" maxlength="120" required
-                /></label>
-                <div class="form-row">
+              <details class="editor-disclosure" id="routine-editor">
+                <summary>Tạo buổi tập mẫu</summary>
+                <form id="routine-form">
                   <label
-                    >Thời lượng (phút)<input
-                      name="duration"
-                      type="number"
-                      min="1"
-                      max="240"
-                      value="75"
-                      required /></label
-                  ><label
-                    >Bản ngắn (phút, tùy chọn)<input
-                      name="shortDuration"
-                      type="number"
-                      min="1"
-                      max="240"
-                      placeholder="Ví dụ: 35"
+                    >Tên buổi tập mẫu<input
+                      maxlength="120"
+                      name="title"
+                      required=""
                   /></label>
-                </div>
-                <p class="small muted">
-                  Bài thiết yếu được giữ ở số hiệp tối thiểu khi bạn cho phép
-                  Rescue rút ngắn.
-                </p>
-                <div id="routine-exercises" class="item-list"></div>
-                <div class="actions">
-                  <button
-                    type="button"
-                    id="add-routine-exercise"
-                    class="secondary"
-                  >
-                    Thêm bài vào routine</button
-                  ><button type="submit" id="routine-save" class="primary">
-                    Lưu routine</button
-                  ><button
-                    type="button"
-                    id="routine-cancel"
-                    class="secondary"
-                    hidden
-                  >
-                    Hủy sửa
-                  </button>
-                </div>
-              </form>
-              <div id="routine-list" class="item-list below"></div>
-              <div id="routine-pagination" class="pagination"></div>
+                  <div class="form-row">
+                    <label
+                      >Thời lượng (phút)<input
+                        max="240"
+                        min="1"
+                        name="duration"
+                        required=""
+                        type="number"
+                        value="75"
+                    /></label>
+                    <details class="form-options" id="routine-options">
+                      <summary>Cho phép dùng phiên bản ngắn</summary>
+                      <div class="form-options-content">
+                        <label
+                          >Bản ngắn (phút, tùy chọn)<input
+                            max="240"
+                            min="1"
+                            name="shortDuration"
+                            placeholder="Ví dụ: 35"
+                            type="number"
+                        /></label>
+                      </div>
+                    </details>
+                  </div>
+                  <p class="small muted">
+                    Bài thiết yếu được giữ ở số hiệp tối thiểu khi bạn cho phép
+                    Rescue rút ngắn.
+                  </p>
+                  <div class="item-list" id="routine-exercises"></div>
+                  <div class="actions">
+                    <button
+                      class="secondary"
+                      id="add-routine-exercise"
+                      type="button"
+                    >
+                      Thêm bài vào buổi tập mẫu</button
+                    ><button class="primary" id="routine-save" type="submit">
+                      Lưu buổi tập mẫu</button
+                    ><button
+                      class="secondary"
+                      hidden=""
+                      id="routine-cancel"
+                      type="button"
+                    >
+                      Hủy sửa
+                    </button>
+                  </div>
+                </form>
+              </details>
+              <div class="item-list below" id="routine-list"></div>
+              <div class="pagination" id="routine-pagination"></div>
             </section>
-            <section class="below" aria-labelledby="exercises-heading">
+            <section aria-labelledby="exercises-heading" class="below">
               <div class="section-title">
                 <h2 id="exercises-heading">Thư viện bài tập</h2>
                 <form class="inline-form" id="exercise-search">
                   <label class="sr-only" for="exercise-query">Tìm bài tập</label
                   ><input
                     id="exercise-query"
+                    maxlength="120"
                     name="q"
                     placeholder="Tìm theo tên bài tập"
-                    maxlength="120"
                   /><button class="secondary" type="submit">Tìm</button>
                 </form>
               </div>
-              <div id="exercise-list" class="catalog"></div>
+              <div class="catalog" id="exercise-list"></div>
               <div class="pagination" id="exercise-pagination"></div>
             </section>
           </section>
-
           <section
-            id="page-nutrition"
-            class="page"
             aria-labelledby="nutrition-heading"
-            hidden
+            class="page"
+            hidden=""
+            id="page-nutrition"
           >
             <div class="page-heading">
               <div>
@@ -684,34 +782,127 @@
                   Nhật ký bữa đã ăn và mục tiêu từ hồ sơ của bạn.
                 </p>
               </div>
-              <button class="secondary" type="button" id="reload-nutrition">
-                <svg class="icon" aria-hidden="true">
-                  <use href="#i-refresh" />
+              <button class="secondary" id="reload-nutrition" type="button">
+                <svg aria-hidden="true" class="icon">
+                  <use href="#i-refresh"></use>
                 </svg>
                 <span>Làm mới</span>
               </button>
             </div>
             <p
-              id="nutrition-message"
-              class="message"
-              role="status"
               aria-live="polite"
+              class="message"
+              id="nutrition-message"
+              role="status"
             ></p>
             <div class="two-columns">
-              <section class="card">
-                <h2>Hồ sơ &amp; mục tiêu</h2>
+              <div>
+                <section class="card">
+                  <h2>Ghi bữa đã ăn</h2>
+                  <form id="meal-form">
+                    <div class="meal-link-banner" hidden="" id="meal-plan-link">
+                      <p class="small" id="meal-plan-summary"></p>
+                      <button
+                        class="secondary"
+                        id="unlink-planned-meal"
+                        type="button"
+                      >
+                        Bỏ liên kết
+                      </button>
+                    </div>
+                    <div class="form-row">
+                      <label
+                        >Bữa ăn<select name="mealType">
+                          <option value="breakfast">Bữa sáng</option>
+                          <option value="lunch">Bữa trưa</option>
+                          <option value="dinner">Bữa tối</option>
+                          <option value="snack">Bữa phụ</option>
+                        </select></label
+                      >
+                      <details class="form-options" id="meal-options">
+                        <summary>Thời gian ăn và ghi chú</summary>
+                        <div class="form-options-content">
+                          <label class="date-time"
+                            >Ăn lúc<input
+                              name="loggedAt"
+                              required=""
+                              type="datetime-local" /></label
+                          ><label
+                            >Ghi chú<textarea
+                              maxlength="500"
+                              name="note"
+                              rows="2"
+                            ></textarea>
+                          </label>
+                        </div>
+                      </details>
+                    </div>
+                    <div class="food-picker">
+                      <label
+                        >Thực phẩm<input
+                          aria-label="Tìm món ăn"
+                          autocomplete="off"
+                          class="picker-search"
+                          id="meal-food-search"
+                          maxlength="100"
+                          placeholder="Tìm món ăn…"
+                          type="search" /><select
+                          aria-label="Thực phẩm"
+                          id="meal-food"
+                        ></select
+                      ></label>
+                      <div class="form-row">
+                        <label
+                          >Số khẩu phần<input
+                            id="meal-servings"
+                            max="50"
+                            min="0.1"
+                            required=""
+                            step="0.1"
+                            type="number"
+                            value="1" /></label
+                        ><button
+                          class="secondary"
+                          id="add-meal-item"
+                          type="button"
+                        >
+                          Thêm món
+                        </button>
+                      </div>
+                    </div>
+                    <div class="meal-draft" id="meal-draft"></div>
+                    <button class="primary" id="meal-submit" type="submit">
+                      Lưu bữa ăn</button
+                    ><button
+                      class="secondary"
+                      hidden=""
+                      id="cancel-meal-edit"
+                      type="button"
+                    >
+                      Hủy sửa
+                    </button>
+                  </form>
+                </section>
+                <section class="below">
+                  <h2>Nhật ký bữa ăn</h2>
+                  <div class="item-list" id="meal-list"></div>
+                  <div class="pagination" id="meal-pagination"></div>
+                </section>
+              </div>
+              <details class="card profile-disclosure" id="profile-panel">
+                <summary>Hồ sơ &amp; mục tiêu</summary>
                 <p class="muted small" id="profile-note">Chưa tải hồ sơ.</p>
                 <form id="profile-form">
                   <div class="form-row">
                     <label
                       >Tuổi<input
-                        name="age"
-                        type="number"
-                        min="18"
                         max="100"
-                        required /></label
+                        min="18"
+                        name="age"
+                        required=""
+                        type="number" /></label
                     ><label
-                      >Giới tính sinh học<select name="sex" required>
+                      >Giới tính sinh học<select name="sex" required="">
                         <option value="male">Nam</option>
                         <option value="female">Nữ</option>
                       </select></label
@@ -720,20 +911,20 @@
                   <div class="form-row">
                     <label
                       >Chiều cao (cm)<input
-                        name="heightCm"
-                        type="number"
-                        min="100"
                         max="250"
+                        min="100"
+                        name="heightCm"
+                        required=""
                         step="0.1"
-                        required /></label
+                        type="number" /></label
                     ><label
                       >Cân nặng (kg)<input
-                        name="weightKg"
-                        type="number"
-                        min="30"
                         max="300"
+                        min="30"
+                        name="weightKg"
+                        required=""
                         step="0.1"
-                        required
+                        type="number"
                     /></label>
                   </div>
                   <div class="form-row">
@@ -755,105 +946,28 @@
                   </div>
                   <label
                     >Dị ứng (ngăn cách bởi dấu phẩy)<input
-                      name="allergies"
                       maxlength="500"
+                      name="allergies"
                       placeholder="Ví dụ: peanut, shellfish" /></label
                   ><label
                     >Chế độ ăn / món kiêng<input
-                      name="dietaryRestrictions"
                       maxlength="500"
+                      name="dietaryRestrictions"
                       placeholder="Ngăn cách bởi dấu phẩy" /></label
                   ><button class="primary" type="submit">Lưu hồ sơ</button>
                 </form>
-                <div id="nutrition-target" class="below"></div>
-              </section>
-              <div>
-                <section class="card">
-                  <h2>Ghi bữa đã ăn</h2>
-                  <form id="meal-form">
-                    <div id="meal-plan-link" class="meal-link-banner" hidden>
-                      <p id="meal-plan-summary" class="small"></p>
-                      <button
-                        id="unlink-planned-meal"
-                        class="secondary"
-                        type="button"
-                      >
-                        Bỏ liên kết
-                      </button>
-                    </div>
-                    <div class="form-row">
-                      <label
-                        >Bữa ăn<select name="mealType">
-                          <option value="breakfast">Bữa sáng</option>
-                          <option value="lunch">Bữa trưa</option>
-                          <option value="dinner">Bữa tối</option>
-                          <option value="snack">Bữa phụ</option>
-                        </select></label
-                      ><label class="date-time"
-                        >Ăn lúc<input
-                          name="loggedAt"
-                          type="datetime-local"
-                          required
-                      /></label>
-                    </div>
-                    <div class="food-picker">
-                      <label>Thực phẩm<select id="meal-food"></select></label>
-                      <div class="form-row">
-                        <label
-                          >Số khẩu phần<input
-                            id="meal-servings"
-                            type="number"
-                            min="0.1"
-                            max="50"
-                            step="0.1"
-                            value="1"
-                            required /></label
-                        ><button
-                          class="secondary"
-                          type="button"
-                          id="add-meal-item"
-                        >
-                          Thêm món
-                        </button>
-                      </div>
-                    </div>
-                    <div id="meal-draft" class="meal-draft"></div>
-                    <label
-                      >Ghi chú<textarea
-                        name="note"
-                        rows="2"
-                        maxlength="500"
-                      ></textarea></label
-                    ><button class="primary" id="meal-submit" type="submit">
-                      Lưu bữa ăn</button
-                    ><button
-                      class="secondary"
-                      id="cancel-meal-edit"
-                      type="button"
-                      hidden
-                    >
-                      Hủy sửa
-                    </button>
-                  </form>
-                </section>
-                <section class="below">
-                  <h2>Nhật ký bữa ăn</h2>
-                  <div id="meal-list" class="item-list"></div>
-                  <div class="pagination" id="meal-pagination"></div>
-                </section>
-              </div>
+                <div class="below" id="nutrition-target"></div>
+              </details>
             </div>
             <section class="card below">
               <div class="section-title">
                 <h2>Tổng đã ghi trong ngày</h2>
                 <label
-                  >Ngày<input id="summary-date" type="date" required
+                  >Ngày<input id="summary-date" required="" type="date"
                 /></label>
               </div>
               <div id="daily-summary"></div>
-              <p class="small muted">
-                Chỉ cộng nhật ký đã ghi, không coi thiếu nhật ký là chưa ăn.
-              </p>
+              <p class="small muted">Dựa trên những bữa ăn bạn đã lưu.</p>
             </section>
             <div class="two-columns below">
               <section class="card">
@@ -862,164 +976,178 @@
                   Dùng mẫu để điền bữa ăn; kiểm lại khẩu phần thực tế trước khi
                   lưu.
                 </p>
-                <form id="template-form">
-                  <label
-                    >Tên bữa mẫu<input name="title" required maxlength="200"
-                  /></label>
-                  <div class="form-row">
+                <details class="editor-disclosure" id="template-editor">
+                  <summary>Tạo bữa ăn mẫu</summary>
+                  <form id="template-form">
                     <label
-                      >Loại bữa<select name="mealType">
-                        <option value="breakfast">Bữa sáng</option>
-                        <option value="lunch" selected>Bữa trưa</option>
-                        <option value="dinner">Bữa tối</option>
-                        <option value="snack">Bữa phụ</option>
-                      </select></label
-                    ><label
-                      >Thời lượng (phút)<input
-                        name="duration"
-                        type="number"
-                        min="1"
-                        max="180"
-                        value="30"
-                        required
+                      >Tên bữa mẫu<input
+                        maxlength="200"
+                        name="title"
+                        required=""
                     /></label>
-                  </div>
-                  <label
-                    >Chi phí ước tính (VND, bỏ trống nếu chưa rõ)<input
-                      name="cost"
-                      type="number"
-                      min="0"
-                      max="100000000"
-                      step="any"
-                  /></label>
-                  <div id="template-items" class="item-list"></div>
-                  <div class="actions">
-                    <button type="button" id="template-add" class="secondary">
-                      Thêm món vào mẫu</button
-                    ><button type="submit" id="template-save" class="primary">
-                      Lưu bữa mẫu</button
-                    ><button
-                      type="button"
-                      id="template-cancel"
-                      class="secondary"
-                      hidden
-                    >
-                      Hủy sửa
-                    </button>
-                  </div>
-                </form>
-                <div id="template-list" class="item-list below"></div>
-                <div id="template-pagination" class="pagination"></div>
+                    <div class="form-row">
+                      <label
+                        >Loại bữa<select name="mealType">
+                          <option value="breakfast">Bữa sáng</option>
+                          <option selected="" value="lunch">Bữa trưa</option>
+                          <option value="dinner">Bữa tối</option>
+                          <option value="snack">Bữa phụ</option>
+                        </select></label
+                      >
+                      <details class="form-options" id="template-options">
+                        <summary>Thời lượng và chi phí dự kiến</summary>
+                        <div class="form-options-content">
+                          <label
+                            >Thời lượng (phút)<input
+                              max="180"
+                              min="1"
+                              name="duration"
+                              required=""
+                              type="number"
+                              value="30" /></label
+                          ><label
+                            >Chi phí ước tính (VND, bỏ trống nếu chưa rõ)<input
+                              max="100000000"
+                              min="0"
+                              name="cost"
+                              step="any"
+                              type="number"
+                          /></label>
+                        </div>
+                      </details>
+                    </div>
+
+                    <div class="item-list" id="template-items"></div>
+                    <div class="actions">
+                      <button class="secondary" id="template-add" type="button">
+                        Thêm món vào mẫu</button
+                      ><button class="primary" id="template-save" type="submit">
+                        Lưu bữa mẫu</button
+                      ><button
+                        class="secondary"
+                        hidden=""
+                        id="template-cancel"
+                        type="button"
+                      >
+                        Hủy sửa
+                      </button>
+                    </div>
+                  </form>
+                </details>
+                <div class="item-list below" id="template-list"></div>
+                <div class="pagination" id="template-pagination"></div>
               </section>
-              <section class="card">
-                <h2>Thêm thực phẩm riêng</h2>
+              <details class="card editor-disclosure" id="food-editor">
+                <summary>Thêm thực phẩm của bạn</summary>
                 <p class="small muted">
                   Nhập giá trị theo một phần từ nhãn hoặc nguồn bạn chọn. Thực
                   phẩm này chỉ có trong tài khoản của bạn.
                 </p>
                 <form id="food-create-form">
                   <label
-                    >Tên<input name="name" required maxlength="200"
+                    >Tên<input maxlength="200" name="name" required=""
                   /></label>
                   <div class="form-row">
                     <label
                       >Lượng một phần<input
-                        name="servingSize"
-                        type="number"
-                        min="0.001"
                         max="10000"
+                        min="0.001"
+                        name="servingSize"
+                        required=""
                         step="any"
-                        required /></label
+                        type="number" /></label
                     ><label
                       >Đơn vị<input
-                        name="servingUnit"
-                        required
                         maxlength="40"
+                        name="servingUnit"
                         placeholder="g, ml, cái…"
+                        required=""
                     /></label>
                   </div>
                   <div class="form-row">
                     <label
                       >Kcal / phần<input
-                        name="caloriesKcal"
-                        type="number"
-                        min="0"
                         max="100000"
-                        required /></label
+                        min="0"
+                        name="caloriesKcal"
+                        required=""
+                        type="number" /></label
                     ><label
                       >Đạm (g)<input
+                        max="10000"
+                        min="0"
                         name="proteinG"
-                        type="number"
-                        min="0"
-                        max="10000"
+                        required=""
                         step="any"
-                        required /></label
+                        type="number" /></label
                     ><label
-                      >Carb (g)<input
-                        name="carbsG"
-                        type="number"
-                        min="0"
+                      >Tinh bột (g)<input
                         max="10000"
+                        min="0"
+                        name="carbsG"
+                        required=""
                         step="any"
-                        required /></label
+                        type="number" /></label
                     ><label
                       >Béo (g)<input
-                        name="fatG"
-                        type="number"
-                        min="0"
                         max="10000"
+                        min="0"
+                        name="fatG"
+                        required=""
                         step="any"
-                        required
+                        type="number"
                     /></label>
                   </div>
-                  <label
-                    >Nguồn dữ liệu<input
-                      name="source"
-                      required
-                      maxlength="500"
-                      placeholder="Ví dụ: nhãn sản phẩm tôi đang dùng"
-                  /></label>
+                  <details class="form-options" id="food-options">
+                    <summary>Ghi chú về thực phẩm (tùy chọn)</summary>
+                    <div class="form-options-content">
+                      <label
+                        >Nhãn sản phẩm / ghi chú<input
+                          maxlength="500"
+                          name="source"
+                          placeholder="Ví dụ: tên sản phẩm hoặc ghi chú trên nhãn"
+                      /></label>
+                    </div>
+                  </details>
                   <label
                     >Chất gây dị ứng, ngăn bằng dấu phẩy<input
-                      name="allergens"
-                      maxlength="500" /></label
+                      maxlength="500"
+                      name="allergens" /></label
                   ><label class="plan-selection"
                     ><input name="allergenDataKnown" type="checkbox" /> Tôi đã
-                    kiểm tra đầy đủ thông tin dị ứng từ nguồn trên</label
+                    kiểm tra thông tin dị ứng trên nhãn thực phẩm</label
                   >
                   <button class="primary" type="submit">
                     Lưu thực phẩm riêng
                   </button>
                 </form>
-              </section>
+              </details>
             </div>
-            <section class="below" aria-labelledby="foods-heading">
+            <section aria-labelledby="foods-heading" class="below">
               <div class="section-title">
                 <h2 id="foods-heading">Thư viện thực phẩm</h2>
-                <form id="food-search" class="inline-form">
+                <form class="inline-form" id="food-search">
                   <label class="sr-only" for="food-query">Tìm thực phẩm</label
                   ><input
                     id="food-query"
-                    name="q"
                     maxlength="100"
+                    name="q"
                     placeholder="Tìm thực phẩm"
                   /><button class="secondary" type="submit">Tìm</button>
                 </form>
               </div>
-              <div id="food-list" class="catalog"></div>
+              <div class="catalog" id="food-list"></div>
               <div class="pagination" id="food-pagination"></div>
               <p class="small muted below">
-                Thông tin dị ứng phụ thuộc dữ liệu nguồn; chưa có dữ liệu không
-                đồng nghĩa an toàn với dị ứng.
+                Kiểm tra thông tin dị ứng trước khi chọn món.
               </p>
             </section>
           </section>
-
           <section
-            id="page-weekplan"
-            class="page"
             aria-labelledby="weekplan-heading"
-            hidden
+            class="page"
+            hidden=""
+            id="page-weekplan"
           >
             <div class="page-heading">
               <div>
@@ -1031,18 +1159,16 @@
               <span class="badge">Xem trước và xác nhận</span>
             </div>
             <p
-              id="weekplan-message"
-              class="message"
-              role="status"
               aria-live="polite"
+              class="message"
+              id="weekplan-message"
+              role="status"
             ></p>
             <div class="notice">
               <strong>Bản nháp chỉ thành lịch khi bạn xác nhận.</strong>
               <p>
-                Chế độ 7 ngày dùng routine/bữa mẫu hoặc dữ liệu minh họa và
-                không dùng AI. Để nhập từ trợ lý AI, sao chép hướng dẫn rồi dán
-                JSON kết quả để xem trước. Bạn ghi kết quả thực tế sau khi thực
-                hiện.
+                Chọn buổi tập và bữa ăn mẫu cho tuần của bạn. Xem lại từng ngày
+                rồi thêm các mục phù hợp vào lịch.
               </p>
             </div>
             <div class="two-columns below">
@@ -1053,60 +1179,72 @@
                     <label
                       >Thứ Hai đầu tuần<input
                         name="weekStart"
+                        required=""
                         type="date"
-                        required /></label
-                    ><label
-                      >Cách tạo<select name="mode">
-                        <option value="weekly" selected>Gợi ý đủ 7 ngày</option>
-                        <option value="mock">Kế hoạch có sẵn</option>
-                        <option value="byoai-export">Nhập từ trợ lý AI</option>
-                      </select></label
-                    >
+                    /></label>
+                    <details class="form-options" id="plan-options">
+                      <summary>Tùy chọn kế hoạch và nhập từ AI</summary>
+                      <div class="form-options-content">
+                        <label
+                          >Cách tạo<select name="mode">
+                            <option selected="" value="weekly">
+                              Gợi ý đủ 7 ngày
+                            </option>
+                            <option value="mock">Bản mẫu một ngày</option>
+                            <option value="byoai-export">
+                              Nhập từ trợ lý AI
+                            </option>
+                          </select></label
+                        ><label
+                          >Giờ học tối đa / ngày<input
+                            max="14"
+                            min="0"
+                            name="maxStudyHoursPerDay"
+                            required=""
+                            step="0.5"
+                            type="number"
+                            value="4" /></label
+                        ><label
+                          >Mục tiêu kcal / ngày (tùy chọn)<input
+                            max="6000"
+                            min="1200"
+                            name="dailyCalorieTargetKcal"
+                            placeholder="Để trống: lấy từ hồ sơ nếu có"
+                            type="number" /></label
+                        ><label
+                          >Ghi chú<textarea
+                            maxlength="500"
+                            name="notes"
+                            rows="2"
+                          ></textarea>
+                        </label>
+                      </div>
+                    </details>
                   </div>
                   <label
                     >Mục tiêu ưu tiên<textarea
-                      name="focus"
-                      rows="2"
-                      required
                       maxlength="300"
+                      name="focus"
                       placeholder="Bạn muốn dành tuần này cho điều gì?"
-                    ></textarea>
+                      required=""
+                      rows="2"
+                    >
+Cân bằng công việc và sinh hoạt</textarea
+                    >
                   </label>
                   <div class="form-row">
                     <label
                       >Số ngày tập / tuần<input
-                        name="workoutDaysPerWeek"
-                        type="number"
-                        min="0"
                         max="7"
-                        value="3"
-                        required /></label
-                    ><label
-                      >Giờ học tối đa / ngày<input
-                        name="maxStudyHoursPerDay"
-                        type="number"
                         min="0"
-                        max="14"
-                        step="0.5"
-                        value="4"
-                        required
+                        name="workoutDaysPerWeek"
+                        required=""
+                        type="number"
+                        value="3"
                     /></label>
                   </div>
                   <label
-                    >Mục tiêu kcal / ngày (tùy chọn)<input
-                      name="dailyCalorieTargetKcal"
-                      type="number"
-                      min="1200"
-                      max="6000"
-                      placeholder="Để trống: lấy từ hồ sơ nếu có" /></label
-                  ><label
-                    >Ghi chú<textarea
-                      name="notes"
-                      maxlength="500"
-                      rows="2"
-                    ></textarea></label
-                  ><label
-                    >Routine cho tuần<select
+                    >Buổi tập cho tuần<select
                       id="weekly-routine"
                       name="routineId"
                     >
@@ -1115,8 +1253,8 @@
                   ><label
                     >Bữa mẫu dùng trong tuần (chọn nhiều nếu muốn)<select
                       id="weekly-templates"
+                      multiple=""
                       name="mealTemplateIds"
-                      multiple
                       size="3"
                     ></select></label
                   ><button class="primary" type="submit">Tạo bản nháp</button>
@@ -1125,7 +1263,7 @@
               <section class="card">
                 <div class="section-heading">
                   <h2>Kế hoạch đã lưu</h2>
-                  <button type="button" class="secondary" id="reload-plans">
+                  <button class="secondary" id="reload-plans" type="button">
                     Làm mới danh sách
                   </button>
                 </div>
@@ -1139,41 +1277,132 @@
                     <option value="rejected">Đã từ chối</option>
                   </select></label
                 >
-                <div id="plan-list" class="item-list below-sm"></div>
-                <div id="plan-pagination" class="pagination"></div>
+                <div class="item-list below-sm" id="plan-list"></div>
+                <div class="pagination" id="plan-pagination"></div>
                 <details class="below">
                   <summary>Mở bằng ID (nâng cao)</summary>
-                  <form id="read-plan-form" class="inline-form below-sm">
+                  <form class="inline-form below-sm" id="read-plan-form">
                     <label class="sr-only" for="plan-id">ID bản nháp</label
                     ><input
                       id="plan-id"
                       name="id"
-                      required
-                      placeholder="ID bản nháp"
                       pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+                      placeholder="ID bản nháp"
+                      required=""
                     /><button class="secondary" type="submit">Mở</button>
                   </form>
                 </details>
-                <div id="plan-detail" class="below">
+                <div class="below" id="plan-detail">
                   <p class="empty">Bản nháp mới sẽ xuất hiện ở đây.</p>
                 </div>
               </section>
             </div>
           </section>
-
           <footer>
             <span>UP</span>
-            <a
-              class="mobile-docs-link"
-              href="/docs"
-              target="_blank"
-              rel="noopener"
-              >Tài liệu API ↗</a
-            >
+            <button class="text-button" id="footer-data-info" type="button">
+              Thông tin dữ liệu
+            </button>
             <span>Thời gian hiển thị theo thiết bị của bạn.</span>
           </footer>
         </div>
       </div>
     </main>
+    <dialog
+      aria-describedby="guide-description"
+      aria-labelledby="guide-title"
+      class="guide-dialog"
+      id="welcome-guide"
+    >
+      <div class="guide-shell">
+        <div aria-hidden="true" class="guide-visual" id="guide-visual"></div>
+        <div class="guide-copy">
+          <div class="guide-top">
+            <span class="eyebrow">LÀM QUEN VỚI UP</span
+            ><button
+              aria-label="Đóng hướng dẫn"
+              class="icon-button"
+              id="guide-close"
+              type="button"
+            >
+              ×
+            </button>
+          </div>
+          <div id="guide-content">
+            <p aria-live="polite" class="guide-count" id="guide-progress"></p>
+            <h2 id="guide-title"></h2>
+            <p id="guide-description"></p>
+            <ul id="guide-tips"></ul>
+          </div>
+          <div
+            aria-label="Chọn bước hướng dẫn"
+            class="guide-dots"
+            id="guide-dots"
+            role="group"
+          ></div>
+          <div class="guide-controls">
+            <button class="text-button" id="guide-skip" type="button">
+              Để sau
+            </button>
+            <div class="actions">
+              <button class="secondary" id="guide-back" type="button">
+                Quay lại</button
+              ><button
+                autofocus=""
+                class="primary"
+                id="guide-next"
+                type="button"
+              >
+                Tiếp tục <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </dialog>
+    <dialog
+      aria-labelledby="data-info-title"
+      class="info-dialog"
+      id="data-info"
+    >
+      <div class="section-heading">
+        <h2 id="data-info-title">Thông tin ứng dụng</h2>
+        <button
+          aria-label="Đóng thông tin"
+          class="icon-button"
+          id="close-data-info"
+          type="button"
+        >
+          ×
+        </button>
+      </div>
+      <p class="muted">
+        Thông tin tham khảo về dữ liệu đang dùng trong tài khoản của bạn.
+      </p>
+      <div class="below item-list" id="data-info-content"></div>
+      <details class="form-options below">
+        <summary>Dành cho nhà phát triển</summary>
+        <p class="below-sm">
+          <a href="/docs" rel="noopener" target="_blank">Mở tài liệu API ↗</a>
+        </p>
+      </details>
+    </dialog>
+    <div
+      aria-live="polite"
+      class="feedback-toast"
+      hidden=""
+      id="feedback-toast"
+      role="status"
+    >
+      <span id="feedback-text"></span
+      ><button
+        aria-label="Đóng thông báo"
+        class="icon-button"
+        id="feedback-close"
+        type="button"
+      >
+        ×
+      </button>
+    </div>
   </body>
 </html>
