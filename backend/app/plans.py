@@ -11,6 +11,7 @@ from pydantic import AwareDatetime, Field, field_validator, model_validator
 from sqlalchemy import func, select
 
 from . import fitness, nutrition, planner
+from .catalog import cofid_id
 from .changes import record_change, snapshot
 from .common import (
     DB,
@@ -496,6 +497,11 @@ def weekly_items(db, user, body):
                     )
                 )
         else:
+            reference_meals = {
+                "breakfast": [(cofid_id("11-789"), 2), (cofid_id("14-318"), 1)],
+                "lunch": [(cofid_id("18-323"), 1.5), (cofid_id("11-862"), 2)],
+                "dinner": [(cofid_id("13-661"), 2), (cofid_id("13-503"), 1.5)],
+            }
             for typ, hour in [("breakfast", 7), ("lunch", 12), ("dinner", 20)]:
                 items.append(
                     MealItem(
@@ -511,8 +517,10 @@ def weekly_items(db, user, body):
                             MealPayload(
                                 meal_type=typ,
                                 items=[
-                                    FoodPortionOut(food_id=CHICKEN, servings=1.5),
-                                    FoodPortionOut(food_id=RICE, servings=2),
+                                    FoodPortionOut(
+                                        food_id=identifier, servings=servings
+                                    )
+                                    for identifier, servings in reference_meals[typ]
                                 ],
                             ),
                         )

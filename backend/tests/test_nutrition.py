@@ -30,7 +30,10 @@ def test_food_catalog_is_honest_and_allergen_filter_fails_closed(client, auth):
     assert response.status_code == 200
     foods = response.json()["items"]
     assert len(foods) >= 2
-    assert all("fixture" in f["source"].lower() for f in foods)
+    assert response.json()["total"] == 26
+    assert any("CoFID 2021" in f["source"] for f in foods)
+    fixtures = client.get("/api/v1/foods?size=100", headers=auth).json()["items"]
+    assert sum("fixture" in f["source"].lower() for f in fixtures) == 2
     assert all(f["allergenDataKnown"] is False for f in foods)
     filtered = client.get("/api/v1/foods?excludeAllergen=peanut", headers=auth)
     assert filtered.status_code == 200
