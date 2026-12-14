@@ -157,6 +157,26 @@ def test_binary_backup_restores_private_relations_and_fresh_login(
             admin.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(target)))
 
 
+def test_backup_refuses_a_destination_created_after_preflight(
+    recovery_source, tmp_path, monkeypatch
+):
+    import recovery
+
+    archive = tmp_path / "raced.zip"
+    original = recovery.table_digest
+
+    def concurrent_publication(*args, **kwargs):
+        if not archive.exists():
+            archive.write_bytes(b"Preserve this independently created archive")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(recovery, "table_digest", concurrent_publication)
+    with pytest.raises(FileExistsError):
+        backup(recovery_source, archive)
+    assert archive.read_bytes() == b"Preserve this independently created archive"
+    assert archive.with_suffix(".zip.partial").exists()  # preserve checkpoint
+
+
 def test_corrupt_archive_is_rejected_before_creating_a_database(
     recovery_source, tmp_path
 ):

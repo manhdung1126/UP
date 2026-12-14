@@ -188,7 +188,10 @@ def backup(url, output):
                 "manifest.json", json.dumps(manifest, sort_keys=True, indent=2)
             )
         connection.execute("ROLLBACK")
-    partial.rename(output)
+    # Publish without replacement even if another process creates output after
+    # preflight. rename() can silently overwrite that file on macOS/Linux.
+    os.link(partial, output)
+    partial.unlink()
     checksum = hashlib.sha256(output.read_bytes()).hexdigest()
     with private_file(Path(str(output) + ".sha256")) as sidecar:
         sidecar.write((checksum + "\n").encode())
