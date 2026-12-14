@@ -9,4 +9,4 @@ COPY docs/data docs/data
 RUN useradd --create-home up
 USER up
 ENV PYTHONPATH=/workspace/backend
-CMD ["sh", "-c", "alembic -c backend/alembic.ini upgrade head && python -m app.seed && uvicorn app.asgi:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic -c backend/alembic.ini upgrade head && python -m app.seed && uvicorn app.asgi:app --host 0.0.0.0 --port 8000 --no-access-log"]

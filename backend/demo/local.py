@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import secrets
 import signal
 import socket
@@ -56,12 +57,22 @@ def config():
     return json.loads(CONFIG.read_text())
 
 
+def database_name():
+    stored = json.loads(CONFIG.read_text()).get("database") if CONFIG.exists() else None
+    name = os.environ.get("UP_DEMO_DATABASE") or stored or DATABASE
+    if not isinstance(name, str) or not re.fullmatch(r"up_[a-z0-9_]{1,59}", name):
+        raise ValueError(
+            "Demo database must be an up_* name with lowercase letters, digits and underscores."
+        )
+    return name
+
+
 def environment():
     cfg = config()
     return {
         **os.environ,
         "PYTHONPATH": str(ROOT / "backend"),
-        "UP_DATABASE_URL": f"postgresql+psycopg://up:{cfg['db_password']}@127.0.0.1:{DB_PORT}/{DATABASE}",
+        "UP_DATABASE_URL": f"postgresql+psycopg://up:{cfg['db_password']}@127.0.0.1:{DB_PORT}/{database_name()}",
         "UP_JWT_SECRET": cfg["jwt_secret"],
     }
 
@@ -77,7 +88,10 @@ def managed_api():
         return None
     pid = int(PID.read_text())
     check = subprocess.run(
-        ["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True
+        ["ps", "-p", str(pid), "-o", "command="],
+        check=False,
+        capture_output=True,
+        text=True,
     )
     expected = f" -m uvicorn app.asgi:app --host 127.0.0.1 --port {API_PORT}"
     if expected not in check.stdout:
@@ -86,6 +100,7 @@ def managed_api():
     # Match the owned PID, Uvicorn arguments AND working directory before stopping it.
     cwd = subprocess.run(
         ["/usr/sbin/lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"],
+        check=False,
         capture_output=True,
         text=True,
     )
@@ -113,7 +128,9 @@ def pg_running():
         return False
     return (
         subprocess.run(
-            [str(PG / "pg_ctl"), "-D", str(DATA), "status"], capture_output=True
+            [str(PG / "pg_ctl"), "-D", str(DATA), "status"],
+            check=False,
+            capture_output=True,
         ).returncode
         == 0
     )
@@ -157,11 +174,14 @@ def bootstrap():
         [
             str(PYTHON),
             "-c",
-            "import importlib.metadata as m; from pathlib import Path; "
-            "pins=Path('backend/requirements.lock').read_text().splitlines(); "
-            "raise SystemExit(any(m.version(line.split('==')[0]) != line.split('==')[1] for line in pins if '==' in line))",
+            (
+                "import importlib.metadata as m; from pathlib import Path; "
+                "pins=Path('backend/requirements.lock').read_text().splitlines(); "
+                "raise SystemExit(any(m.version(line.split('==')[0]) != line.split('==')[1] for line in pins if '==' in line))"
+            ),
         ],
         cwd=ROOT,
+        check=False,
         capture_output=True,
     )
     if check.returncode:
@@ -182,7 +202,8 @@ def bootstrap():
         )
 
 
-def connect(database=DATABASE):
+def connect(database=None):
+    database = database or database_name()
     import psycopg
 
     return psycopg.connect(
@@ -198,6 +219,7 @@ def connect(database=DATABASE):
 
 def start():
     bootstrap()
+    selected_database = database_name()
     # Start from the current code and migrate before serving any request.
     stop_api()
     if occupied(API_PORT):
@@ -247,9 +269,9 @@ def start():
         )
     with connect("postgres") as connection:
         if not connection.execute(
-            "SELECT 1 FROM pg_database WHERE datname=%s", (DATABASE,)
+            "SELECT 1 FROM pg_database WHERE datname=%s", (selected_database,)
         ).fetchone():
-            connection.execute(f"CREATE DATABASE {DATABASE}")
+            connection.execute(f"CREATE DATABASE {selected_database}")
     env = environment()
     run(
         [PYTHON, "-m", "alembic", "-c", "backend/alembic.ini", "upgrade", "head"],
@@ -269,6 +291,7 @@ def start():
                 str(API_PORT),
                 "--workers",
                 "1",
+                "--no-access-log",
             ],
             cwd=ROOT,
             env=env,
@@ -293,7 +316,10 @@ def stop():
     if PGWEB_PID.exists():
         pid = int(PGWEB_PID.read_text())
         check = subprocess.run(
-            ["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True
+            ["ps", "-p", str(pid), "-o", "command="],
+            check=False,
+            capture_output=True,
+            text=True,
         )
         if str(PGWEB) + " --bind 127.0.0.1 --listen 8081" in check.stdout:
             os.kill(pid, signal.SIGTERM)
@@ -323,7 +349,10 @@ def database_browser():
         if PGWEB_PID.exists():
             pid = int(PGWEB_PID.read_text())
             command = subprocess.run(
-                ["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True
+                ["ps", "-p", str(pid), "-o", "command="],
+                check=False,
+                capture_output=True,
+                text=True,
             )
             owned = str(PGWEB) + " --bind 127.0.0.1 --listen 8081" in command.stdout
         if not owned:
@@ -331,7 +360,7 @@ def database_browser():
     else:
         env = {
             **os.environ,
-            "PGWEB_DATABASE_URL": f"postgres://up:{config()['db_password']}@127.0.0.1:{DB_PORT}/{DATABASE}?sslmode=disable",
+            "PGWEB_DATABASE_URL": f"postgres://up:{config()['db_password']}@127.0.0.1:{DB_PORT}/{database_name()}?sslmode=disable",
         }
         with (STATE / "pgweb.log").open("a") as log:
             process = subprocess.Popen(
@@ -421,6 +450,6 @@ if __name__ == "__main__":
     try:
         os.nice(10)
         main()
-    except (Exception, KeyboardInterrupt) as error:
+    except (Exception, KeyboardInterrupt) as error:  # noqa: BLE001 - interactive launcher reports failures without killing unrelated services
         print(f"\nDỪNG: {error}", file=sys.stderr)
         sys.exit(1)

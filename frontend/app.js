@@ -643,9 +643,14 @@
     $("account").hidden = false;
     field(form, "password").value = "";
     if (!resume) setDefaults();
-    await openPage(resume ? state.page : "planner");
-    $("planner-heading").tabIndex = -1;
-    $("planner-heading").focus();
+    const opening = openPage(resume ? state.page : "planner");
+    if (!resume) {
+      $("planner-heading").tabIndex = -1;
+      $("planner-heading").focus();
+    }
+    // Move initial focus before loading finishes, so a late response cannot
+    // take focus away from a form the user has already started using.
+    await opening;
   });
   function requireLogin() {
     state.token = null;

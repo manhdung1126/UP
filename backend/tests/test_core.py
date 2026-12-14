@@ -528,6 +528,8 @@ def test_rate_limit_and_error_contract(client):
     )
     assert response.status_code == 429
     assert response.headers["retry-after"] == "60"
+    assert response.headers["cache-control"] == "private, no-store"
+    assert response.headers["x-content-type-options"] == "nosniff"
     assert response.json()["status"] == 429
     assert response.headers["x-request-id"]
     assert (

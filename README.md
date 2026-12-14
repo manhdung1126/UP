@@ -12,6 +12,8 @@ Course Core hiện có **32 operation được triển khai**, gồm WeekPlan mo
 
 **Hoàn thiện giao diện hằng ngày:** mở app lần đầu có hướng dẫn 5 bước với animation, mở lại qua **Hướng dẫn**. Hôm nay có thao tác nhanh; form ít trường hơn, tìm bài/món ngay nơi nhập, kế hoạch hiện tên và số lượng thay JSON. Nguồn chuyển vào **Thông tin ứng dụng**; dữ liệu minh họa vẫn có nhãn. Xem [bàn giao giao diện và kiểm chứng](reports/everyday-experience.md).
 
+Phần code vận hành có thêm [backup/restore, logging và kiểm tra tải ngắn](backend/OPERATIONS.md). [Catalog tham khảo CoFID](backend/data/README.md) bổ sung 24 thực phẩm có đơn vị/cách chế biến rõ ràng; fixture cũ giữ nguyên để tương thích.
+
 ## Chạy Course Core với Docker Compose
 
 Cần Docker Desktop đang chạy và Python 3 để tạo cấu hình local. Chạy từ thư mục gốc repository.
