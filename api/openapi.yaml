@@ -150,6 +150,8 @@ paths:
     $ref: ./paths/ai.yaml#/~1auth~1tool-token
   /ai/chatgpt:
     $ref: ./paths/ai.yaml#/~1ai~1chatgpt
+  /ai/provider:
+    $ref: ./paths/ai.yaml#/~1ai~1provider
   /ai/chatgpt/connect:
     $ref: ./paths/ai.yaml#/~1ai~1chatgpt~1connect
   /ai/chatgpt/callback:

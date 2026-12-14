@@ -4115,6 +4115,60 @@
         "description": "Read only the current UP user’s local ChatGPT registration labels and connection state. Credentials are never serialized. Disabled on shared hosted deployments."
       }
     },
+    "/ai/provider": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Provider Status",
+        "operationId": "getAIProvider",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIProviderStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Read server-configured OpenAI-compatible AI provider availability, display label and configured model IDs without exposing API keys or raw endpoints."
+      }
+    },
     "/ai/chatgpt/connect": {
       "post": {
         "tags": [
@@ -4474,7 +4528,7 @@
             "bearerAuth": []
           }
         ],
-        "description": "User-initiated local inference with explicit shareContext=true and same Origin. Releases context locks during network I/O. Requires completed structured output; rechecks session, active profile, context revision and domain rules before saving an unconfirmed draft. No actual or scheduled-resource writes. Errors preserve manual planning; confirmation uses the existing accept endpoint."
+        "description": "User-initiated AI inference with explicit shareContext=true. For provider=chatgpt (default), requires local deployment and same Origin; for provider=api-key, authenticates via bearerAuth and works across Docker and public deployments. Releases context locks during network I/O. Requires completed structured output; rechecks session, active profile (for chatgpt), context revision and domain rules before saving an unconfirmed draft. No actual or scheduled-resource writes. Errors preserve manual planning; confirmation uses the existing accept endpoint."
       }
     }
   },
@@ -8281,6 +8335,61 @@
         ],
         "title": "AIStatus"
       },
+      "ModelChoice": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ModelChoice"
+      },
+      "AIProviderStatus": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "api-key"
+            ],
+            "title": "Provider",
+            "default": "api-key"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string",
+            "nullable": true
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelChoice"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled",
+          "label",
+          "models"
+        ],
+        "title": "AIProviderStatus"
+      },
       "ConnectInput": {
         "properties": {
           "profileId": {
@@ -8341,25 +8450,6 @@
           "remoteRevoked"
         ],
         "title": "DisconnectOut"
-      },
-      "ModelChoice": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "ModelChoice"
       },
       "ModelList": {
         "properties": {
@@ -8485,6 +8575,15 @@
           "shareContext": {
             "type": "boolean",
             "title": "Sharecontext"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "chatgpt",
+              "api-key"
+            ],
+            "title": "Provider",
+            "default": "chatgpt"
           }
         },
         "additionalProperties": false,
@@ -9033,7 +9132,10 @@
           },
           "provider": {
             "type": "string",
-            "const": "chatgpt",
+            "enum": [
+              "chatgpt",
+              "api-key"
+            ],
             "title": "Provider",
             "default": "chatgpt"
           },

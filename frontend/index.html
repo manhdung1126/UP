@@ -1178,12 +1178,12 @@
               <div class="item-head">
                 <div>
                   <span class="eyebrow">TÀI KHOẢN AI CỦA BẠN</span>
-                  <h2 id="ai-heading">Lên kế hoạch cùng ChatGPT</h2>
+                  <h2 id="ai-heading">Lên kế hoạch cùng AI</h2>
                 </div>
                 <span class="badge">Bạn luôn là người xác nhận</span>
               </div>
-              <p>
-                Viết điều bạn muốn thực hiện. ChatGPT đề xuất, UP kiểm tra và
+              <p id="ai-intro">
+                Viết điều bạn muốn thực hiện. <span id="ai-intro-target">ChatGPT</span> đề xuất, UP kiểm tra và
                 lưu thành bản nháp để bạn xem lại.
               </p>
               <p aria-live="polite" id="ai-status" class="small muted">
@@ -1233,8 +1233,11 @@
                   ></textarea>
                 </label>
                 <div class="form-row">
+                  <label id="ai-source-wrap" hidden
+                    >Nguồn AI<select id="ai-source" name="provider"></select
+                  ></label>
                   <label
-                    >Model từ tài khoản của bạn<select
+                    ><span id="ai-model-label">Model từ tài khoản của bạn</span><select
                       id="ai-model"
                       name="model"
                       required
@@ -1251,7 +1254,7 @@
                 <label class="check"
                   ><input name="shareContext" type="checkbox" required /> Tôi
                   đồng ý gửi yêu cầu này, mục tiêu dạng số, khung giờ bận, ràng
-                  buộc công việc và danh mục bài/món của tôi tới ChatGPT để tạo
+                  buộc công việc và danh mục bài/món của tôi tới <span id="ai-consent-target">ChatGPT</span> để tạo
                   bản nháp.</label
                 >
                 <button class="primary" id="ai-generate" type="submit" disabled>

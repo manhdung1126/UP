@@ -22,6 +22,9 @@ services:
     environment:
       UP_DATABASE_URL: postgresql+psycopg://up:${UP_DB_PASSWORD}@db:5432/${UP_DB_NAME:-up}
       UP_JWT_SECRET: ${UP_JWT_SECRET:?Set UP_JWT_SECRET in .env}
+      UP_LLM_API_KEY: ${UP_LLM_API_KEY:-}
+      UP_LLM_BASE_URL: ${UP_LLM_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+      UP_LLM_MODEL: ${UP_LLM_MODEL:-gemini-2.5-flash}
     ports:
       - "127.0.0.1:${UP_API_PORT:-8000}:8000"
     depends_on:

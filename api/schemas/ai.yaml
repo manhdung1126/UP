@@ -15,6 +15,13 @@ AIPlanInput:
     shareContext:
       type: boolean
       title: Sharecontext
+    provider:
+      type: string
+      enum:
+      - chatgpt
+      - api-key
+      title: Provider
+      default: chatgpt
   additionalProperties: false
   type: object
   required:
@@ -31,7 +38,9 @@ AIPlanOut:
       $ref: '#/Usage'
     provider:
       type: string
-      const: chatgpt
+      enum:
+      - chatgpt
+      - api-key
       title: Provider
       default: chatgpt
     model:
@@ -44,6 +53,33 @@ AIPlanOut:
   - usage
   - model
   title: AIPlanOut
+AIProviderStatus:
+  properties:
+    enabled:
+      type: boolean
+      title: Enabled
+    provider:
+      type: string
+      enum:
+      - api-key
+      title: Provider
+      default: api-key
+    label:
+      title: Label
+      type: string
+      nullable: true
+    models:
+      items:
+        $ref: '#/ModelChoice'
+      type: array
+      title: Models
+  additionalProperties: false
+  type: object
+  required:
+  - enabled
+  - label
+  - models
+  title: AIProviderStatus
 AIProfile:
   properties:
     id:

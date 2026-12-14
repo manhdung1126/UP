@@ -33,8 +33,8 @@ def configure_request_logging():
     logging.getLogger("uvicorn.access").disabled = True
 
 
-def ai_completion(model, usage):
-    metadata = {"event": "ai.response.completed", "provider": "chatgpt", "model": model}
+def ai_completion(model, usage, provider="chatgpt"):
+    metadata = {"event": "ai.response.completed", "provider": provider, "model": model}
     for field in ("input_tokens", "output_tokens"):
         value = usage.get(field)
         metadata[field] = value if type(value) is int and value >= 0 else None

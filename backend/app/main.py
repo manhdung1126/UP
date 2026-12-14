@@ -30,6 +30,7 @@ from . import (
 )
 from .chatgpt import ChatGPT
 from .common import Problem, RequestBodyLimit, problem_response
+from .llm_provider import APIKeyProvider
 from .observability import request_log, request_route, response_headers
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -53,6 +54,11 @@ def create_app(database_url=None, jwt_secret=None):
     app.state.chatgpt = ChatGPT(
         os.environ.get("UP_AI_DIRECTORY", str(ROOT / ".local-demo/chatgpt")),
         enabled=os.environ.get("UP_AI_LOCAL") == "1",
+    )
+    app.state.llm_provider = APIKeyProvider(
+        api_key=os.environ.get("UP_LLM_API_KEY", ""),
+        base_url=os.environ.get("UP_LLM_BASE_URL", ""),
+        models=os.environ.get("UP_LLM_MODEL", "gemini-2.5-flash"),
     )
 
     # Per-process limiter for the single-worker Compose demo.

@@ -76,6 +76,41 @@
     description: Read only the current UP user’s local ChatGPT registration labels
       and connection state. Credentials are never serialized. Disabled on shared hosted
       deployments.
+/ai/provider:
+  get:
+    tags:
+    - ai
+    summary: Provider Status
+    operationId: getAIProvider
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIProviderStatus
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '400':
+        $ref: ../components.yaml#/responses/BadRequest
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '403':
+        $ref: ../components.yaml#/responses/Forbidden
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '429':
+        $ref: ../components.yaml#/responses/TooManyRequests
+      '503':
+        $ref: ../components.yaml#/responses/ServiceUnavailable
+    security:
+    - bearerAuth: []
+    description: Read server-configured OpenAI-compatible AI provider availability,
+      display label and configured model IDs without exposing API keys or raw endpoints.
 /ai/chatgpt/connect:
   post:
     tags:
@@ -315,8 +350,11 @@
         $ref: ../components.yaml#/responses/ServiceUnavailable
     security:
     - bearerAuth: []
-    description: User-initiated local inference with explicit shareContext=true and
-      same Origin. Releases context locks during network I/O. Requires completed structured
-      output; rechecks session, active profile, context revision and domain rules
-      before saving an unconfirmed draft. No actual or scheduled-resource writes.
-      Errors preserve manual planning; confirmation uses the existing accept endpoint.
+    description: User-initiated AI inference with explicit shareContext=true. For
+      provider=chatgpt (default), requires local deployment and same Origin; for
+      provider=api-key, authenticates via bearerAuth and works across Docker and
+      public deployments. Releases context locks during network I/O. Requires completed
+      structured output; rechecks session, active profile (for chatgpt), context
+      revision and domain rules before saving an unconfirmed draft. No actual or
+      scheduled-resource writes. Errors preserve manual planning; confirmation uses
+      the existing accept endpoint.
