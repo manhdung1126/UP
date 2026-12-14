@@ -202,7 +202,7 @@ responses:
           status: 429
           detail: Thử lại sau 30 giây.
   BadRequest:
-    description: Thiếu header Idempotency-Key bắt buộc.
+    description: Yêu cầu không hợp lệ, ví dụ thiếu header Idempotency-Key bắt buộc.
     content:
       application/problem+json:
         schema:
@@ -212,3 +212,17 @@ responses:
           title: Thiếu Idempotency-Key
           status: 400
           detail: Cần gửi header Idempotency-Key.
+
+  Forbidden:
+    description: Kết nối chưa được cấp quyền cho thao tác này.
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/schemas/Problem'
+
+  ServiceUnavailable:
+    description: Dịch vụ chưa sẵn sàng; có thể tiếp tục dùng luồng thủ công.
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/schemas/Problem'

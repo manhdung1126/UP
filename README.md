@@ -14,6 +14,8 @@ Course Core hiện có **32 operation được triển khai**, gồm WeekPlan mo
 
 Phần code vận hành có thêm [backup/restore, logging và kiểm tra tải ngắn](backend/OPERATIONS.md). [Catalog tham khảo CoFID](backend/data/README.md) bổ sung 24 thực phẩm có đơn vị/cách chế biến rõ ràng; fixture cũ giữ nguyên để tương thích.
 
+**Tích hợp AI local:** candidate `1.7.0-ai`, **70 API**, schema vẫn 0005. Kết nối ChatGPT riêng từ **Kế hoạch tuần**, nhập yêu cầu tiếng Việt, xem bản nháp rồi xác nhận. Đăng nhập UP và kết nối AI tách biệt; thao tác thủ công vẫn dùng được. Có MCP local ba tool chỉ đọc/tạo đề xuất. Xem [cách dùng, điều kiện tài khoản và kiểm chứng](backend/AI.md). Kiểm thử dùng provider giả lập giao thức; đăng nhập và inference tài khoản thật cần người dùng nghiệm thu riêng.
+
 ## Chạy Course Core với Docker Compose
 
 Cần Docker Desktop đang chạy và Python 3 để tạo cấu hình local. Chạy từ thư mục gốc repository.

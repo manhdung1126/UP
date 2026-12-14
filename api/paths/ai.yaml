@@ -1,0 +1,322 @@
+/auth/tool-token:
+  post:
+    tags:
+    - auth
+    summary: Create Tool Token
+    operationId: createToolToken
+    requestBody:
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/ToolTokenInput
+      required: true
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/ToolTokenOut
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '400':
+        $ref: ../components.yaml#/responses/BadRequest
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '403':
+        $ref: ../components.yaml#/responses/Forbidden
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '429':
+        $ref: ../components.yaml#/responses/TooManyRequests
+      '503':
+        $ref: ../components.yaml#/responses/ServiceUnavailable
+    security:
+    - bearerAuth: []
+    description: Issue a separate 15-minute token for context:read and/or proposal:create.
+      It inherits the current UP session family and cannot access apply, account,
+      AI or token-issuance routes. No refresh token is returned.
+/ai/chatgpt:
+  get:
+    tags:
+    - ai
+    summary: Connection Status
+    operationId: getChatGPTConnection
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIStatus
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '400':
+        $ref: ../components.yaml#/responses/BadRequest
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '403':
+        $ref: ../components.yaml#/responses/Forbidden
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '429':
+        $ref: ../components.yaml#/responses/TooManyRequests
+      '503':
+        $ref: ../components.yaml#/responses/ServiceUnavailable
+    security:
+    - bearerAuth: []
+    description: Read only the current UP user’s local ChatGPT registration labels
+      and connection state. Credentials are never serialized. Disabled on shared hosted
+      deployments.
+/ai/chatgpt/connect:
+  post:
+    tags:
+    - ai
+    summary: Connect
+    operationId: connectChatGPT
+    requestBody:
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/ConnectInput
+      required: true
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/ConnectOut
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '400':
+        $ref: ../components.yaml#/responses/BadRequest
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '403':
+        $ref: ../components.yaml#/responses/Forbidden
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '429':
+        $ref: ../components.yaml#/responses/TooManyRequests
+      '503':
+        $ref: ../components.yaml#/responses/ServiceUnavailable
+    security:
+    - bearerAuth: []
+    description: Start user-initiated local OAuth with state, nonce and S256 PKCE.
+      Requires the exact same Origin. Returns the official authorization URL; never
+      receives the ChatGPT password.
+/ai/chatgpt/callback:
+  get:
+    tags:
+    - ai
+    summary: Callback
+    operationId: chatGPTCallback
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          text/html:
+            schema:
+              type: string
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '400':
+        $ref: ../components.yaml#/responses/BadRequest
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '403':
+        $ref: ../components.yaml#/responses/Forbidden
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '429':
+        $ref: ../components.yaml#/responses/TooManyRequests
+      '503':
+        $ref: ../components.yaml#/responses/ServiceUnavailable
+    security: []
+    description: Public loopback OAuth callback authenticated by a one-time expiring
+      state bound to an active UP session. Validates signed identity and granted permissions
+      before storing credentials. Returns a static HTML result, never tokens or query
+      values.
+/ai/chatgpt/select:
+  post:
+    tags:
+    - ai
+    summary: Select Profile
+    operationId: selectChatGPTProfile
+    requestBody:
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/SelectInput
+      required: true
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIStatus
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '400':
+        $ref: ../components.yaml#/responses/BadRequest
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '403':
+        $ref: ../components.yaml#/responses/Forbidden
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '429':
+        $ref: ../components.yaml#/responses/TooManyRequests
+      '503':
+        $ref: ../components.yaml#/responses/ServiceUnavailable
+    security:
+    - bearerAuth: []
+    description: Select only a verified registration belonging to the current UP user.
+      Requires same Origin. Does not perform inference or automatically choose another
+      billing source.
+/ai/chatgpt/{id}:
+  delete:
+    tags:
+    - ai
+    summary: Disconnect
+    operationId: disconnectChatGPT
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        title: Id
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/DisconnectOut
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '400':
+        $ref: ../components.yaml#/responses/BadRequest
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '403':
+        $ref: ../components.yaml#/responses/Forbidden
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '429':
+        $ref: ../components.yaml#/responses/TooManyRequests
+      '503':
+        $ref: ../components.yaml#/responses/ServiceUnavailable
+    security:
+    - bearerAuth: []
+    description: Attempt remote refresh-session revocation, then clear local credentials
+      while retaining registration identity. Requires same Origin. remoteRevoked=false
+      explicitly reports unconfirmed remote revocation.
+/ai/models:
+  get:
+    tags:
+    - ai
+    summary: List Models
+    operationId: listAIModels
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/ModelList
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '400':
+        $ref: ../components.yaml#/responses/BadRequest
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '403':
+        $ref: ../components.yaml#/responses/Forbidden
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '429':
+        $ref: ../components.yaml#/responses/TooManyRequests
+      '503':
+        $ref: ../components.yaml#/responses/ServiceUnavailable
+    security:
+    - bearerAuth: []
+    description: Read models available to the selected authorized ChatGPT connection.
+      May refresh expiring credentials serially. No inference, automatic profile switching
+      or API-key fallback.
+/ai/week-plans:
+  post:
+    tags:
+    - ai
+    summary: Generate Plan
+    operationId: createAIWeekPlan
+    requestBody:
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/AIPlanInput
+      required: true
+    responses:
+      '201':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIPlanOut
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '400':
+        $ref: ../components.yaml#/responses/BadRequest
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '403':
+        $ref: ../components.yaml#/responses/Forbidden
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '429':
+        $ref: ../components.yaml#/responses/TooManyRequests
+      '503':
+        $ref: ../components.yaml#/responses/ServiceUnavailable
+    security:
+    - bearerAuth: []
+    description: User-initiated local inference with explicit shareContext=true and
+      same Origin. Releases context locks during network I/O. Requires completed structured
+      output; rechecks session, active profile, context revision and domain rules
+      before saving an unconfirmed draft. No actual or scheduled-resource writes.
+      Errors preserve manual planning; confirmation uses the existing accept endpoint.

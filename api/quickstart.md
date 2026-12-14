@@ -1,6 +1,6 @@
 # Consumer quickstart — UP 1.4.0-ux
 
-Chạy API native hoặc Compose theo [README](../README.md). `/ready` phải trả 200 trước khi demo. REST là giao diện consumer đang hoạt động; MCP/provider thật chưa triển khai. Swagger `/docs` dùng asset local, có thể dùng khi mất Internet.
+Chạy API native hoặc Compose theo [README](../README.md). `/ready` phải trả 200 trước khi demo. REST là giao diện consumer đang hoạt động. Bản tiếp nối có [kết nối ChatGPT local và MCP ba tool](../backend/AI.md); điều kiện triển khai và nghiệm thu tài khoản thật được ghi riêng. Swagger `/docs` dùng asset local, có thể dùng khi mất Internet.
 
 ## Workflow có thể chạy ngay
 
