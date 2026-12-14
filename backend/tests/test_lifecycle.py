@@ -83,20 +83,24 @@ def test_local_start_replaces_only_an_owned_api(tmp_path, monkeypatch, scenario)
     def run(args, **kwargs):
         actions.append(args[2])
 
-    database = SimpleNamespace(
-        execute=lambda *a: SimpleNamespace(fetchone=lambda: (1,))
-    )
+    def execute(statement, parameters):
+        assert statement == "SELECT 1 FROM pg_database WHERE datname=%s"
+        assert parameters == ("up_recovered_20261214",)
+        return SimpleNamespace(fetchone=lambda: (1,))
+
+    database = SimpleNamespace(execute=execute)
     monkeypatch.setattr(local, "ROOT", tmp_path)
     monkeypatch.setattr(local, "STATE", tmp_path)
     monkeypatch.setattr(local, "PID", pid_file)
     monkeypatch.setattr(local, "bootstrap", lambda: None)
+    monkeypatch.setattr(local, "database_name", lambda: "up_recovered_20261214")
     monkeypatch.setattr(local, "pg_running", lambda: True)
     monkeypatch.setattr(local, "connect", lambda db: nullcontext(database))
     monkeypatch.setattr(local, "environment", dict)
     monkeypatch.setattr(local, "run", run)
     monkeypatch.setattr(local, "occupied", lambda port: not stopped())
     monkeypatch.setattr(local, "ready", lambda: True)
-    monkeypatch.setattr(local, "os", SimpleNamespace(kill=signal_process))
+    monkeypatch.setattr(local, "os", SimpleNamespace(kill=signal_process, environ={}))
     monkeypatch.setattr(local, "time", SimpleNamespace(sleep=lambda delay: None))
     monkeypatch.setattr(
         local,
@@ -118,3 +122,30 @@ def test_local_start_replaces_only_an_owned_api(tmp_path, monkeypatch, scenario)
         assert actions == ([] if scenario == "unrelated" else ["stop"])
         if scenario == "stuck":
             assert pid_file.read_text() == "123"
+
+
+@pytest.mark.parametrize(
+    "name", ["postgres", "up_bad-name", "up_x;DROP", "up_" + "x" * 64]
+)
+def test_recovery_database_selection_rejects_unsafe_or_unrelated_names(
+    tmp_path, monkeypatch, name
+):
+    monkeypatch.setattr(local, "CONFIG", tmp_path / "missing.json")
+    monkeypatch.setenv("UP_DEMO_DATABASE", name)
+    with pytest.raises(ValueError, match=r"up_\*"):
+        local.database_name()
+
+
+def test_recovered_database_can_be_selected_persistently_without_overwriting_source(
+    tmp_path, monkeypatch
+):
+    import json
+
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"database": "up_recovered_20261214"}))
+    monkeypatch.setattr(local, "CONFIG", config)
+    monkeypatch.delenv("UP_DEMO_DATABASE", raising=False)
+    assert local.database_name() == "up_recovered_20261214"
+    monkeypatch.setenv("UP_DEMO_DATABASE", "up_week13_demo")
+    assert local.database_name() == "up_week13_demo"
+    assert json.loads(config.read_text())["database"] == "up_recovered_20261214"

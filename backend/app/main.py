@@ -1,5 +1,4 @@
 import json
-import logging
 import os
 import time
 from collections import defaultdict, deque
@@ -20,6 +19,7 @@ from starlette.exceptions import HTTPException
 
 from . import fitness, identity, nutrition, planner, plans, rescue, reusable, timeline
 from .common import Problem, RequestBodyLimit, problem_response
+from .observability import request_log, request_route, response_headers
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -43,10 +43,26 @@ def create_app(database_url=None, jwt_secret=None):
     buckets = defaultdict(deque)
     bucket_lock = Lock()
 
+    app.add_middleware(RequestBodyLimit)
+
     @app.middleware("http")
     async def request_metadata(request, call_next):
         start = time.monotonic()
         request_id = str(uuid4())
+        request.state.up_request_id = request_id
+
+        def complete(response):
+            # Use route templates; unknown paths and query strings can contain secrets.
+            label = request_route(request, limited)
+            request_log(
+                request.method,
+                label,
+                response.status_code,
+                (time.monotonic() - start) * 1000,
+                request_id,
+            )
+            return response_headers(response, request.url.path, request_id)
+
         limited = request.method == "POST" and request.url.path in {
             "/api/v1/auth/login",
             "/api/v1/auth/register",
@@ -67,24 +83,19 @@ def create_app(database_url=None, jwt_secret=None):
                     429, "Vui lòng thử lại sau một phút.", request.url.path
                 )
                 result.headers["Retry-After"] = "60"
-                result.headers["X-Request-ID"] = request_id
-                return result
-        response = await call_next(request)
-        response.headers["X-Request-ID"] = request_id
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        if request.url.path.startswith("/api/v1/"):
-            response.headers["Cache-Control"] = "private, no-store"
-        logging.getLogger("up.requests").info(
-            "%s %s %s %.1fms %s",
-            request.method,
-            request.url.path,
-            response.status_code,
-            (time.monotonic() - start) * 1000,
-            request_id,
-        )
-        return response
-
-    app.add_middleware(RequestBodyLimit)
+                return complete(result)
+        try:
+            response = await call_next(request)
+        except Exception:
+            request_log(
+                request.method,
+                request_route(request),
+                500,
+                (time.monotonic() - start) * 1000,
+                request_id,
+            )
+            raise
+        return complete(response)
 
     @app.exception_handler(Problem)
     def problem(request: Request, error: Problem):
@@ -111,7 +122,14 @@ def create_app(database_url=None, jwt_secret=None):
 
     @app.exception_handler(Exception)
     def internal_error(request: Request, error: Exception):
-        return problem_response(500, "Không thể hoàn tất yêu cầu.", request.url.path)
+        response = problem_response(
+            500, "Không thể hoàn tất yêu cầu.", request.url.path
+        )
+        return response_headers(
+            response,
+            request.url.path,
+            getattr(request.state, "up_request_id", str(uuid4())),
+        )
 
     @app.exception_handler(HTTPException)
     def http_error(request: Request, error: HTTPException):

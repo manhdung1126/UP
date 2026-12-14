@@ -42,6 +42,10 @@ def local_environment(database="up_core_test"):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--local-demo", action="store_true")
+    parser.add_argument("--coverage", action="store_true")
+    parser.add_argument(
+        "--coverage-dir", type=Path, default=ROOT / ".local-demo/coverage"
+    )
     args, pytest_args = parser.parse_known_args()
     os.nice(10)
     env = local_environment() if args.local_demo else dict(os.environ)
@@ -55,11 +59,46 @@ def main():
         raise RuntimeError(
             "Set UP_TEST_DATABASE_URL to a dedicated PostgreSQL *_test DB."
         )
-    return subprocess.call(
-        [sys.executable, "-m", "pytest", *(pytest_args or ["backend/tests", "-q"])],
-        cwd=ROOT,
-        env=env,
-    )
+    command = [
+        sys.executable,
+        "-m",
+        "pytest",
+        *(pytest_args or ["backend/tests", "-q"]),
+    ]
+    if args.coverage:
+        args.coverage_dir.mkdir(parents=True, exist_ok=True)
+        env["COVERAGE_FILE"] = str(args.coverage_dir.resolve() / ".coverage")
+        command = [
+            sys.executable,
+            "-m",
+            "coverage",
+            "run",
+            "--rcfile=backend/coverage.ini",
+            "-m",
+            "pytest",
+            *(pytest_args or ["backend/tests", "-q"]),
+        ]
+    result = subprocess.call(command, cwd=ROOT, env=env)
+    if not args.coverage:
+        return result
+    for output in [
+        ["json", "-o", str(args.coverage_dir.resolve() / "coverage.json")],
+        ["xml", "-o", str(args.coverage_dir.resolve() / "coverage.xml")],
+        ["report"],
+    ]:
+        status = subprocess.call(
+            [
+                sys.executable,
+                "-m",
+                "coverage",
+                *output,
+                "--rcfile=backend/coverage.ini",
+            ],
+            cwd=ROOT,
+            env=env,
+        )
+        result = result or status
+    return result
 
 
 if __name__ == "__main__":
