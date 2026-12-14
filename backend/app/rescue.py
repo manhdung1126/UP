@@ -3,7 +3,7 @@
 import hashlib
 import json
 from copy import deepcopy
-from datetime import datetime, time, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID, uuid4
@@ -22,6 +22,7 @@ from .common import (
     bump_context,
     check_version,
     etag,
+    local_day_bounds,
     lock_context,
     owned,
     touch,
@@ -192,11 +193,7 @@ def state_of(data):
 
 def read_snapshot(db, user, body, stamp):
     zone = ZoneInfo(user.timezone)
-    end = aware(
-        datetime.combine(
-            stamp.astimezone(zone).date() + timedelta(days=2), time.min, zone
-        )
-    )
+    _, end = local_day_bounds(user.timezone, stamp.astimezone(zone).date(), days=2)
     context = lock_context(db, user.id)
     blocks = schedules(db, user.id, stamp, end)
     data = {}
@@ -255,12 +252,9 @@ def read_snapshot(db, user, body, stamp):
     for key, row in data.items():
         at = datetime.fromisoformat(row["startAt"])
         day = at.astimezone(zone).date()
-        left = max(stamp, aware(datetime.combine(day, time.min, zone)))
-        right = (
-            end
-            if body.allow_next_day
-            else aware(datetime.combine(day + timedelta(days=1), time.min, zone))
-        )
+        day_start, day_end = local_day_bounds(user.timezone, day)
+        left = max(stamp, day_start)
+        right = end if body.allow_next_day else day_end
         if row["kind"] == "workout":
             variants = fitness.rescue_variants(
                 row, body.allow_short_workout, body.allow_skip_workout

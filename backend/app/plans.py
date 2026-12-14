@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Header, Response
 from pydantic import AwareDatetime, Field, field_validator, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from . import fitness, nutrition, planner
 from .catalog import cofid_id
@@ -21,9 +21,10 @@ from .common import (
     bump_context,
     check_version,
     etag,
+    local_day_bounds,
     lock_context,
     owned,
-    page_query,
+    paginate,
     touch,
 )
 from .identity import Current
@@ -531,10 +532,7 @@ def weekly_items(db, user, body):
     # accept still performs strict validation of the complete selected subset.
     from .repair import Activity, Variant, slot
 
-    begin = aware(datetime.combine(body.week_start, time.min, zone))
-    finish = aware(
-        datetime.combine(body.week_start + timedelta(days=7), time.min, zone)
-    )
+    begin, finish = local_day_bounds(user.timezone, body.week_start, days=7)
     busy = (
         planner.planning_context(db, user.id, begin, finish)["busyWindows"]
         + fitness.planning_windows(db, user.id, begin, finish)
@@ -565,9 +563,7 @@ def weekly_items(db, user, body):
 
 def export_context(db, user, body, revision, profile, resolved_goals):
     """Export only allowlisted numeric/time context; private free text stays in UP."""
-    zone = ZoneInfo(user.timezone)
-    start = aware(datetime.combine(body.week_start, time.min, zone))
-    end = aware(datetime.combine(body.week_start + timedelta(days=7), time.min, zone))
+    start, end = local_day_bounds(user.timezone, body.week_start, days=7)
     planner_context = planner.planning_context(db, user.id, start, end)
     busy = (
         planner_context["busyWindows"]
@@ -706,6 +702,19 @@ def create_plan(body: PlanCreate, db: DB, user: Current, response: Response):
     return plan_output(plan, plan_items(db, plan.id))
 
 
+def plan_summary(plan):
+    return {
+        "id": plan.id,
+        "weekStart": plan.week_start,
+        "status": plan.status,
+        "source": plan.source,
+        "focus": plan.goals["focus"],
+        "version": plan.version,
+        "createdAt": plan.created_at,
+        "updatedAt": plan.updated_at,
+    }
+
+
 @router.get("/week-plans", response_model=PlanList)
 def list_plans(
     db: DB,
@@ -717,34 +726,17 @@ def list_plans(
     ]
     | None = None,
 ):
-    page, size = page_query(page, size)
     query = select(WeekPlan).where(WeekPlan.user_id == user.id)
     if status:
         query = query.where(WeekPlan.status == status)
-    total = db.scalar(select(func.count()).select_from(query.subquery()))
-    rows = db.scalars(
-        query.order_by(WeekPlan.updated_at.desc(), WeekPlan.id)
-        .offset((page - 1) * size)
-        .limit(size)
+    return paginate(
+        db,
+        query,
+        page,
+        size,
+        (WeekPlan.updated_at.desc(), WeekPlan.id),
+        plan_summary,
     )
-    return {
-        "items": [
-            {
-                "id": p.id,
-                "weekStart": p.week_start,
-                "status": p.status,
-                "source": p.source,
-                "focus": p.goals["focus"],
-                "version": p.version,
-                "createdAt": p.created_at,
-                "updatedAt": p.updated_at,
-            }
-            for p in rows
-        ],
-        "page": page,
-        "size": size,
-        "total": total,
-    }
 
 
 @router.get("/week-plans/{id}", response_model=PlanOut)
@@ -786,8 +778,7 @@ def validate_study_limit(items, zone, max_hours):
 def validate_items(db, user, plan, items, *, accepted=()):
     """Validate a whole selection before any domain write, under context lock."""
     zone = ZoneInfo(user.timezone)
-    start = aware(datetime.combine(plan.week_start, time.min, zone))
-    end = aware(datetime.combine(plan.week_start + timedelta(days=7), time.min, zone))
+    start, end = local_day_bounds(user.timezone, plan.week_start, days=7)
     windows = planner.planning_context(db, user.id, start, end)["busyWindows"]
     windows += fitness.planning_windows(db, user.id, start, end)
     windows += nutrition.planning_windows(db, user.id, start, end)

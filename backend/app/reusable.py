@@ -1,10 +1,9 @@
 """Reusable user-owned inputs. Scheduling creates plans, never performed results."""
 
 from copy import deepcopy
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Header, Query, Response
 from pydantic import AwareDatetime, Field, field_validator, model_validator
@@ -16,13 +15,13 @@ from .common import (
     DB,
     APIModel,
     Problem,
-    aware,
     bump_context,
     check_version,
     etag,
+    local_day_bounds,
     lock_context,
     owned,
-    page_query,
+    paginate,
     touch,
 )
 from .identity import Current
@@ -206,20 +205,8 @@ def template_content(db, user_id, body):
 
 
 def list_records(db, user, model, page, size, output):
-    page, size = page_query(page, size)
     query = select(model).where(model.user_id == user.id, model.deleted_at.is_(None))
-    total = db.scalar(select(func.count()).select_from(query.subquery()))
-    rows = db.scalars(
-        query.order_by(model.updated_at.desc(), model.id)
-        .offset((page - 1) * size)
-        .limit(size)
-    )
-    return {
-        "items": [output(r) for r in rows],
-        "page": page,
-        "size": size,
-        "total": total,
-    }
+    return paginate(db, query, page, size, (model.updated_at.desc(), model.id), output)
 
 
 @router.post("/foods", response_model=nutrition.FoodOut, status_code=201)
@@ -234,9 +221,7 @@ def create_food(body: FoodInput, db: DB, user: Current, response: Response):
 
 @router.get("/nutrition-summary", response_model=DaySummary)
 def daily_summary(db: DB, user: Current, local_date: date = Query(alias="date")):
-    zone = ZoneInfo(user.timezone)
-    start = aware(datetime.combine(local_date, time.min, zone))
-    end = aware(datetime.combine(local_date + timedelta(days=1), time.min, zone))
+    start, end = local_day_bounds(user.timezone, local_date)
     totals = db.execute(
         select(
             func.count(func.distinct(MealLog.id)),

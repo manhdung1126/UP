@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from app.models import Food, MealLog, NutritionProfile, PlannedMeal, PlanningContext
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 
 CHICKEN = "1a2b3c4d-1111-4a2b-8c3d-000000000101"
 RICE = "1a2b3c4d-1111-4a2b-8c3d-000000000102"
@@ -317,3 +317,64 @@ def test_private_nutrition_and_week_plan_references_are_owner_scoped(client, aut
     assert client.get("/api/v1/meal-logs", headers=other).json()["total"] == 0
     assert client.get("/api/v1/meal-logs").status_code == 401
     assert client.get("/api/v1/foods").status_code == 401
+
+
+def test_meal_list_avoids_n_plus_one_and_paginates_parents(client, auth):
+    created_ids = []
+    for hour in range(1, 6):
+        created = client.post(
+            "/api/v1/meal-logs",
+            headers=auth,
+            json=meal(
+                [{"foodId": CHICKEN, "servings": 1}, {"foodId": RICE, "servings": 1.5}],
+                loggedAt=f"2026-12-07T0{hour}:00:00Z",
+            ),
+        )
+        assert created.status_code == 201
+        created_ids.append(created.json()["id"])
+
+    statements = []
+
+    def count_sql(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(client.app.state.engine, "before_cursor_execute", count_sql)
+    try:
+        listed = client.get("/api/v1/meal-logs?page=1&size=2", headers=auth)
+        assert listed.status_code == 200
+        assert len(statements) <= 4
+        assert sum("meal_log_items" in s for s in statements) == 1
+        body = listed.json()
+        assert body["total"] == 5
+        assert len(body["items"]) == 2
+        assert [entry["id"] for entry in body["items"]] == [
+            created_ids[-1],
+            created_ids[-2],
+        ]
+        assert all(len(entry["items"]) == 2 for entry in body["items"])
+        assert [item["foodId"] for item in body["items"][0]["items"]] == [CHICKEN, RICE]
+        assert body["items"][0]["totalCaloriesKcal"] == 458
+
+        statements.clear()
+        listed_all = client.get("/api/v1/meal-logs?page=1&size=5", headers=auth)
+        assert listed_all.status_code == 200
+        assert len(statements) <= 4
+        assert sum("meal_log_items" in s for s in statements) == 1
+        all_body = listed_all.json()
+        assert len(all_body["items"]) == 5
+
+        statements.clear()
+        detail = client.get(f"/api/v1/meal-logs/{created_ids[0]}", headers=auth)
+        assert detail.status_code == 200
+        assert len(statements) <= 3
+        assert sum("meal_log_items" in s for s in statements) == 1
+        assert [item["foodId"] for item in detail.json()["items"]] == [CHICKEN, RICE]
+
+        statements.clear()
+        empty = client.get("/api/v1/meal-logs?date=2026-12-08", headers=auth)
+        assert empty.status_code == 200
+        assert len(statements) <= 4
+        assert empty.json()["items"] == []
+        assert empty.json()["total"] == 0
+    finally:
+        event.remove(client.app.state.engine, "before_cursor_execute", count_sql)

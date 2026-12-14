@@ -22,6 +22,7 @@ from .common import (
     lock_context,
     owned,
     page_query,
+    page_slice,
     touch,
 )
 from .identity import Current
@@ -371,7 +372,6 @@ def list_sessions(
     from_: AwareDatetime | None = Query(None, alias="from"),
     to: AwareDatetime | None = None,
 ):
-    page, size = page_query(page, size)
     if from_ and to and from_ >= to:
         raise Problem(422, "from phải trước to.")
     query = select(WorkoutSession).where(WorkoutSession.user_id == user.id)
@@ -380,11 +380,8 @@ def list_sessions(
         query = query.where(timestamp >= from_)
     if to:
         query = query.where(timestamp < to)
-    total = db.scalar(select(func.count()).select_from(query.subquery()))
-    parents = (
-        query.order_by(*session_order(WorkoutSession, sort))
-        .offset((page - 1) * size)
-        .limit(size)
+    parents, page, size, total = page_slice(
+        db, query, page, size, session_order(WorkoutSession, sort)
     )
     return {
         "items": [

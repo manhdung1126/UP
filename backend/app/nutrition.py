@@ -1,14 +1,15 @@
 from copy import deepcopy
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from itertools import groupby
 from typing import Literal
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Header, Query, Request, Response
 from pydantic import AwareDatetime, Field
-from sqlalchemy import cast, func, select
+from sqlalchemy import cast, select
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import aliased
 
 from .changes import record_change, snapshot
 from .common import (
@@ -19,9 +20,11 @@ from .common import (
     bump_context,
     check_version,
     etag,
+    local_day_bounds,
     lock_context,
     owned,
-    page_query,
+    page_slice,
+    paginate,
     touch,
 )
 from .identity import Current
@@ -340,12 +343,15 @@ def nutrition_targets(profile):
     )
 
 
-def meal_output(db, meal):
-    items = db.scalars(
+def meal_items(db, meal_id):
+    return db.scalars(
         select(MealLogItem)
-        .where(MealLogItem.meal_log_id == meal.id)
+        .where(MealLogItem.meal_log_id == meal_id)
         .order_by(MealLogItem.created_at, MealLogItem.id)
     ).all()
+
+
+def meal_result(meal, items):
     return MealOut(
         id=meal.id,
         meal_type=meal.meal_type,
@@ -379,6 +385,25 @@ def meal_output(db, meal):
     )
 
 
+def meal_order(meal, sort):
+    column = meal.logged_at if sort.lstrip("-") == "loggedAt" else meal.created_at
+    return (column.desc() if sort.startswith("-") else column.asc(), meal.id)
+
+
+def read_meals(db, parents, sort):
+    # Limit the parent rows first, then load their items in the same snapshot.
+    meal = aliased(MealLog, parents.subquery())
+    rows = db.execute(
+        select(meal, MealLogItem)
+        .outerjoin(MealLogItem, MealLogItem.meal_log_id == meal.id)
+        .order_by(*meal_order(meal, sort), MealLogItem.created_at, MealLogItem.id)
+    )
+    return [
+        (parent, [item for _, item in group if item is not None])
+        for parent, group in groupby(rows, key=lambda row: row[0])
+    ]
+
+
 @router.get("/foods", response_model=FoodList)
 def list_foods(
     db: DB,
@@ -391,7 +416,6 @@ def list_foods(
         None, alias="excludeAllergen", min_length=1, max_length=100
     ),
 ):
-    page, size = page_query(page, size)
     query = select(Food).where(available_foods(user.id))
     if q:
         query = query.where(Food.name.ilike(f"%{q}%"))
@@ -401,12 +425,8 @@ def list_foods(
             Food.allergen_data_known.is_(True),
             ~cast(Food.allergens, JSONB).contains([exclude_allergen.strip().lower()]),
         )
-    total = db.scalar(select(func.count()).select_from(query.subquery()))
     order = Food.name.desc() if sort.startswith("-") else Food.name.asc()
-    foods = db.scalars(
-        query.order_by(order, Food.id).offset((page - 1) * size).limit(size)
-    ).all()
-    return FoodList(items=foods, page=page, size=size, total=total)
+    return paginate(db, query, page, size, (order, Food.id))
 
 
 @router.get("/meal-logs", response_model=MealList)
@@ -419,28 +439,24 @@ def list_meals(
     local_date: date | None = Query(None, alias="date"),
     meal_type: MealType | None = Query(None, alias="mealType"),
 ):
-    page, size = page_query(page, size)
     query = select(MealLog).where(
         MealLog.user_id == user.id, MealLog.deleted_at.is_(None)
     )
     if local_date:
-        zone = ZoneInfo(user.timezone)
-        start = datetime.combine(local_date, time.min, zone)
-        end = datetime.combine(local_date + timedelta(days=1), time.min, zone)
-        query = query.where(
-            MealLog.logged_at >= start.astimezone(UTC),
-            MealLog.logged_at < end.astimezone(UTC),
-        )
+        start, end = local_day_bounds(user.timezone, local_date)
+        query = query.where(MealLog.logged_at >= start, MealLog.logged_at < end)
     if meal_type:
         query = query.where(MealLog.meal_type == meal_type)
-    total = db.scalar(select(func.count()).select_from(query.subquery()))
-    column = MealLog.logged_at if sort.lstrip("-") == "loggedAt" else MealLog.created_at
-    query = query.order_by(
-        column.desc() if sort.startswith("-") else column.asc(), MealLog.id
+    parents, page, size, total = page_slice(
+        db, query, page, size, meal_order(MealLog, sort)
     )
-    meals = db.scalars(query.offset((page - 1) * size).limit(size)).all()
     return MealList(
-        items=[meal_output(db, m) for m in meals], page=page, size=size, total=total
+        items=[
+            meal_result(meal, items) for meal, items in read_meals(db, parents, sort)
+        ],
+        page=page,
+        size=size,
+        total=total,
     )
 
 
@@ -494,14 +510,20 @@ def create_meal(body: MealCreate, db: DB, user: Current, response: Response):
     db.flush()
     response.headers["Location"] = f"/api/v1/meal-logs/{meal.id}"
     etag(response, meal)
-    return meal_output(db, meal)
+    return meal_result(meal, meal_items(db, meal.id))
 
 
 @router.get("/meal-logs/{id}", response_model=MealOut)
 def get_meal(id: UUID, db: DB, user: Current, response: Response):
-    meal = active_meal(db, id, user.id)
+    parents = select(MealLog).where(
+        MealLog.id == id, MealLog.user_id == user.id, MealLog.deleted_at.is_(None)
+    )
+    meals = read_meals(db, parents, "createdAt")
+    if not meals:
+        raise Problem(404, "Không tìm thấy nhật ký bữa ăn.")
+    meal, items = meals[0]
     etag(response, meal)
-    return meal_output(db, meal)
+    return meal_result(meal, items)
 
 
 def active_meal(db, resource_id, user_id, lock=False):
@@ -602,7 +624,7 @@ def correct_meal(
     db.flush()
     record_change(db, user.id, "meal-log", meal, before, meal_snapshot(db, meal))
     etag(response, meal)
-    return meal_output(db, meal)
+    return meal_result(meal, meal_items(db, meal.id))
 
 
 @router.delete(

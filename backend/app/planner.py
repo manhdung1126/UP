@@ -1,7 +1,6 @@
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import AwareDatetime, Field, model_validator
@@ -16,9 +15,10 @@ from .common import (
     bump_context,
     check_version,
     etag,
+    local_day_bounds,
     lock_context,
     owned,
-    page_query,
+    paginate,
     touch,
 )
 from .identity import Current
@@ -240,7 +240,6 @@ def list_tasks(
     due_from: AwareDatetime | None = Query(None, alias="dueFrom"),
     due_to: AwareDatetime | None = Query(None, alias="dueTo"),
 ):
-    page, size = page_query(page, size)
     if due_from and due_to and due_from > due_to:
         raise Problem(422, "dueFrom phải trước hoặc bằng dueTo.")
     query = select(Task).where(Task.user_id == user.id, Task.deleted_at.is_(None))
@@ -250,19 +249,16 @@ def list_tasks(
         query = query.where(Task.due_at >= due_from)
     if due_to:
         query = query.where(Task.due_at <= due_to)
-    total = db.scalar(select(func.count()).select_from(query.subquery()))
     column = {"createdAt": Task.created_at, "dueAt": Task.due_at, "title": Task.title}[
         sort.lstrip("-")
     ]
-    query = query.order_by(
-        column.desc() if sort.startswith("-") else column.asc(), Task.id
+    return paginate(
+        db,
+        query,
+        page,
+        size,
+        (column.desc() if sort.startswith("-") else column.asc(), Task.id),
     )
-    return {
-        "items": db.scalars(query.offset((page - 1) * size).limit(size)).all(),
-        "page": page,
-        "size": size,
-        "total": total,
-    }
 
 
 @router.post("/tasks", response_model=TaskOut, status_code=201)
@@ -373,33 +369,28 @@ def list_events(
         "startAt", "-startAt", "createdAt", "-createdAt", "title", "-title"
     ] = "startAt",
 ):
-    page, size = page_query(page, size)
     if from_ and to and from_ >= to:
         raise Problem(422, "from phải trước to.")
     query = select(Event).where(Event.user_id == user.id, Event.deleted_at.is_(None))
     if local_date:
-        zone = ZoneInfo(user.timezone)
-        day_start = datetime.combine(local_date, time.min, zone).astimezone(UTC)
-        day_end = datetime.combine(
-            local_date + timedelta(days=1), time.min, zone
-        ).astimezone(UTC)
+        day_start, day_end = local_day_bounds(user.timezone, local_date)
         query = query.where(Event.end_at > day_start, Event.start_at < day_end)
     if from_:
         query = query.where(Event.end_at > from_)
     if to:
         query = query.where(Event.start_at < to)
-    total = db.scalar(select(func.count()).select_from(query.subquery()))
     column = {
         "startAt": Event.start_at,
         "createdAt": Event.created_at,
         "title": Event.title,
     }[sort.lstrip("-")]
-    items = db.scalars(
-        query.order_by(column.desc() if sort.startswith("-") else column, Event.id)
-        .offset((page - 1) * size)
-        .limit(size)
-    ).all()
-    return {"items": items, "page": page, "size": size, "total": total}
+    return paginate(
+        db,
+        query,
+        page,
+        size,
+        (column.desc() if sort.startswith("-") else column, Event.id),
+    )
 
 
 @router.post("/events", response_model=EventOut, status_code=201)

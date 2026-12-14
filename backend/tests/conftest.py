@@ -1,13 +1,16 @@
 import os
 import secrets
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from app.main import create_app
 from app.models import Base
 from app.seed import seed
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import MetaData, create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
@@ -15,12 +18,25 @@ from sqlalchemy.orm import Session
 @pytest.fixture(scope="session")
 def engine():
     url = os.environ.get("UP_TEST_DATABASE_URL", "")
-    if not url or not make_url(url).database.endswith("_test"):
+    if not url or not (make_url(url).database or "").endswith("_test"):
         pytest.exit(
             "UP_TEST_DATABASE_URL must explicitly name a dedicated *_test database."
         )
     engine = create_engine(url, pool_pre_ping=True)
-    Base.metadata.create_all(engine)
+    with engine.begin() as connection:
+        metadata = MetaData()
+        metadata.reflect(bind=connection)
+        metadata.drop_all(connection)
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    previous_url = os.environ.get("UP_DATABASE_URL")
+    os.environ["UP_DATABASE_URL"] = url
+    try:
+        command.upgrade(config, "head")
+    finally:
+        if previous_url is None:
+            os.environ.pop("UP_DATABASE_URL", None)
+        else:
+            os.environ["UP_DATABASE_URL"] = previous_url
     yield engine
     engine.dispose()
 
