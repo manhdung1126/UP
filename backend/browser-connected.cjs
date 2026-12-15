@@ -22,10 +22,16 @@ let browser;
     assert.ok(r.ok(), `${method} ${uri}: ${r.status()} ${await r.text()}`);
     return {data: r.status() === 204 ? null : await r.json(), etag: r.headers().etag};
   };
-  const reveal = async locator => locator.evaluate(el => { for (let parent = el.parentElement; parent; parent = parent.parentElement) if (parent.tagName === 'DETAILS') parent.open = true; });
+  const reveal = async locator => locator.evaluate(el => {
+    const subpanel = el.closest('[data-subpanel]');
+    if (subpanel) document.querySelector(`[data-subtab="${subpanel.dataset.subpanel}"]`)?.click();
+    if (el.closest('#plan-manual-fields')) document.getElementById('wp-mode-template')?.click();
+    if (el.closest('#weekplan-ai-panel')) document.getElementById('wp-mode-ai')?.click();
+    for (let parent = el.parentElement; parent; parent = parent.parentElement) if (parent.tagName === 'DETAILS') parent.open = true;
+  });
   const fill = async (id, fields) => { for (const [key, value] of Object.entries(fields)) { const field = page.locator(`#${id} [name=${key}]`); await reveal(field); await field.fill(String(value)); } };
   const text = async (id, value) => { await page.locator(`#${id}`).filter({hasText: value}).waitFor(); };
-  const submit = async id => { await page.locator(`#${id} button[type=submit]`).click(); };
+  const submit = async id => { const btn = page.locator(`#${id} button[type=submit]`); await reveal(btn); await btn.click(); };
   const open = async name => { await page.locator(`[data-page=${name}]`).click(); };
   const capture = async (method, endpoint, action) => {
     const pending = page.waitForResponse(r => r.request().method() === method && new URL(r.url()).pathname === '/api/v1/' + endpoint);
@@ -93,7 +99,9 @@ let browser;
   await page.locator(`#weekly-routine option[value="${routine.id}"]`).waitFor({state: 'attached'});
   const future = new Date(day + 'T12:00:00Z'); future.setUTCDate(future.getUTCDate() + 14); future.setUTCDate(future.getUTCDate() + (8 - future.getUTCDay()) % 7);
   await fill('plan-form', {weekStart: future.toISOString().slice(0, 10), focus: 'Tuần thực tế UI'});
+  await reveal(page.locator('#weekly-routine'));
   await page.locator('#weekly-routine').selectOption(routine.id);
+  await reveal(page.locator('#weekly-templates'));
   await page.locator('#weekly-templates').selectOption([lunch.id]);
   const plan = await capture('POST', 'week-plans', () => submit('plan-form'));
   assert.equal(plan.items.length, 17); assert.equal(new Set(plan.items.map(i => i.dayDate)).size, 7);
@@ -112,7 +120,7 @@ let browser;
   const event = await request('POST', '/api/v1/events', {title: 'Lịch cố định UI', startAt: local(17) + ':00+07:00', endAt: local(18, '30') + ':00+07:00'});
   await open('planner');
   assert.equal(await page.locator('#rescue-panel').getAttribute('open'), null);
-  await page.locator('#rescue-panel > summary').click();
+  await page.locator('[data-subtab="planner-rescue"]').click();
   const pick = async () => {
     await page.locator(`#rescue-activities input[value="workout:${workout.id}"]`).check();
     await page.locator(`#rescue-activities input[value="meal:${meal.id}"]`).check();
