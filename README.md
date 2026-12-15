@@ -74,6 +74,11 @@ Dùng từ 4G/5G hoặc Wi-Fi khác cần triển khai backend và PostgreSQL l�
 có HTTPS. Push code lên GitHub chỉ lưu mã nguồn; GitHub Pages không chạy được
 backend FastAPI/PostgreSQL của app này. API key vẫn đặt ở máy chủ.
 
+Giao diện điện thoại giữ các nút tạo/xác nhận lịch ở cuối màn hình. Ngày nằm
+trên một hàng; timeline cuộn riêng và mở tại hoạt động đang chọn. Chạm hoạt
+động để mở chi tiết hoặc chỉnh sửa trong bảng nổi. Thiết lập nâng cao được thu
+gọn; kcal và macro hiển thị ngắn gọn.
+
 ## Chạy native trên Mac Intel
 
 Trong Finder mở `backend/demo`, nhấp đúp `01-start.command`, đợi `SẴN SÀNG`. Swagger để bấm thử API tại `http://127.0.0.1:8000/docs`. `03-database.command` mở giao diện bảng PostgreSQL tại `http://127.0.0.1:8081/`: chọn `workout_sessions` và `workout_sets`, đối chiếu ID với API. `04-stop.command` dừng dịch vụ và giữ dữ liệu.

@@ -14,10 +14,10 @@
       rel="icon"
     />
     <title>UP — Một nhịp sống chủ động</title>
-    <link href="/styles.css?v=ux-20261215.2" rel="stylesheet" />
-    <script defer="" src="/weekplan-timeline.js?v=ux-20261215.2"></script>
-    <script defer="" src="/app.js?v=ux-20261215.2"></script>
-    <script defer="" src="/experience.js?v=ux-20261215.2"></script>
+    <link href="/styles.css?v=ux-20261215.3-mobile" rel="stylesheet" />
+    <script defer="" src="/weekplan-timeline.js?v=ux-20261215.3-mobile"></script>
+    <script defer="" src="/app.js?v=ux-20261215.3-mobile"></script>
+    <script defer="" src="/experience.js?v=ux-20261215.3-mobile"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Đến nội dung chính</a>
@@ -1204,17 +1204,21 @@
                       >
                         <button
                           id="wp-mode-ai"
+                          aria-label="Tạo bằng AI"
                           type="button"
                           aria-pressed="true"
                         >
-                          Tạo bằng AI
+                          <span class="wide-copy">Tạo bằng AI</span
+                          ><span class="phone-copy">AI</span>
                         </button>
                         <button
                           id="wp-mode-template"
+                          aria-label="Tạo từ mẫu"
                           type="button"
                           aria-pressed="false"
                         >
-                          Tạo từ mẫu
+                          <span class="wide-copy">Tạo từ mẫu</span
+                          ><span class="phone-copy">Từ mẫu</span>
                         </button>
                       </div>
                       <label
@@ -1225,7 +1229,7 @@
                       /></label>
                     </div>
                     <details class="form-options" id="plan-options">
-                      <summary>Thiết lập tuần &amp; mẫu dự phòng</summary>
+                      <summary>Thiết lập tuần</summary>
                       <div class="form-options-content">
                         <div class="form-row">
                           <label
@@ -1308,7 +1312,7 @@
                           rows="4"
                           maxlength="1000"
                           required
-                          placeholder="Tập gym 3 buổi lúc 18h, học SOA 3 buổi sáng. Tránh tối thứ Ba, nghỉ Chủ nhật."
+                          placeholder="Ví dụ: Gym 3 buổi lúc 18h, nghỉ Chủ nhật."
                         ></textarea>
                       </label>
                       <div class="prompt-chips" aria-label="Gợi ý yêu cầu">

@@ -3172,6 +3172,11 @@
             run("weekplan-message", click.currentTarget, async () => {
               await readPlan(plan.id);
               activateSubTab("weekplan-create");
+              if (matchMedia("(max-width: 760px)").matches) {
+                window.scrollTo({ top: 0, behavior: "instant" });
+                requestAnimationFrame(() => fitPlanTimeline(true));
+                return;
+              }
               $("plan-detail").scrollIntoView({
                 block: "start",
                 behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -3237,6 +3242,7 @@
     )
       $("ai-source").value = selectedSource;
     const selected = activeAIProvider();
+    $("ai-plan-form").dataset.provider = selected || "";
     aiSelectedSource = selected;
     $("ai-oauth-bar").hidden = !data.enabled;
     $("ai-model-wrap").hidden = selected === "automatic";
@@ -3492,7 +3498,10 @@
   formAction("read-plan-form", "weekplan-message", async (form) => {
     await readPlan(value(form, "id"));
     activateSubTab("weekplan-create");
-    $("plan-detail").scrollIntoView({ block: "start" });
+    if (matchMedia("(max-width: 760px)").matches) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      requestAnimationFrame(() => fitPlanTimeline(true));
+    } else $("plan-detail").scrollIntoView({ block: "start" });
   });
   async function readPlan(id) {
     const editor = document.querySelector(".draft-editor");
@@ -3558,7 +3567,45 @@
         el.setAttribute("aria-current", "step");
       else el.removeAttribute("aria-current");
     });
+    if (step === "review") requestAnimationFrame(() => fitPlanTimeline(true));
   }
+  function fitPlanTimeline(focusSelection = false) {
+    const viewport = document.querySelector(".wp-time-viewport");
+    if (!matchMedia("(max-width: 760px)").matches) {
+      viewport?.style.removeProperty("height");
+      return;
+    }
+    if (!viewport || viewport.hidden || !viewport.getClientRects().length)
+      return;
+    const footer = document.querySelector(".wp-review-footer:has(#wp-confirm)");
+    const navHeight = document
+      .querySelector(".side-nav")
+      .getBoundingClientRect().height;
+    const available =
+      innerHeight -
+      navHeight -
+      (footer?.getBoundingClientRect().height || 0) -
+      viewport.getBoundingClientRect().top -
+      12;
+    viewport.style.height = `${Math.max(140, Math.min(360, available))}px`;
+    if (focusSelection) {
+      const selected = viewport.querySelector('[aria-pressed="true"]');
+      if (selected)
+        viewport.scrollTop = Math.max(
+          0,
+          selected.offsetTop - viewport.clientHeight / 3 + 12,
+        );
+    }
+  }
+  window.addEventListener("resize", () =>
+    requestAnimationFrame(() => fitPlanTimeline()),
+  );
+  matchMedia("(max-width: 760px)").addEventListener("change", (event) => {
+    const list = document.querySelector(".wp-day-activities");
+    if (list) list.open = !event.matches;
+    if (!event.matches)
+      document.querySelector(".wp-detail-sheet[open]")?.close();
+  });
   function leavePlanReview() {
     const editor = document.querySelector(".draft-editor");
     if (editor && !discardForm(editor.id)) return;
@@ -3591,8 +3638,14 @@
     const canAccept = ["draft", "partially_accepted"].includes(plan.status);
     const remaining = plan.items.filter((item) => !item.accepted);
     const heading = node("div", null, "wp-plan-meta");
+    const shortDate = (date) =>
+      new Intl.DateTimeFormat("vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        timeZone: "UTC",
+      }).format(new Date(date + "T12:00:00Z"));
     heading.append(
-      node("span", `Tuần ${plan.weekStart}`),
+      node("span", `${shortDate(days[0])} – ${shortDate(days[6])}`),
       node("span", labels[plan.status] || plan.status, "small muted"),
     );
     target.append(heading);
@@ -3646,6 +3699,8 @@
       const count = plan.items.filter(
         (item) => item.dayDate === date && !item.accepted,
       ).length;
+      tab.dataset.proposalCount = String(count);
+      tab.setAttribute("aria-label", `${shortDate(date)}, ${count} đề xuất`);
       tab.append(
         node("span", ["T2", "T3", "T4", "T5", "T6", "T7", "CN"][index]),
         node("strong", String(Number(date.slice(-2)))),
@@ -3682,7 +3737,11 @@
           timeZone: "UTC",
         }).format(new Date(day + "T12:00:00Z")),
       ),
-      node("span", "Xám: đã có · Viền đỏ: đề xuất", "small muted"),
+      node("div", null, "wp-legend"),
+    );
+    dayHeading.lastChild.append(
+      node("span", "Đã có", "is-existing"),
+      node("span", "Đề xuất"),
     );
     panel.append(dayHeading);
     const represented = new Set(
@@ -3738,7 +3797,10 @@
       const count = remaining.filter((item) =>
         state.planSelection.has(item.id),
       ).length;
-      selectedCount.textContent = `Đã chọn ${count} hoạt động · ${zone}`;
+      selectedCount.replaceChildren(
+        node("span", `Đã chọn ${count} hoạt động`),
+        node("span", ` · ${zone}`, "wp-selection-zone"),
+      );
       accept.textContent = `Thêm ${count} hoạt động vào lịch`;
       accept.disabled = count === 0;
     }
@@ -3820,18 +3882,23 @@
       detail.append(
         button(
           "← Timeline trong ngày",
-          () => panel.scrollIntoView({ block: "start" }),
+          () =>
+            sheet.open
+              ? closeDetail()
+              : panel.scrollIntoView({ block: "start" }),
           "secondary wp-back-to-day",
         ),
       );
       return true;
     };
     const inspectEvent = (event) => {
-      if (
-        showDetail(event) !== false &&
-        window.matchMedia("(max-width: 820px)").matches
-      )
+      if (showDetail(event) === false) return;
+      if (window.matchMedia("(max-width: 760px)").matches) {
+        sheet.append(detail);
+        if (!sheet.open) sheet.showModal();
+      } else if (window.matchMedia("(max-width: 820px)").matches) {
         detail.scrollIntoView({ block: "start" });
+      }
     };
     for (const event of events) {
       const block = button(
@@ -3860,20 +3927,50 @@
       );
       canvas.append(block);
     }
-    panel.append(canvas);
-    if (!events.length)
-      detail.append(node("p", "Không có hoạt động trong ngày này.", "muted"));
-    else {
+    const viewport = node("div", null, "wp-time-viewport");
+    viewport.append(canvas);
+    panel.append(viewport);
+    const sheet = node("dialog", null, "wp-detail-sheet");
+    sheet.setAttribute("aria-label", "Chi tiết hoạt động");
+    function closeDetail() {
+      const editor = detail.querySelector(".draft-editor");
+      if (editor && !discardForm(editor.id)) return;
+      if (editor) {
+        clearDirty(editor);
+        guardedForms.delete(editor.id);
+        editor.remove();
+      }
+      sheet.close();
+    }
+    const sheetHead = node("div", null, "wp-sheet-heading");
+    sheetHead.append(
+      node("strong", "Chi tiết hoạt động"),
+      button("Đóng", closeDetail, "secondary"),
+    );
+    sheet.append(sheetHead);
+    sheet.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeDetail();
+    });
+    sheet.addEventListener("close", () => grid.append(detail));
+    if (!events.length) {
+      viewport.hidden = true;
+      panel.append(node("p", "Chưa có hoạt động trong ngày này.", "empty"));
+    } else {
       // A readable list also exposes short or overlapping blocks without tiny hit targets.
-      const list = node("div", null, "wp-day-activities");
+      const list = node("details", null, "wp-day-activities");
+      list.open = !window.matchMedia("(max-width: 760px)").matches;
+      list.append(node("summary", "Xem dạng danh sách"));
+      const entries = node("div", null, "wp-activity-list");
       for (const event of events)
-        list.append(
+        entries.append(
           button(
             `${formatTime(event.startAt)} · ${event.title}`,
             () => inspectEvent(event),
             "secondary",
           ),
         );
+      list.append(entries);
       panel.append(list);
       showDetail(
         events.find((event) => event.id === state.planSelectedItem) ||
@@ -3882,7 +3979,7 @@
       );
     }
     grid.append(panel, detail);
-    target.append(grid);
+    target.append(grid, sheet);
     updateSelection();
     footer.append(selectedCount);
     if (canAccept) footer.append(accept);
@@ -3904,8 +4001,8 @@
       reject.id = "reject-plan";
       actions.append(reject);
     }
-    footer.append(actions);
-    target.append(footer);
+    target.append(actions, footer);
+    requestAnimationFrame(() => fitPlanTimeline(true));
   }
 
   function renderLegacyPlan(plan) {
