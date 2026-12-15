@@ -223,6 +223,18 @@ def create_app(database_url=None, jwt_secret=None):
             ROOT / "frontend/experience.js", media_type="text/javascript"
         )
 
+    @app.get("/squat-video.js", include_in_schema=False)
+    def frontend_squat_video():
+        return FileResponse(
+            ROOT / "frontend/squat-video.js", media_type="text/javascript"
+        )
+
+    @app.get("/exercise-media.js", include_in_schema=False)
+    def frontend_exercise_media():
+        return FileResponse(
+            ROOT / "frontend/exercise-media.js", media_type="text/javascript"
+        )
+
     @app.get("/weekplan-timeline.js", include_in_schema=False)
     def frontend_weekplan_timeline():
         return FileResponse(
@@ -232,6 +244,21 @@ def create_app(database_url=None, jwt_secret=None):
     @app.get("/styles.css", include_in_schema=False)
     def frontend_style():
         return FileResponse(ROOT / "frontend/styles.css", media_type="text/css")
+
+    exercise_videos_dir = ROOT / "docs/assets/videos"
+    if exercise_videos_dir.exists():
+        app.mount(
+            "/exercise-assets/videos",
+            StaticFiles(directory=exercise_videos_dir),
+            name="exercise-videos",
+        )
+    exercise_images_dir = ROOT / "docs/assets/exercises"
+    if exercise_images_dir.exists():
+        app.mount(
+            "/exercise-assets/exercises",
+            StaticFiles(directory=exercise_images_dir),
+            name="exercise-images",
+        )
 
     app.mount(
         "/api-assets",

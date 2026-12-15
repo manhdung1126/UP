@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Path, Query, Request, Response
 from pydantic import AwareDatetime, Field, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import aliased
 
 from .changes import record_change, snapshot
@@ -26,7 +26,7 @@ from .common import (
     touch,
 )
 from .identity import Current
-from .models import Exercise, WorkoutSession, WorkoutSet, now
+from .models import Exercise, ResourceChange, WorkoutSession, WorkoutSet, now
 from .scheduling import ScheduleBlock
 
 router = APIRouter(tags=["fitness"])
@@ -489,6 +489,47 @@ def patch_session(
     db.flush()
     etag(response, session)
     return session_result(session, session_sets(db, session.id))
+
+
+@router.delete(
+    "/workout-sessions/{id}",
+    status_code=204,
+    openapi_extra={
+        "parameters": [
+            {
+                "name": "If-Match",
+                "in": "header",
+                "required": True,
+                "schema": {"type": "string"},
+            }
+        ]
+    },
+)
+def delete_session(
+    id: UUID,
+    request: Request,
+    db: DB,
+    user: Current,
+):
+    context = lock_context(db, user.id)
+    session = owned(db, WorkoutSession, id, user.id, True)
+    check_version(session, request.headers.get("If-Match"))
+    before = snapshot(session)
+    db.execute(delete(WorkoutSet).where(WorkoutSet.session_id == session.id))
+    db.delete(session)
+    bump_context(context)
+    db.add(
+        ResourceChange(
+            user_id=user.id,
+            resource_type="workout-session",
+            resource_id=session.id,
+            operation="delete",
+            before=before,
+            after={"deleted": True},
+        )
+    )
+    db.flush()
+    return Response(status_code=204)
 
 
 @router.post(
