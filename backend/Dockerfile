@@ -2,10 +2,12 @@ FROM python:3.13-slim
 WORKDIR /workspace
 COPY backend/requirements.lock backend/requirements.lock
 RUN pip install --no-cache-dir pip==26.2 && pip install --no-cache-dir -r backend/requirements.lock
+COPY docs/data docs/data
+COPY docs/assets/exercises docs/assets/exercises
+COPY docs/assets/videos docs/assets/videos
 COPY backend backend
 COPY api api
 COPY frontend frontend
-COPY docs/data docs/data
 RUN useradd --create-home up
 USER up
 ENV PYTHONPATH=/workspace/backend

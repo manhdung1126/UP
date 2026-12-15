@@ -78,7 +78,7 @@
         "Phác thảo bảy ngày, sửa các mục phù hợp rồi thêm vào lịch. Khi bận đột xuất, mở Điều chỉnh lịch để xem các lựa chọn.",
       tips: [
         "Mọi thay đổi lịch đều chờ bạn xác nhận.",
-        "Có thể kết nối ChatGPT để tạo bản nháp bằng yêu cầu của bạn, hoặc dùng kế hoạch có sẵn.",
+        "Dùng AI dựng nhanh bản nháp 7 ngày theo yêu cầu tiếng Việt, hoặc tạo từ mẫu có sẵn.",
       ],
       scene: "weekplan",
       label: "MỘT TUẦN CÓ KHOẢNG THỞ",
@@ -227,7 +227,7 @@
     $("feedback-toast").setAttribute("role", detail.error ? "alert" : "status");
     $("feedback-toast").classList.toggle("is-error", detail.error);
     $("feedback-toast").hidden = false;
-    toastTimer = setTimeout(hideToast, detail.error ? 5000 : 3000);
+    toastTimer = setTimeout(hideToast, detail.error ? 5000 : 2800);
   });
   window.addEventListener("up:page-changed", hideToast);
   window.addEventListener("up:account-cleared", () => {
@@ -241,5 +241,4 @@
   } catch {
     /* Use an in-memory flag for this visit. */
   }
-  if (!remembered) openGuide();
 })();

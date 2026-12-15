@@ -1216,6 +1216,39 @@
             "$ref": "#/components/responses/PreconditionRequired"
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "workout-sessions"
+        ],
+        "operationId": "deleteWorkoutSession",
+        "summary": "Xóa buổi tập",
+        "description": "Xóa buổi tập và các hiệp thuộc buổi đó với If-Match. Khác chủ hoặc không tồn tại trả 404; ETag cũ trả 412.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Đã xóa buổi tập."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        }
       }
     },
     "/workout-sessions/{id}/sets/{setId}": {

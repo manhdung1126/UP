@@ -252,6 +252,63 @@
         new CustomEvent("up:feedback", { detail: { text, error } }),
       );
   }
+  function uiConfirm(
+    text,
+    { title = "Xác nhận thao tác", confirmText = "Xác nhận", danger = false } = {},
+  ) {
+    const dlg = $("confirm-dialog");
+    if (!dlg || typeof dlg.showModal !== "function") {
+      return Promise.resolve(window.confirm(text));
+    }
+    $("confirm-dialog-title").textContent = title;
+    $("confirm-dialog-message").textContent = text;
+    const okBtn = $("confirm-dialog-ok");
+    const cancelBtn = $("confirm-dialog-cancel");
+    okBtn.textContent = confirmText;
+    okBtn.className = danger ? "danger" : "primary";
+    return new Promise((resolve) => {
+      const ac = new AbortController();
+      const finish = (answer) => {
+        ac.abort();
+        if (dlg.open) dlg.close();
+        resolve(answer);
+      };
+      okBtn.addEventListener("click", () => finish(true), { signal: ac.signal });
+      cancelBtn.addEventListener("click", () => finish(false), { signal: ac.signal });
+      dlg.addEventListener(
+        "cancel",
+        (e) => {
+          e.preventDefault();
+          finish(false);
+        },
+        { signal: ac.signal },
+      );
+      dlg.addEventListener(
+        "click",
+        (e) => {
+          if (e.target === dlg) finish(false);
+        },
+        { signal: ac.signal },
+      );
+      dlg.showModal();
+      okBtn.focus();
+    });
+  }
+  function formatZoneLabel(zone) {
+    if (zone === "Asia/Ho_Chi_Minh" || zone === "Asia/Saigon") {
+      return "giờ Việt Nam (GMT+7)";
+    }
+    return `múi giờ ${zone}`;
+  }
+  function capEstimatedWorkoutBlock(block) {
+    if (block.kind !== "workout" || !block.endEstimated) return block;
+    const startMs = new Date(block.startAt).getTime();
+    const endMs = new Date(block.endAt).getTime();
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return block;
+    const maxEndMs = startMs + 75 * 60000;
+    if (endMs <= maxEndMs) return block;
+    return { ...block, endAt: new Date(maxEndMs).toISOString() };
+  }
   function activateSubTab(panelId) {
     const panel = document.querySelector(`[data-subpanel="${panelId}"]`);
     if (!panel) return;
@@ -264,11 +321,21 @@
     document
       .querySelectorAll(`[data-tab-group="${group}"] [data-subtab]`)
       .forEach((btn) => {
-        btn.setAttribute(
-          "aria-selected",
-          String(btn.dataset.subtab === panelId),
-        );
+        const active = btn.dataset.subtab === panelId;
+        btn.setAttribute("aria-selected", String(active));
+        btn.tabIndex = active ? 0 : -1;
       });
+    if (panelId === "weekplan-create" || panelId === "weekplan-saved") {
+      message("weekplan-message");
+    }
+    if (panelId === "planner-today") {
+      const scrollWrap = document.querySelector("#timeline-list .daycal-scroll");
+      if (scrollWrap && scrollWrap.dataset.initialScroll != null) {
+        requestAnimationFrame(() => {
+          scrollWrap.scrollTop = Number(scrollWrap.dataset.initialScroll) || 0;
+        });
+      }
+    }
   }
   function setWeekPlanMode(mode) {
     const isAi = mode === "ai";
@@ -378,7 +445,7 @@
   function empty(id, text) {
     $(id).replaceChildren(node("p", text, "empty"));
     const actions = {
-      "routine-list": ["Tạo buổi tập mẫu", "routine-form"],
+      "routine-list": ["Tạo buổi tập", "routine-form"],
       "template-list": ["Tạo bữa ăn mẫu", "template-form"],
     };
     if (actions[id]) {
@@ -567,6 +634,53 @@
       next,
     );
   }
+  function renderTemplateChips(selectId, chipsId, maxSelect = 0) {
+    const select = $(selectId);
+    const wrap = $(chipsId);
+    if (!select || !wrap) return;
+    const opts = [...select.options];
+    if (!opts.length) {
+      const emptyWrap = node("div", null, "template-empty-inline");
+      emptyWrap.append(
+        node("span", "Chưa có bữa mẫu nào.", "small muted"),
+        button(
+          "Tạo bữa mẫu",
+          () => {
+            activateSubTab("nutrition-templates");
+            openPage("nutrition");
+          },
+          "secondary chip-link-btn",
+        ),
+      );
+      wrap.replaceChildren(emptyWrap);
+      return;
+    }
+    wrap.replaceChildren(
+      ...opts.map((opt) => {
+        const chip = node("button", opt.textContent, "secondary template-chip");
+        chip.type = "button";
+        chip.setAttribute("aria-pressed", String(opt.selected));
+        chip.addEventListener("click", () => {
+          if (
+            !opt.selected &&
+            maxSelect > 0 &&
+            select.selectedOptions.length >= maxSelect
+          ) {
+            message(
+              "rescue-message",
+              `Chỉ chọn tối đa ${maxSelect} bữa mẫu thay thế.`,
+              true,
+            );
+            return;
+          }
+          opt.selected = !opt.selected;
+          chip.setAttribute("aria-pressed", String(opt.selected));
+          markDirty(select.closest("form"));
+        });
+        return chip;
+      }),
+    );
+  }
   function fillOptions(id, options, placeholder) {
     const target = $(id),
       selected = target.value;
@@ -584,6 +698,10 @@
       for (const option of target.options)
         option.selected = selectedValues.includes(option.value);
     target.disabled = !options.length;
+    if (id === "weekly-templates")
+      renderTemplateChips("weekly-templates", "weekly-template-chips", 0);
+    if (id === "rescue-templates")
+      renderTemplateChips("rescue-templates", "rescue-template-chips", 2);
   }
   function stats(entries) {
     const wrap = node("div", null, "stats");
@@ -619,6 +737,10 @@
     closeSheet("schedule-sheet");
     clearScheduleImage();
     setBusySlots([]);
+    closeSquatVideo();
+    stopWorkoutElapsedTimer();
+    hevyWorkouts.clear();
+    syncActiveWorkoutPill();
     window.dispatchEvent(new Event("up:account-cleared"));
     resetRescue();
     resetLibrary();
@@ -647,6 +769,7 @@
     state.setEdit = null;
     state.mealEdit = null;
     state.profileEtag = null;
+    state.profileMissing = false;
     state.nutritionTarget = null;
     state.lastSummary = null;
     state.plan = null;
@@ -682,7 +805,7 @@
     state.recentFoodIds = [];
     state.todayWorkout = null;
     state.activeWorkout = null;
-    $("start-workout-cta").textContent = "+ Bắt đầu buổi tập";
+    $("start-workout-cta").textContent = "+ Bắt đầu buổi tập trống";
     $("active-workout-title").textContent = "";
     setWeekPlanMode("ai");
     for (const tab of [
@@ -837,7 +960,14 @@
   );
   $("logout").addEventListener("click", (event) =>
     run("global-message", event.currentTarget, async () => {
-      if (dirtyForms.size && !confirm("Đăng xuất và bỏ các phần chưa lưu?"))
+      if (
+        dirtyForms.size &&
+        !(await uiConfirm("Đăng xuất và bỏ các phần chưa lưu?", {
+          title: "Đăng xuất",
+          confirmText: "Đăng xuất",
+          danger: true,
+        }))
+      )
         return;
       await api("/auth/logout", { method: "POST", authenticated: false });
       signOut("Đã đăng xuất và thu hồi phiên trên trình duyệt này.");
@@ -853,23 +983,31 @@
       email: value(form, "email"),
       password: field(form, "password").value,
     };
-    if (authMode === "register") {
+    const justRegistered = authMode === "register";
+    if (justRegistered) {
       await api("/auth/register", {
         method: "POST",
         authenticated: false,
         body: { ...credentials, displayName: value(form, "displayName") },
       });
       configureAuth("login");
-      field(form, "password").value = "";
-      message("auth-message", "Đã tạo tài khoản. Nhập mật khẩu để đăng nhập.");
-      field(form, "password").focus();
-      return;
     }
-    const { data } = await api("/auth/login", {
-      method: "POST",
-      authenticated: false,
-      body: credentials,
-    });
+    let data;
+    try {
+      ({ data } = await api("/auth/login", {
+        method: "POST",
+        authenticated: false,
+        body: credentials,
+      }));
+    } catch (error) {
+      if (justRegistered) {
+        field(form, "password").value = "";
+        message("auth-message", "Đã tạo tài khoản. Nhập mật khẩu để đăng nhập.");
+        field(form, "password").focus();
+        return;
+      }
+      throw error;
+    }
     state.token = data.accessToken;
     state.generation++;
     const me = await api("/users/me");
@@ -909,6 +1047,7 @@
     await opening;
   });
   function requireLogin() {
+    closeSquatVideo();
     state.token = null;
     state.reauth = true;
     state.generation++;
@@ -1127,7 +1266,14 @@
             "Xóa",
             (event) =>
               run("planner-message", event.currentTarget, async () => {
-                if (!window.confirm(`Xóa công việc “${task.title}”?`)) return;
+                if (
+                  !(await uiConfirm(`Xóa công việc “${task.title}”?`, {
+                    title: "Xóa công việc",
+                    confirmText: "Xóa",
+                    danger: true,
+                  }))
+                )
+                  return;
                 await api(`/tasks/${task.id}`, {
                   method: "DELETE",
                   etag: `"${task.version}"`,
@@ -1247,9 +1393,10 @@
               (click) =>
                 run("planner-message", click.currentTarget, async () => {
                   if (
-                    !confirm(
+                    !(await uiConfirm(
                       `Xóa sự kiện “${event.title}”? Công việc liên kết vẫn được giữ.`,
-                    )
+                      { title: "Xóa sự kiện", confirmText: "Xóa", danger: true },
+                    ))
                   )
                     return;
                   await api(`/events/${event.id}`, {
@@ -1482,6 +1629,17 @@
     const selected = $("timeline-date").value || localDate();
     const todayStr = localDate();
     const anchor = new Date(`${selected}T12:00:00`);
+    const headingEl = $("today-date-heading");
+    if (headingEl) {
+      const formatted = new Intl.DateTimeFormat("vi-VN", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(anchor);
+      headingEl.textContent =
+        formatted.charAt(0).toUpperCase() + formatted.slice(1);
+    }
     const dayOfWeek = anchor.getDay();
     const monday = new Date(anchor);
     monday.setDate(anchor.getDate() - ((dayOfWeek + 6) % 7));
@@ -1573,7 +1731,7 @@
         if (!isCurrent()) return;
         const now = new Date();
         const ongoing = date === localDate(now) && ongoingWorkout(blocks || [], now);
-        const ranks = ["in_progress", "planned", "completed", "skipped"];
+        const ranks = ["in_progress", "planned", "completed"];
         let pick = ongoing
           ? { id: ongoing.resourceId, title: ongoing.title, status: "in_progress", startedAt: ongoing.startAt }
           : null;
@@ -1581,6 +1739,7 @@
           const { data } = await api(`/workout-sessions${query({ from, to, page, size: 20 })}`);
           if (!isCurrent()) return;
           for (const session of data.items) {
+            if (session.status === "skipped") continue;
             if (session.status === "in_progress" && new Date(session.startedAt) > now) continue;
             if (!pick || ranks.indexOf(session.status) < ranks.indexOf(pick.status))
               pick = session;
@@ -1720,8 +1879,24 @@
       const dayEndMs = dayEnd.getTime();
 
       renderTimelineFocus(data.blocks, date, names);
+      const nowMs = Date.now();
       const positioned = layoutDayCalBlocks(
-        data.blocks.map((block) => {
+        data.blocks.map((rawBlock) => {
+          const block =
+            rawBlock.kind === "workout" && rawBlock.endEstimated
+              ? {
+                  ...rawBlock,
+                  endAt: new Date(
+                    Math.min(
+                      dayEndMs,
+                      Math.max(
+                        nowMs,
+                        new Date(rawBlock.startAt).getTime() + 60 * 60000,
+                      ),
+                    ),
+                  ).toISOString(),
+                }
+              : rawBlock;
           const rawStart = new Date(block.startAt).getTime();
           const rawEnd = new Date(block.endAt).getTime();
           const clampedStart = Math.max(
@@ -1745,8 +1920,8 @@
       const shell = node("div", null, "daycal-shell");
       const bar = node("div", null, "daycal-bar");
       const statusText = data.blocks.length
-        ? `${data.blocks.length} mục · Bấm ô giờ trống để thêm nhanh`
-        : "Không có lịch trong ngày này. Bấm ô giờ để thêm sự kiện.";
+        ? `${data.blocks.length} hoạt động trong ngày`
+        : "Bấm vào bất kỳ khung giờ nào để thêm sự kiện";
       bar.append(node("span", statusText, "daycal-status"));
 
       const scrollWrap = node("div", null, "daycal-scroll");
@@ -1889,9 +2064,13 @@
       }
 
       scrollWrap.append(grid);
+      scrollWrap.dataset.initialScroll = String(Math.round(initialScroll));
       shell.append(bar, scrollWrap);
       $("timeline-list").replaceChildren(shell);
       scrollWrap.scrollTop = initialScroll;
+      requestAnimationFrame(() => {
+        scrollWrap.scrollTop = initialScroll;
+      });
       message("timeline-message");
       return data.blocks;
     } catch (error) {
@@ -1921,11 +2100,19 @@
     ) : [];
     const upcoming = isToday ? blocks.filter((block) => new Date(block.startAt) > now) : blocks;
     const featured = [...ongoing, ...upcoming].slice(0, 3);
+    const focusEl = $("timeline-focus");
     if (!featured.length) {
-      empty("timeline-focus", blocks.length ? "Hôm nay không còn mục sắp tới." : "Không có lịch trong ngày này.");
+      if (!blocks.length) {
+        focusEl.hidden = true;
+        focusEl.replaceChildren();
+        return;
+      }
+      focusEl.hidden = false;
+      empty("timeline-focus", "Hôm nay không còn mục sắp tới.");
       return;
     }
-    $("timeline-focus").replaceChildren(...featured.map((block) => {
+    focusEl.hidden = false;
+    focusEl.replaceChildren(...featured.map((block) => {
       const card = node("article", null, "timeline-focus-item");
       const action = button(block.title, (event) => openTimelineBlock(block, event.currentTarget), "timeline-focus-action");
       action.append(node("span",
@@ -1936,6 +2123,19 @@
       return card;
     }));
   }
+  function stepTimelineDate(deltaDays) {
+    const current = $("timeline-date").value || localDate();
+    const d = new Date(`${current}T12:00:00`);
+    d.setDate(d.getDate() + deltaDays);
+    $("timeline-date").value = localDate(d);
+    refreshSelectedDay();
+  }
+  $("today-jump-today")?.addEventListener("click", () => {
+    $("timeline-date").value = localDate();
+    refreshSelectedDay();
+  });
+  $("today-prev-day")?.addEventListener("click", () => stepTimelineDate(-1));
+  $("today-next-day")?.addEventListener("click", () => stepTimelineDate(1));
   $("timeline-date").addEventListener("change", refreshSelectedDay);
   $("timeline-date").addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== " ") return;
@@ -1958,7 +2158,16 @@
   });
 
   // Fitness: server computes volume; each set write uses the currently viewed session ETag.
-  async function startQuickSession(title = "Buổi tập của tôi") {
+  function defaultWorkoutTitle() {
+    const now = new Date();
+    const shortDay = new Intl.DateTimeFormat("vi-VN", {
+      weekday: "short",
+      day: "2-digit",
+      month: "2-digit",
+    }).format(now);
+    return `Buổi tập · ${shortDay}`;
+  }
+  async function startQuickSession(title = defaultWorkoutTitle(), routine = null) {
     const { data } = await api("/workout-sessions", {
       method: "POST",
       body: {
@@ -1967,28 +2176,1014 @@
         note: null,
       },
     });
+    if (routine?.exercises?.length) {
+      hevyWorkouts.set(
+        data.id,
+        routine.exercises.map((item) => {
+          const setCount = Math.max(1, Number(item.sets) || 3);
+          return {
+            exerciseId: item.exerciseId,
+            restSeconds: 90,
+            lastSetText: null,
+            lastSetLoaded: false,
+            pendingSets: Array.from({ length: setCount }, () => ({
+              weightKg: Number(item.weightKg) || 0,
+              reps: Number(item.reps) || 10,
+            })),
+          };
+        }),
+      );
+    }
     state.sessionPage = 1;
     await loadSession(data.id, true);
     await Promise.all([loadSessions(), loadActiveWorkout()]);
     message("fitness-message", `Đã bắt đầu “${data.title}”.`);
+  }
+  function formatDurationShort(startedAt, endedAt, fallbackMinutes) {
+    if (startedAt && endedAt) {
+      const mins = Math.max(
+        1,
+        Math.round((new Date(endedAt) - new Date(startedAt)) / 60000),
+      );
+      if (mins >= 60) {
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        return m ? `${h}g ${m}p` : `${h}g`;
+      }
+      return `${mins} phút`;
+    }
+    if (fallbackMinutes) return `${fallbackMinutes} phút`;
+    return "—";
+  }
+  function formatElapsedClock(startedAt) {
+    if (!startedAt) return "00:00";
+    const sec = Math.max(0, Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    const pad = (v) => String(v).padStart(2, "0");
+    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  }
+  let workoutElapsedTimer = null;
+  let miniPillTimer = null;
+  const hevyWorkouts = new Map(); // sessionId -> [{ exerciseId, restSeconds, lastSetText, lastSetLoaded, pendingSets: [{ weightKg, reps }] }]
+  let hevyPickerContext = { mode: "add", replaceIndex: -1 };
+  let hevyActionContext = { blockIndex: -1 };
+  const muscleLabelsVi = {
+    chest: "Ngực",
+    back: "Lưng",
+    upper_back: "Lưng trên",
+    "middle back": "Lưng giữa",
+    "lower back": "Lưng dưới",
+    lats: "Xô",
+    shoulders: "Vai",
+    biceps: "Tay trước",
+    triceps: "Tay sau",
+    arms: "Tay",
+    quads: "Đùi trước",
+    quadriceps: "Đùi trước",
+    hamstrings: "Đùi sau",
+    glutes: "Mông",
+    calves: "Bắp chân",
+    legs: "Chân",
+    core: "Bụng / Core",
+    abdominals: "Bụng",
+    full_body: "Toàn thân",
+  };
+  const equipLabelsVi = {
+    barbell: "Thanh đòn",
+    dumbbell: "Tạ đơn",
+    cable: "Cáp",
+    machine: "Máy",
+    bodyweight: "Trọng lượng cơ thể",
+    "body only": "Không dụng cụ",
+    kettlebell: "Tạ ấm",
+    band: "Dây kháng lực",
+  };
+  function formatRestBadge(sec) {
+    if (!sec || sec <= 0) return "Nghỉ: Tắt";
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    if (m > 0 && s > 0) return `Nghỉ: ${m}p ${s}s`;
+    if (m > 0) return `Nghỉ: ${m} phút`;
+    return `Nghỉ: ${s}s`;
+  }
+  function stopWorkoutElapsedTimer() {
+    if (workoutElapsedTimer) {
+      clearInterval(workoutElapsedTimer);
+      workoutElapsedTimer = null;
+    }
+  }
+  function syncActiveWorkoutPill() {
+    const pill = $("active-workout-pill");
+    if (!pill) return;
+    if (miniPillTimer) {
+      clearInterval(miniPillTimer);
+      miniPillTimer = null;
+    }
+    const active = state.activeWorkout;
+    const sheetOpen = $("workout-sheet")?.open;
+    if (!state.token || !active || sheetOpen) {
+      pill.hidden = true;
+      return;
+    }
+    pill.hidden = false;
+    $("active-workout-pill-title").textContent = active.title || "Buổi tập";
+    const updateClock = () => {
+      $("active-workout-pill-time").textContent = `Đang tập · ${formatElapsedClock(active.startAt)}`;
+    };
+    updateClock();
+    miniPillTimer = setInterval(() => {
+      if (!state.token || !state.activeWorkout || $("workout-sheet")?.open) {
+        syncActiveWorkoutPill();
+        return;
+      }
+      updateClock();
+    }, 1000);
+  }
+  $("workout-sheet").addEventListener("close", () => {
+    stopWorkoutElapsedTimer();
+    syncActiveWorkoutPill();
+  });
+  for (const id of ["active-workout-pill-open", "active-workout-pill-arrow"]) {
+    $(id)?.addEventListener("click", (ev) =>
+      run("global-message", ev.currentTarget, async () => {
+        if (!state.activeWorkout) return;
+        await loadSession(state.activeWorkout.resourceId, true);
+      }),
+    );
+  }
+  function ensureHevyBlocks(session) {
+    let blocks = hevyWorkouts.get(session.id);
+    if (!blocks) {
+      blocks = [];
+      const seen = new Set();
+      for (const s of session.sets || []) {
+        if (!seen.has(s.exerciseId)) {
+          seen.add(s.exerciseId);
+          blocks.push({
+            exerciseId: s.exerciseId,
+            restSeconds: 90,
+            lastSetText: null,
+            lastSetLoaded: false,
+            pendingSets: [{ weightKg: Number(s.weightKg) || 0, reps: Number(s.reps) || 10 }],
+          });
+        }
+      }
+      for (const p of session.plannedContent?.exercises || []) {
+        if (!seen.has(p.exerciseId)) {
+          seen.add(p.exerciseId);
+          const count = Math.max(1, Number(p.sets) || 3);
+          blocks.push({
+            exerciseId: p.exerciseId,
+            restSeconds: 90,
+            lastSetText: null,
+            lastSetLoaded: false,
+            pendingSets: Array.from({ length: count }, () => ({
+              weightKg: Number(p.weightKg) || 0,
+              reps: Number(p.reps) || 10,
+            })),
+          });
+        }
+      }
+      hevyWorkouts.set(session.id, blocks);
+    } else {
+      // Ensure any exercise logged via server also appears in blocks
+      const existingIds = new Set(blocks.map((b) => b.exerciseId));
+      for (const s of session.sets || []) {
+        if (!existingIds.has(s.exerciseId)) {
+          existingIds.add(s.exerciseId);
+          blocks.push({
+            exerciseId: s.exerciseId,
+            restSeconds: 90,
+            lastSetText: null,
+            lastSetLoaded: false,
+            pendingSets: [],
+          });
+        }
+      }
+    }
+    return blocks;
+  }
+  async function fetchHevyLastSet(block) {
+    if (block.lastSetLoaded || !state.token) return;
+    block.lastSetLoaded = true;
+    try {
+      const { data } = await api(`/exercises/${block.exerciseId}/last-set`);
+      if (data.item) {
+        block.lastSetText = `${num(data.item.weightKg)}kg × ${num(data.item.reps)}`;
+        block.lastWeightKg = Number(data.item.weightKg);
+        block.lastReps = Number(data.item.reps);
+        for (const row of block.pendingSets) {
+          if (row.weightKg === 0 && block.lastWeightKg > 0) {
+            row.weightKg = block.lastWeightKg;
+            row.reps = block.lastReps;
+          }
+        }
+        if ($("workout-sheet").open && state.session?.status === "in_progress") {
+          renderHevyWorkoutBlocks(state.session);
+        }
+      }
+    } catch {
+      /* optional convenience */
+    }
+  }
+  function openHevyExercisePicker(mode = "add", replaceIndex = -1) {
+    hevyPickerContext = { mode, replaceIndex };
+    $("exercise-picker-title").textContent =
+      mode === "replace" ? "Đổi bài tập" : "Thêm bài tập";
+    $("hevy-picker-search").value = "";
+    populateHevyPickerFilters();
+    renderHevyPickerList();
+    openSheet("exercise-picker-sheet");
+    $("hevy-picker-search").focus();
+  }
+  function exercisePrimaryMuscle(ex) {
+    return ex?.primaryMuscles?.[0] || ex?.muscleGroup || "";
+  }
+  const exerciseGuideState = {
+    exercise: null,
+    media: null,
+    stillIndex: 0,
+    stillTimer: null,
+    playingStills: false,
+  };
+  function stopExerciseGuideStills() {
+    if (exerciseGuideState.stillTimer) {
+      clearInterval(exerciseGuideState.stillTimer);
+      exerciseGuideState.stillTimer = null;
+    }
+    exerciseGuideState.playingStills = false;
+    const playBtn = $("exercise-guide-still-play");
+    if (playBtn) playBtn.textContent = "Phát động tác";
+  }
+  function showExerciseGuideStill(index) {
+    const imgs = exerciseGuideState.media?.images || [];
+    if (!imgs.length) return;
+    const safeIdx = ((index % imgs.length) + imgs.length) % imgs.length;
+    exerciseGuideState.stillIndex = safeIdx;
+    const frame = $("exercise-guide-still-frame");
+    if (frame) {
+      let imgEl = $("exercise-guide-still-img");
+      if (!imgEl) {
+        imgEl = document.createElement("img");
+        imgEl.id = "exercise-guide-still-img";
+        frame.prepend(imgEl);
+      }
+      imgEl.src = imgs[safeIdx];
+      imgEl.alt = `${exerciseGuideState.exercise?.name || "Bài tập"} — Tư thế ${safeIdx + 1}`;
+    }
+    const badge = $("exercise-guide-still-badge");
+    if (badge) badge.textContent = `Tư thế ${safeIdx + 1} / ${imgs.length}`;
+    $("exercise-guide-still-0")?.setAttribute("aria-pressed", String(safeIdx === 0));
+    $("exercise-guide-still-1")?.setAttribute("aria-pressed", String(safeIdx === 1));
+  }
+  function startExerciseGuideStills() {
+    stopExerciseGuideStills();
+    const imgs = exerciseGuideState.media?.images || [];
+    if (imgs.length < 2) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    exerciseGuideState.playingStills = true;
+    const playBtn = $("exercise-guide-still-play");
+    if (playBtn) playBtn.textContent = "Tạm dừng";
+    exerciseGuideState.stillTimer = setInterval(() => {
+      if (!$("exercise-guide-drawer")?.open) {
+        stopExerciseGuideStills();
+        return;
+      }
+      showExerciseGuideStill(exerciseGuideState.stillIndex + 1);
+    }, 1150);
+  }
+  function setExerciseGuideMediaTab(mode) {
+    const videoWrap = $("exercise-guide-video-wrap");
+    const stillsWrap = $("exercise-guide-stills-wrap");
+    const videoEl = $("exercise-guide-video");
+    const isVideo = mode === "video" && Boolean(exerciseGuideState.media?.videoSrc);
+    $("exercise-guide-tab-video")?.setAttribute("aria-pressed", String(isVideo));
+    $("exercise-guide-tab-stills")?.setAttribute("aria-pressed", String(!isVideo));
+    if (videoWrap) videoWrap.hidden = !isVideo;
+    if (stillsWrap) stillsWrap.hidden = isVideo || !(exerciseGuideState.media?.images?.length);
+    if (isVideo) {
+      stopExerciseGuideStills();
+      if (videoEl && exerciseGuideState.media?.videoSrc) {
+        if (videoEl.dataset.loadedSrc !== exerciseGuideState.media.videoSrc) {
+          videoEl.poster = exerciseGuideState.media.posterSrc || "";
+          videoEl.src = exerciseGuideState.media.videoSrc;
+          videoEl.dataset.loadedSrc = exerciseGuideState.media.videoSrc;
+          videoEl.load();
+        }
+        videoEl.play().catch(() => {});
+      }
+    } else {
+      videoEl?.pause();
+      showExerciseGuideStill(0);
+      startExerciseGuideStills();
+    }
+  }
+  function cleanupExerciseGuideMedia() {
+    stopExerciseGuideStills();
+    const videoEl = $("exercise-guide-video");
+    if (videoEl) {
+      videoEl.pause();
+      videoEl.removeAttribute("src");
+      videoEl.removeAttribute("poster");
+      delete videoEl.dataset.loadedSrc;
+      videoEl.load();
+    }
+  }
+  function closeExerciseGuide() {
+    cleanupExerciseGuideMedia();
+    const drawer = $("exercise-guide-drawer");
+    if (drawer?.open) drawer.close();
+  }
+  async function openExerciseGuide(exerciseOrId) {
+    let ex =
+      typeof exerciseOrId === "string"
+        ? state.exercises.find((item) => item.id === exerciseOrId)
+        : exerciseOrId;
+    if (!ex && typeof exerciseOrId === "string" && state.token) {
+      const { data } = await api(`/exercises/${exerciseOrId}`);
+      ex = data;
+      state.exercises = mergeCatalog(state.exercises, [ex]);
+    }
+    if (!ex) return;
+    cleanupExerciseGuideMedia();
+    exerciseGuideState.exercise = ex;
+    const media = window.UP_EXERCISE_MEDIA
+      ? window.UP_EXERCISE_MEDIA.getExerciseMedia(ex)
+      : { videoSrc: null, posterSrc: null, videoNote: null, videoCredit: null, images: [] };
+    exerciseGuideState.media = media;
+
+    $("exercise-guide-title").textContent = ex.name;
+    const meta = $("exercise-guide-meta");
+    const pills = [];
+    for (const m of ex.primaryMuscles || []) {
+      pills.push(node("span", muscleLabelsVi[m] || m, "pill"));
+    }
+    if (ex.equipment) {
+      pills.push(node("span", equipLabelsVi[ex.equipment] || ex.equipment, "pill"));
+    }
+    meta.replaceChildren(...pills);
+
+    const noteEl = $("exercise-guide-note");
+    if (noteEl) {
+      noteEl.textContent = media.videoNote || "";
+      noteEl.hidden = !media.videoNote;
+    }
+    const creditEl = $("exercise-guide-credit");
+    if (creditEl) {
+      creditEl.textContent = media.videoCredit ? `Nguồn video: ${media.videoCredit}` : "";
+      creditEl.hidden = !media.videoCredit;
+    }
+    const tabs = $("exercise-guide-media-tabs");
+    if (tabs) tabs.hidden = !(media.videoSrc && media.images.length);
+
+    const stepsEl = $("exercise-guide-steps");
+    const instructions = ex.instructions || [];
+    stepsEl.replaceChildren(
+      ...(instructions.length
+        ? instructions.map((step) => node("li", step))
+        : [node("li", "Thực hiện có kiểm soát, giữ nhịp thở đều xuyên suốt biên độ chuyển động.")]),
+    );
+
+    const drawer = $("exercise-guide-drawer");
+    if (drawer && !drawer.open) drawer.showModal();
+    setExerciseGuideMediaTab(media.videoSrc ? "video" : "stills");
+  }
+  $("exercise-guide-close")?.addEventListener("click", closeExerciseGuide);
+  $("exercise-guide-drawer")?.addEventListener("close", cleanupExerciseGuideMedia);
+  $("exercise-guide-drawer")?.addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) closeExerciseGuide();
+  });
+  $("exercise-guide-tab-video")?.addEventListener("click", () =>
+    setExerciseGuideMediaTab("video"),
+  );
+  $("exercise-guide-tab-stills")?.addEventListener("click", () =>
+    setExerciseGuideMediaTab("stills"),
+  );
+  $("exercise-guide-still-0")?.addEventListener("click", () => {
+    stopExerciseGuideStills();
+    showExerciseGuideStill(0);
+  });
+  $("exercise-guide-still-1")?.addEventListener("click", () => {
+    stopExerciseGuideStills();
+    showExerciseGuideStill(1);
+  });
+  $("exercise-guide-still-play")?.addEventListener("click", () => {
+    if (exerciseGuideState.playingStills) stopExerciseGuideStills();
+    else startExerciseGuideStills();
+  });
+  $("exercise-guide-open-camera")?.addEventListener("click", () => {
+    const ex = exerciseGuideState.exercise;
+    if (!ex) return;
+    closeExerciseGuide();
+    const activeBlock =
+      $("workout-sheet")?.open && state.session?.status === "in_progress"
+        ? ensureHevyBlocks(state.session).find((b) => b.exerciseId === ex.id)
+        : null;
+    if (activeBlock) {
+      launchCameraForHevyBlock(activeBlock);
+      return;
+    }
+    run("fitness-message", $("exercise-guide-open-camera"), () =>
+      launchPoseAnalyzer({
+        trigger: $("exercise-guide-open-camera"),
+        standalone: true,
+        exerciseNameOverride: ex.name,
+      }),
+    );
+  });
+  function populateHevyPickerFilters() {
+    const eqSelect = $("hevy-picker-equipment");
+    const mSelect = $("hevy-picker-muscle");
+    if (!eqSelect || !mSelect) return;
+    const eqPrev = eqSelect.value;
+    const mPrev = mSelect.value;
+    const eqs = [...new Set(state.exercises.map((e) => e.equipment).filter(Boolean))].sort();
+    const muscles = [
+      ...new Set(state.exercises.flatMap((e) => e.primaryMuscles || []).filter(Boolean)),
+    ].sort();
+    eqSelect.replaceChildren(
+      new Option("Tất cả thiết bị", ""),
+      ...eqs.map((v) => new Option(equipLabelsVi[v] || v, v)),
+    );
+    mSelect.replaceChildren(
+      new Option("Tất cả nhóm cơ", ""),
+      ...muscles.map((v) => new Option(muscleLabelsVi[v] || v, v)),
+    );
+    if (eqs.includes(eqPrev)) eqSelect.value = eqPrev;
+    if (muscles.includes(mPrev)) mSelect.value = mPrev;
+  }
+  function renderHevyPickerList() {
+    const list = $("hevy-picker-list");
+    if (!list) return;
+    const q = ($("hevy-picker-search")?.value || "").trim().toLowerCase();
+    const eq = $("hevy-picker-equipment")?.value || "";
+    const muscle = $("hevy-picker-muscle")?.value || "";
+    const filtered = state.exercises.filter((ex) => {
+      if (eq && ex.equipment !== eq) return false;
+      if (muscle && !(ex.primaryMuscles || []).includes(muscle)) return false;
+      if (q && !ex.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    if (!filtered.length) {
+      list.replaceChildren(
+        node("p", "Không tìm thấy bài tập phù hợp.", "empty"),
+      );
+      return;
+    }
+    list.replaceChildren(
+      ...filtered.slice(0, 60).map((ex) => {
+        const rowWrap = node("div", null, "hevy-picker-row-wrap");
+        const row = node("button", null, "hevy-picker-row");
+        row.type = "button";
+        const info = node("div", null, "hevy-picker-info");
+        const primary = exercisePrimaryMuscle(ex);
+        const sub = [
+          muscleLabelsVi[primary] || primary,
+          equipLabelsVi[ex.equipment] || ex.equipment,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        info.append(
+          node("strong", ex.name),
+          node("span", sub || "Bài tập", "small muted"),
+        );
+        row.append(info, node("span", "+", "hevy-picker-plus"));
+        row.addEventListener("click", () => {
+          if (!state.session) return;
+          const blocks = ensureHevyBlocks(state.session);
+          const newBlock = {
+            exerciseId: ex.id,
+            restSeconds: 90,
+            lastSetText: null,
+            lastSetLoaded: false,
+            pendingSets: [{ weightKg: 0, reps: 10 }],
+          };
+          if (
+            hevyPickerContext.mode === "replace" &&
+            hevyPickerContext.replaceIndex >= 0 &&
+            hevyPickerContext.replaceIndex < blocks.length
+          ) {
+            blocks[hevyPickerContext.replaceIndex] = newBlock;
+          } else {
+            const existingIdx = blocks.findIndex((b) => b.exerciseId === ex.id);
+            if (existingIdx >= 0) {
+              const prev = blocks[existingIdx].pendingSets.at(-1);
+              blocks[existingIdx].pendingSets.push({
+                weightKg: prev?.weightKg ?? 0,
+                reps: prev?.reps ?? 10,
+              });
+            } else {
+              blocks.push(newBlock);
+            }
+          }
+          closeSheet("exercise-picker-sheet");
+          renderHevyWorkoutBlocks(state.session);
+          fetchHevyLastSet(newBlock);
+        });
+        const guideBtn = button(
+          "›",
+          (ev) => {
+            ev.stopPropagation();
+            run("fitness-message", ev.currentTarget, () => openExerciseGuide(ex));
+          },
+          "hevy-picker-guide-btn",
+        );
+        guideBtn.setAttribute("aria-label", `Xem video mẫu ${ex.name}`);
+        guideBtn.title = "Xem video & hướng dẫn";
+        rowWrap.append(row, guideBtn);
+        return rowWrap;
+      }),
+    );
+  }
+  for (const id of ["hevy-picker-search", "hevy-picker-equipment", "hevy-picker-muscle"]) {
+    $(id)?.addEventListener(id === "hevy-picker-search" ? "input" : "change", renderHevyPickerList);
+  }
+  $("hevy-picker-library-btn")?.addEventListener("click", () => {
+    closeSheet("exercise-picker-sheet");
+    closeSheet("workout-sheet");
+    activateSubTab("fitness-exercises");
+    openPage("fitness");
+  });
+  $("ex-act-camera")?.addEventListener("click", () => {
+    const idx = hevyActionContext.blockIndex;
+    closeSheet("exercise-action-sheet");
+    if (!state.session) return;
+    const blocks = ensureHevyBlocks(state.session);
+    const block = blocks[idx];
+    if (!block) return;
+    launchCameraForHevyBlock(block);
+  });
+  $("ex-act-replace")?.addEventListener("click", () => {
+    const idx = hevyActionContext.blockIndex;
+    closeSheet("exercise-action-sheet");
+    openHevyExercisePicker("replace", idx);
+  });
+  $("ex-act-remove")?.addEventListener("click", () => {
+    const idx = hevyActionContext.blockIndex;
+    closeSheet("exercise-action-sheet");
+    if (!state.session) return;
+    const blocks = ensureHevyBlocks(state.session);
+    const block = blocks[idx];
+    if (!block) return;
+    const hasLogged = (state.session.sets || []).some(
+      (s) => s.exerciseId === block.exerciseId,
+    );
+    if (hasLogged) {
+      message(
+        "fitness-message",
+        "Bài này đã có hiệp đã ghi. Xóa từng hiệp trước nếu muốn bỏ bài.",
+        true,
+      );
+      return;
+    }
+    blocks.splice(idx, 1);
+    renderHevyWorkoutBlocks(state.session);
+  });
+  function launchCameraForHevyBlock(block) {
+    const ex = state.exercises.find((e) => e.id === block.exerciseId);
+    const exName =
+      ex?.name ||
+      (state.session?.sets || []).find((s) => s.exerciseId === block.exerciseId)
+        ?.exerciseName ||
+      "";
+    run("fitness-message", $("workout-sheet"), () =>
+      launchPoseAnalyzer({
+        trigger: $("workout-sheet"),
+        standalone: false,
+        exerciseNameOverride: exName,
+        onApplyCustom: async (count) => {
+          if (!block.pendingSets.length) {
+            block.pendingSets.push({
+              weightKg: block.lastWeightKg ?? 0,
+              reps: count,
+            });
+          } else {
+            block.pendingSets[0].reps = count;
+          }
+          closeSquatVideo();
+          if (state.session) renderHevyWorkoutBlocks(state.session);
+          message(
+            "fitness-message",
+            `Đã điền ${count} reps từ Camera AI vào ${exName || "bài tập"}. Bấm ✓ để lưu hiệp.`,
+          );
+        },
+      }),
+    );
+  }
+  function renderHevyWorkoutBlocks(session) {
+    const container = $("hevy-workout-blocks");
+    if (!container) return;
+    if (isRun(session.plannedContent) || session.status !== "in_progress" || state.setEdit) {
+      container.hidden = true;
+      container.replaceChildren();
+      return;
+    }
+    container.hidden = false;
+    const blocks = ensureHevyBlocks(session);
+    if (!blocks.length) {
+      const emptyBox = node("div", null, "hevy-empty-workout");
+      emptyBox.innerHTML = `<svg aria-hidden="true" class="hevy-empty-icon"><use href="#i-fitness"></use></svg>`;
+      emptyBox.append(
+        node("h3", "Bắt đầu buổi tập"),
+        node("p", "Thêm bài tập đầu tiên để ghi từng hiệp như Hevy.", "small muted"),
+        button(
+          "+ Thêm bài tập",
+          () => openHevyExercisePicker("add"),
+          "hevy-primary-btn",
+        ),
+      );
+      const secondaryRow = node("div", null, "hevy-quick-tools below-sm");
+      secondaryRow.append(
+        button(
+          "Camera AI",
+          () =>
+            run("fitness-message", emptyBox, () =>
+              launchPoseAnalyzer({ trigger: emptyBox, standalone: false }),
+            ),
+          "hevy-tool-btn fitness-coach-cta",
+        ),
+        button(
+          "Hủy buổi tập",
+          (ev) =>
+            run("fitness-message", ev.currentTarget, () =>
+              deleteWorkoutSession(session, {
+                confirmTitle: "Hủy & xóa buổi tập",
+                confirmMessage: `Hủy và xóa luôn buổi “${session.title}”? Buổi này sẽ không lưu trong lịch sử.`,
+                confirmText: "Hủy & xóa",
+                doneMessage: "Đã hủy và xóa buổi tập.",
+              }),
+            ),
+          "hevy-tool-btn hevy-discard-btn",
+        ),
+      );
+      emptyBox.append(secondaryRow);
+      container.replaceChildren(emptyBox);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    blocks.forEach((block, blockIndex) => {
+      if (!block.lastSetLoaded) fetchHevyLastSet(block);
+      const ex = state.exercises.find((e) => e.id === block.exerciseId);
+      const exName =
+        (session.sets || []).find((s) => s.exerciseId === block.exerciseId)
+          ?.exerciseName ||
+        ex?.name ||
+        "Bài tập";
+      const loggedSets = (session.sets || []).filter(
+        (s) => s.exerciseId === block.exerciseId,
+      );
+      const sec = node("section", null, "hevy-live-ex");
+      const head = node("div", null, "hevy-live-ex-head");
+      const titleBtn = node("button", null, "hevy-ex-title-btn");
+      titleBtn.type = "button";
+      titleBtn.setAttribute("aria-label", `Xem video mẫu ${exName}`);
+      titleBtn.title = "Mở video mẫu & hướng dẫn bài tập";
+      titleBtn.append(
+        node("span", exName, "hevy-ex-title-text"),
+        node("span", "›", "hevy-ex-chevron"),
+      );
+      titleBtn.addEventListener("click", (ev) =>
+        run("fitness-message", ev.currentTarget, () =>
+          openExerciseGuide(ex || block.exerciseId),
+        ),
+      );
+      const moreBtn = button(
+        "⋮",
+        () => {
+          hevyActionContext.blockIndex = blockIndex;
+          openSheet("exercise-action-sheet");
+        },
+        "hevy-more-btn",
+      );
+      moreBtn.setAttribute("aria-label", `Tùy chọn cho ${exName}`);
+      head.append(titleBtn, moreBtn);
+
+      const pillRow = node("div", null, "hevy-ex-pills");
+      const restPill = button(
+        `⏱ ${formatRestBadge(block.restSeconds)}`,
+        () => {
+          const cycle = [60, 90, 120, 150, 0];
+          const curIdx = cycle.indexOf(block.restSeconds);
+          block.restSeconds = cycle[(curIdx + 1) % cycle.length];
+          renderHevyWorkoutBlocks(session);
+        },
+        "hevy-meta-pill",
+      );
+      const camPill = button(
+        "Camera AI",
+        () => launchCameraForHevyBlock(block),
+        "hevy-meta-pill is-camera",
+      );
+      pillRow.append(restPill, camPill);
+      sec.append(head, pillRow);
+
+      const grid = node("div", null, "hevy-set-grid");
+      const colHead = node("div", null, "hevy-set-grid-head");
+      for (const lbl of ["HIỆP", "TRƯỚC ĐÓ", "KG", "REPS", "✓"]) {
+        colHead.append(node("span", lbl));
+      }
+      grid.append(colHead);
+
+      // 1) Logged sets from server (emerald green completed Hevy rows)
+      loggedSets.forEach((set, idx) => {
+        const row = node("div", null, "hevy-set-row is-done");
+        row.dataset.setId = set.id;
+        row.append(
+          node("span", String(idx + 1), "hevy-set-num mono-num"),
+          node(
+            "span",
+            block.lastSetText || "—",
+            "hevy-set-prev mono-num",
+          ),
+          node("span", num(set.weightKg), "hevy-set-val mono-num"),
+          node("span", num(set.reps), "hevy-set-val mono-num"),
+        );
+        const doneBtn = button(
+          "✓",
+          (ev) =>
+            run("fitness-message", ev.currentTarget, async () => {
+              if (
+                !(await uiConfirm(
+                  `Xóa hiệp ${idx + 1} (${num(set.weightKg)} kg × ${num(set.reps)}) của ${exName}?`,
+                  { title: "Xóa hiệp đã ghi", confirmText: "Xóa", danger: true },
+                ))
+              )
+                return;
+              await api(`/workout-sessions/${session.id}/sets/${set.id}`, {
+                method: "DELETE",
+                etag: state.sessionEtag,
+              });
+              await loadSession(session.id);
+              await loadSessions();
+              message("fitness-message", "Đã xóa hiệp và cập nhật tổng tạ.");
+            }),
+          "hevy-check-btn is-checked",
+        );
+        doneBtn.title = "Đã lưu · Bấm để xóa hiệp này";
+        doneBtn.setAttribute("aria-label", `Đã lưu hiệp ${idx + 1}, bấm để xóa`);
+        row.append(doneBtn);
+        grid.append(row);
+      });
+
+      // 2) Pending interactive set rows (auto-select on focus, tap PREVIOUS to fill, tap ✓ to log)
+      block.pendingSets.forEach((pending, pIdx) => {
+        const setNumber = loggedSets.length + pIdx + 1;
+        const row = node("div", null, "hevy-set-row");
+        const numBadge = node("span", String(setNumber), "hevy-set-num mono-num");
+        const prevBtn = node("button", block.lastSetText || "—", "hevy-set-prev-btn mono-num");
+        prevBtn.type = "button";
+        prevBtn.title = block.lastSetText ? "Bấm để điền thông số lần trước" : "";
+        const kgInput = document.createElement("input");
+        kgInput.type = "number";
+        kgInput.inputMode = "decimal";
+        kgInput.min = "0";
+        kgInput.max = "10000";
+        kgInput.step = "0.5";
+        kgInput.value = String(pending.weightKg);
+        kgInput.className = "hevy-num-input mono-num";
+        kgInput.setAttribute("aria-label", `Tạ (kg) hiệp ${setNumber}`);
+        kgInput.addEventListener("focus", () => kgInput.select());
+        kgInput.addEventListener("input", () => {
+          pending.weightKg = Number(kgInput.value) || 0;
+        });
+
+        const repsInput = document.createElement("input");
+        repsInput.type = "number";
+        repsInput.inputMode = "numeric";
+        repsInput.min = "1";
+        repsInput.max = "10000";
+        repsInput.step = "1";
+        repsInput.value = String(pending.reps);
+        repsInput.className = "hevy-num-input mono-num";
+        repsInput.setAttribute("aria-label", `Số lần hiệp ${setNumber}`);
+        repsInput.addEventListener("focus", () => repsInput.select());
+        repsInput.addEventListener("input", () => {
+          pending.reps = Number(repsInput.value) || 1;
+        });
+
+        prevBtn.addEventListener("click", () => {
+          if (block.lastWeightKg != null && block.lastReps != null) {
+            pending.weightKg = block.lastWeightKg;
+            pending.reps = block.lastReps;
+            kgInput.value = String(pending.weightKg);
+            repsInput.value = String(pending.reps);
+          }
+        });
+
+        const checkBtn = button(
+          "✓",
+          (ev) =>
+            run("fitness-message", ev.currentTarget, async () => {
+              const weightKg = Number(kgInput.value);
+              const reps = Number(repsInput.value);
+              if (!Number.isFinite(weightKg) || weightKg < 0)
+                throw new Error("Mức tạ phải ≥ 0 kg.");
+              if (!Number.isFinite(reps) || reps < 1)
+                throw new Error("Số lần (reps) phải ≥ 1.");
+              await api(`/workout-sessions/${session.id}/sets`, {
+                method: "POST",
+                etag: state.sessionEtag,
+                body: {
+                  exerciseId: block.exerciseId,
+                  weightKg,
+                  reps,
+                  rpe: null,
+                },
+              });
+              block.pendingSets.splice(pIdx, 1);
+              if (!block.pendingSets.length) {
+                block.pendingSets.push({ weightKg, reps });
+              }
+              await loadSession(session.id);
+              await loadSessions();
+              if (block.restSeconds > 0 && state.session?.status === "in_progress") {
+                $("rest-timer-bar").hidden = false;
+                startRestTimer(block.restSeconds);
+              }
+            }),
+          "hevy-check-btn",
+        );
+        checkBtn.setAttribute("aria-label", `Hoàn thành hiệp ${setNumber}`);
+        row.append(numBadge, prevBtn, kgInput, repsInput, checkBtn);
+        grid.append(row);
+      });
+
+      sec.append(grid);
+      const addSetBtn = button(
+        "+ Thêm hiệp",
+        () => {
+          const last =
+            block.pendingSets.at(-1) ||
+            loggedSets.at(-1) || {
+              weightKg: block.lastWeightKg ?? 0,
+              reps: block.lastReps ?? 10,
+            };
+          block.pendingSets.push({
+            weightKg: Number(last.weightKg) || 0,
+            reps: Number(last.reps) || 10,
+          });
+          renderHevyWorkoutBlocks(session);
+        },
+        "hevy-add-set-btn",
+      );
+      sec.append(addSetBtn);
+      frag.append(sec);
+    });
+
+    const footerActions = node("div", null, "hevy-live-footer");
+    footerActions.append(
+      button(
+        "+ Thêm bài tập",
+        () => openHevyExercisePicker("add"),
+        "hevy-primary-btn",
+      ),
+    );
+    const bottomTools = node("div", null, "hevy-quick-tools below-sm");
+    if (session.sets?.length) {
+      bottomTools.append(
+        button(
+          "Lưu thành buổi tập",
+          (click) =>
+            run("fitness-message", click.currentTarget, async () => {
+              const grouped = new Map();
+              for (const s of session.sets) {
+                const cur = grouped.get(s.exerciseId) || {
+                  exerciseId: s.exerciseId,
+                  sets: 0,
+                  reps: s.reps,
+                  weightKg: s.weightKg,
+                };
+                cur.sets += 1;
+                cur.reps = s.reps;
+                cur.weightKg = s.weightKg;
+                grouped.set(s.exerciseId, cur);
+              }
+              closeSheet("workout-sheet");
+              await routineDraft({
+                title: session.title,
+                estimatedDurationMinutes: 60,
+                exercises: [...grouped.values()],
+              });
+            }),
+          "hevy-tool-btn",
+        ),
+      );
+    }
+    bottomTools.append(
+      button(
+        "Hủy buổi tập",
+        (ev) =>
+          run("fitness-message", ev.currentTarget, () =>
+            deleteWorkoutSession(session, {
+              confirmTitle: "Hủy & xóa buổi tập",
+              confirmMessage: `Hủy và xóa luôn buổi “${session.title}”? Toàn bộ hiệp trong buổi này sẽ bị xóa và không hiện trong lịch sử.`,
+              confirmText: "Hủy & xóa",
+              doneMessage: "Đã hủy và xóa buổi tập.",
+            }),
+          ),
+        "hevy-tool-btn hevy-discard-btn",
+      ),
+    );
+    footerActions.append(bottomTools);
+    frag.append(footerActions);
+    container.replaceChildren(frag);
+  }
+  let renameSessionTarget = null;
+  function openRenameSession(session) {
+    renameSessionTarget = {
+      id: session.id,
+      version: session.version,
+      etag: `"${session.version}"`,
+    };
+    const input = $("rename-session-input");
+    if (input) input.value = session.title || "";
+    openSheet("rename-session-dialog");
+    input?.focus();
+    input?.select();
+  }
+  formAction("rename-session-form", "fitness-message", async (form) => {
+    if (!renameSessionTarget) return;
+    const title = value(form, "title");
+    if (!title) throw new Error("Hãy nhập tên mới cho buổi tập.");
+    const target = renameSessionTarget;
+    await api(`/workout-sessions/${target.id}`, {
+      method: "PATCH",
+      etag: target.etag,
+      body: { title },
+    });
+    renameSessionTarget = null;
+    closeSheet("rename-session-dialog");
+    await Promise.all([
+      loadSessions(),
+      loadActiveWorkout(),
+      ...(state.session?.id === target.id
+        ? [loadSession(target.id, false, { replaceSetDraft: true })]
+        : []),
+    ]);
+    if ($("timeline-date")?.value) loadTimeline().catch(() => {});
+    message("fitness-message", "Đã đổi tên buổi tập.");
+  });
+  async function deleteWorkoutSession(
+    session,
+    {
+      confirmTitle = "Xóa buổi tập",
+      confirmMessage = `Xóa vĩnh viễn buổi tập “${session.title}” khỏi lịch sử?`,
+      confirmText = "Xóa",
+      doneMessage = "Đã xóa buổi tập.",
+    } = {},
+  ) {
+    if (
+      !(await uiConfirm(confirmMessage, {
+        title: confirmTitle,
+        confirmText,
+        danger: true,
+      }))
+    )
+      return false;
+    const etag =
+      state.session?.id === session.id && state.sessionEtag
+        ? state.sessionEtag
+        : `"${session.version}"`;
+    await api(`/workout-sessions/${session.id}`, {
+      method: "DELETE",
+      etag,
+    });
+    hevyWorkouts.delete(session.id);
+    if (state.session?.id === session.id) {
+      cancelSetEdit();
+      stopRestTimer();
+      stopWorkoutElapsedTimer();
+      state.session = null;
+      state.sessionEtag = null;
+      closeSheet("workout-sheet");
+    }
+    await Promise.all([loadSessions(), loadActiveWorkout()]);
+    if ($("timeline-date")?.value) loadTimeline().catch(() => {});
+    message("fitness-message", doneMessage);
+    return true;
   }
   async function loadSessions() {
     loading("session-list");
     const { data } = await api(
       `/workout-sessions?page=${state.sessionPage}&size=${pageSize}`,
     );
-    if (!data.items.length)
+    const visibleItems = (data.items || []).filter(
+      (session) => session.status !== "skipped",
+    );
+    if (!visibleItems.length)
       empty(
         "session-list",
-        "Chưa có buổi tập nào. Bấm “+ Bắt đầu buổi tập” ở trên để bắt đầu.",
+        "Chưa có buổi tập nào. Bấm “+ Bắt đầu buổi tập trống” ở trên để ghi buổi đầu tiên.",
       );
     else
       $("session-list").replaceChildren(
-        ...data.items.map((session) => {
+        ...visibleItems.map((session) => {
           const card = node(
             "article",
             null,
-            `item session-history-card${session.id === state.session?.id ? " selected" : ""}`,
+            `hevy-feed-card session-history-card${session.id === state.session?.id ? " selected" : ""}`,
           );
           card.dataset.sessionId = session.id;
           card.tabIndex = 0;
@@ -2001,34 +3196,94 @@
             run("fitness-message", card, () => loadSession(session.id, true));
           card.addEventListener("click", openThis);
           card.addEventListener("keydown", (event) => {
+            if (event.target !== card) return;
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
               openThis();
             }
           });
-          const head = node("div", null, "item-head");
+          const head = node("div", null, "hevy-feed-head");
           const status = session.status;
-          head.append(
+          const titleBox = node("div", null, "hevy-feed-title");
+          titleBox.append(
             node("h3", session.title),
+            node(
+              "span",
+              when(session.startedAt || session.scheduledAt),
+              "hevy-feed-time",
+            ),
+          );
+          head.append(
+            titleBox,
             node(
               "span",
               labels[status] || status,
               sessionPillClass[status] || "pill",
             ),
           );
-          card.append(
-            head,
-            node(
-              "p",
-              when(session.startedAt || session.scheduledAt),
-              "item-time",
-            ),
-            node(
-              "p",
-              `${session.sets?.length ?? 0} hiệp · ${num(session.totalVolumeKg)} kg`,
-              "mono-num small muted",
-            ),
-          );
+          const durText =
+            status === "in_progress"
+              ? "Đang tập"
+              : formatDurationShort(
+                  session.startedAt,
+                  session.endedAt,
+                  session.estimatedDurationMinutes,
+                );
+          const kpis = node("div", null, "hevy-feed-kpis");
+          const metrics = [
+            ["Thời lượng", durText],
+            ["Tổng tạ", `${num(session.totalVolumeKg)} kg`],
+            ["Hiệp", String(session.sets?.length ?? 0)],
+          ];
+          if (isRun(session.plannedContent)) metrics.splice(1);
+          for (const [lbl, val] of metrics) {
+            const cell = node("div", null, "hevy-feed-kpi");
+            cell.append(
+              node("span", lbl, "hevy-kpi-label"),
+              node("strong", val, "mono-num"),
+            );
+            kpis.append(cell);
+          }
+          card.append(head, kpis);
+          if (session.sets?.length) {
+            const counts = new Map();
+            for (const s of session.sets) {
+              const ex = state.exercises.find((item) => item.id === s.exerciseId);
+              const name = s.exerciseName || ex?.name || "Bài tập";
+              counts.set(name, (counts.get(name) || 0) + 1);
+            }
+            const summaryLine = [...counts.entries()]
+              .slice(0, 3)
+              .map(([name, count]) => `${count}× ${name}`)
+              .join(" · ");
+            const extra = counts.size > 3 ? ` +${counts.size - 3} bài` : "";
+            card.append(
+              node("p", summaryLine + extra, "hevy-feed-exercises small muted"),
+            );
+          }
+          if (status === "completed") {
+            const feedActions = node("div", null, "hevy-feed-actions");
+            const renameBtn = button(
+              "Đổi tên",
+              (ev) => {
+                ev.stopPropagation();
+                openRenameSession(session);
+              },
+              "hevy-feed-action-btn",
+            );
+            const deleteBtn = button(
+              "Xóa",
+              (ev) => {
+                ev.stopPropagation();
+                run("fitness-message", ev.currentTarget, () =>
+                  deleteWorkoutSession(session),
+                );
+              },
+              "hevy-feed-action-btn is-danger",
+            );
+            feedActions.append(renameBtn, deleteBtn);
+            card.append(feedActions);
+          }
           return card;
         }),
       );
@@ -2056,6 +3311,7 @@
   async function loadSession(id, openDrawer = true, { replaceSetDraft = false } = {}) {
     const switched = state.session?.id !== id;
     if (switched && !replaceSetDraft && !discardForm("set-form")) return;
+    if (switched) closeSquatVideo();
     const result = await api(`/workout-sessions/${id}`);
     if (switched) {
       cancelSetEdit();
@@ -2081,6 +3337,7 @@
     if (openDrawer) {
       openSheet("workout-sheet");
       refreshOneHandPrev();
+      syncActiveWorkoutPill();
     }
     document
       .querySelectorAll("[data-session-id]")
@@ -2092,25 +3349,56 @@
     const session = state.session;
     if (!session) return;
     const running = isRun(session.plannedContent);
+    stopWorkoutElapsedTimer();
     const target = $("session-detail");
     const history = $("session-history");
     history.replaceChildren();
     const status = session.status;
     $("workout-sheet").classList.toggle("is-recording", status === "in_progress");
-    const head = node("div", null, "item-head");
-    head.append(
-      node("h3", session.title),
-      node(
-        "span",
-        labels[status] || status,
-        sessionPillClass[status] || "pill",
-      ),
+    const heading = $("session-detail-heading");
+    if (heading) heading.textContent = session.title || "Buổi tập";
+
+    const liveBar = node("div", null, "hevy-live-bar");
+    const durVal = node(
+      "strong",
+      status === "in_progress"
+        ? formatElapsedClock(session.startedAt)
+        : formatDurationShort(
+            session.startedAt,
+            session.endedAt,
+            session.estimatedDurationMinutes,
+          ),
+      "mono-num",
     );
+    if (status === "in_progress" && session.startedAt) {
+      workoutElapsedTimer = setInterval(() => {
+        if (!$("workout-sheet").open || state.session?.status !== "in_progress") {
+          stopWorkoutElapsedTimer();
+          return;
+        }
+        durVal.textContent = formatElapsedClock(state.session.startedAt);
+      }, 1000);
+    }
+    const durCell = node("div", null, "hevy-live-stat");
+    durCell.append(node("span", "Thời gian"), durVal);
+    const volCell = node("div", null, "hevy-live-stat");
+    volCell.append(
+      node("span", "Tổng tạ"),
+      node("strong", `${num(session.totalVolumeKg)} kg`, "mono-num"),
+    );
+    const setsCell = node("div", null, "hevy-live-stat");
+    setsCell.append(
+      node("span", "Hiệp"),
+      node("strong", String(session.sets?.length ?? 0), "mono-num"),
+    );
+    liveBar.append(durCell);
+    if (!running) liveBar.append(volCell, setsCell);
+
     const timeMeta =
       status === "planned" && !session.startedAt
         ? `Dự kiến: ${when(session.scheduledAt)}`
-        : `Bắt đầu: ${when(session.startedAt)}${session.endedAt ? ` · Kết thúc: ${when(session.endedAt)}` : ""}`;
-    target.replaceChildren(head, node("p", timeMeta, "detail-meta"));
+        : `${labels[status] || status} · ${when(session.startedAt)}${session.endedAt ? ` → ${when(session.endedAt)}` : ""}`;
+    target.replaceChildren(liveBar, node("p", timeMeta, "detail-meta"));
     if (session.note) target.append(node("p", session.note, "detail-meta"));
     if (running) {
       const elapsed = session.endedAt && session.startedAt
@@ -2118,106 +3406,122 @@
       target.append(node("p", elapsed == null
         ? "Chạy bộ · " + session.estimatedDurationMinutes + " phút dự kiến"
         : "Đã chạy " + elapsed + " phút"));
-    } else target.append(
-      stats([
-        [String(session.sets?.length ?? 0), "hiệp đã tập"],
-        [`${num(session.totalVolumeKg)} kg`, "tổng reps × tạ ngoài"],
-      ]),
-    );
+    }
     if (session.sets?.length) {
-      const wrap = node("div", null, "set-table-wrap");
-      const table = node("table", null, "set-table");
-      const thead = node("thead");
-      const headRow = node("tr");
-      for (const [title, cls] of [
-        ["#", "col-idx"],
-        ["Bài tập", "col-ex"],
-        ["Tạ (kg)", "num"],
-        ["Reps", "num"],
-        ["RPE", "num"],
-        ["Thao tác", ""],
-      ]) {
-        headRow.append(node("th", title, cls));
-      }
-      thead.append(headRow);
-      const tbody = node("tbody");
+      // Group completed sets by exercise like Hevy's clean exercise blocks
+      const groups = [];
       for (const [index, set] of session.sets.entries()) {
         const exercise = state.exercises.find(
           (item) => item.id === set.exerciseId,
         );
-        const row = node("tr");
-        const cells = [
-          ["#", String(index + 1), "col-idx"],
-          [
-            "Bài tập",
-            set.exerciseName || exercise?.name || "Bài tập",
-            "col-ex",
-          ],
-          ["Tạ (kg)", num(set.weightKg), "num"],
-          ["Reps", num(set.reps), "num"],
-          ["RPE", set.rpe != null ? num(set.rpe) : "-", "num"],
-        ];
-        for (const [labelText, textVal, cls] of cells) {
-          const td = node("td", textVal, cls);
-          td.dataset.label = labelText;
-          row.append(td);
+        const exName = set.exerciseName || exercise?.name || "Bài tập";
+        const lastGroup = groups.at(-1);
+        if (lastGroup && lastGroup.exerciseId === set.exerciseId) {
+          lastGroup.sets.push({ set, index });
+        } else {
+          groups.push({ exerciseId: set.exerciseId, name: exName, sets: [{ set, index }] });
         }
-        const actions = node("td");
-        actions.dataset.label = "Thao tác";
-        row.dataset.setId = set.id;
-        actions.append(
-          button("Sửa", () => {
-            if (!discardForm("set-form")) return;
-            state.setEdit = {
-              id: set.id,
-              sessionId: session.id,
-              etag: state.sessionEtag,
-            };
-            const form = $("set-form");
-            for (const name of ["exerciseId", "reps", "weightKg", "rpe"])
-              field(form, name).value = set[name] ?? "";
-            $("set-submit").textContent = "✓";
-            $("set-submit").setAttribute("aria-label", "Lưu thay đổi hiệp");
-            refreshOneHandPrev();
-            $("cancel-set-edit").hidden = false;
-            form.hidden = false;
-            clearDirty(form);
-            field(form, "reps").focus();
-          }),
-          button(
-            "Xóa",
-            (click) =>
-              run("fitness-message", click.currentTarget, async () => {
-                if (!confirm("Xóa hiệp này và tính lại volume?")) return;
-                await api(`/workout-sessions/${session.id}/sets/${set.id}`, {
-                  method: "DELETE",
-                  etag: state.sessionEtag,
-                });
-                if (state.setEdit?.id === set.id) cancelSetEdit();
-                await loadSession(session.id);
-                await loadSessions();
-                message("fitness-message", "Đã xóa hiệp và tính lại volume.");
-              }),
-            "danger",
+      }
+      const listWrap = node("div", null, "hevy-logged-groups");
+      for (const group of groups) {
+        const block = node("section", null, "hevy-exercise-block");
+        const blockHead = node("div", null, "hevy-exercise-block-head");
+        const histTitleBtn = node("button", null, "hevy-ex-title-btn");
+        histTitleBtn.type = "button";
+        histTitleBtn.setAttribute("aria-label", `Xem video mẫu ${group.name}`);
+        histTitleBtn.append(
+          node("span", group.name, "hevy-ex-title-text"),
+          node("span", "›", "hevy-ex-chevron"),
+        );
+        histTitleBtn.addEventListener("click", (ev) =>
+          run("fitness-message", ev.currentTarget, () =>
+            openExerciseGuide(group.exerciseId),
           ),
         );
-        row.append(actions);
-        tbody.append(row);
+        blockHead.append(
+          histTitleBtn,
+          node("span", `${group.sets.length} hiệp`, "small muted mono-num"),
+        );
+        block.append(blockHead);
+        const rows = node("div", null, "hevy-logged-rows");
+        for (const [localIdx, { set }] of group.sets.entries()) {
+          const row = node("div", null, "hevy-logged-row");
+          row.dataset.setId = set.id;
+          const left = node("div", null, "hevy-logged-row-main");
+          left.append(
+            node("span", String(localIdx + 1), "hevy-set-badge mono-num"),
+            node(
+              "strong",
+              `${num(set.weightKg)} kg × ${num(set.reps)}`,
+              "mono-num",
+            ),
+          );
+          if (set.rpe != null) {
+            left.append(node("span", `RPE ${num(set.rpe)}`, "hevy-rpe-tag mono-num"));
+          }
+          const actions = node("div", null, "hevy-logged-row-actions");
+          actions.append(
+            button("Sửa", () => {
+              if (!discardForm("set-form")) return;
+              state.setEdit = {
+                id: set.id,
+                sessionId: session.id,
+                etag: state.sessionEtag,
+              };
+              const form = $("set-form");
+              for (const name of ["exerciseId", "reps", "weightKg", "rpe"])
+                field(form, name).value = set[name] ?? "";
+              $("set-submit").textContent = "✓";
+              $("set-submit").setAttribute("aria-label", "Lưu thay đổi hiệp");
+              refreshOneHandPrev();
+              $("cancel-set-edit").hidden = false;
+              form.hidden = false;
+              clearDirty(form);
+              field(form, "reps").focus();
+            }, "hevy-row-btn"),
+            button(
+              "Xóa",
+              (click) =>
+                run("fitness-message", click.currentTarget, async () => {
+                  if (
+                    !(await uiConfirm("Xóa hiệp này và tính lại volume?", {
+                      title: "Xóa hiệp tập",
+                      confirmText: "Xóa",
+                      danger: true,
+                    }))
+                  )
+                    return;
+                  await api(`/workout-sessions/${session.id}/sets/${set.id}`, {
+                    method: "DELETE",
+                    etag: state.sessionEtag,
+                  });
+                  if (state.setEdit?.id === set.id) cancelSetEdit();
+                  await loadSession(session.id);
+                  await loadSessions();
+                  message("fitness-message", "Đã xóa hiệp và tính lại volume.");
+                }),
+              "hevy-row-btn is-danger",
+            ),
+          );
+          row.append(left, actions);
+          rows.append(row);
+        }
+        block.append(rows);
+        listWrap.append(block);
       }
-      table.append(thead, tbody);
-      wrap.append(table);
-      history.append(wrap);
+      history.append(listWrap);
     } else if (!running)
       history.append(
         node(
           "p",
-          "Chưa ghi hiệp nào. Chỉ thêm kết quả sau khi thực hiện.",
-          "small muted",
+          "Chưa ghi hiệp nào. Nhập mức tạ & số lần ở trên rồi bấm ✓ để lưu.",
+          "small muted hevy-empty-sets",
         ),
       );
+    const historyFooter = node("div", null, "actions below");
     if (!running && (session.plannedContent || session.sets?.length)) {
-      history.append(
-        button("Lưu thành buổi tập mẫu", (click) =>
+      historyFooter.append(
+        button("Lưu thành buổi tập", (click) =>
           run("fitness-message", click.currentTarget, async () => {
             let exercises = session.plannedContent?.exercises;
             if (!exercises)
@@ -2229,8 +3533,9 @@
               }));
             if (exercises.length > 30)
               throw new Error(
-                "Buổi có hơn 30 hiệp riêng. Hãy chọn những bài cần lưu vào mẫu.",
+                "Buổi có hơn 30 hiệp riêng. Hãy chọn những bài cần lưu vào buổi tập.",
               );
+            closeSheet("workout-sheet");
             await routineDraft({
               title: session.title,
               estimatedDurationMinutes: session.estimatedDurationMinutes || 60,
@@ -2240,6 +3545,20 @@
         ),
       );
     }
+    if (status === "completed") {
+      historyFooter.append(
+        button("Đổi tên", () => openRenameSession(session), "secondary"),
+        button(
+          "Xóa buổi tập",
+          (click) =>
+            run("fitness-message", click.currentTarget, () =>
+              deleteWorkoutSession(session),
+            ),
+          "danger",
+        ),
+      );
+    }
+    if (historyFooter.childElementCount) history.append(historyFooter);
     if (session.plannedContent && !running) {
       const details = node("details", null, "plan-details below");
       details.append(
@@ -2248,45 +3567,58 @@
       );
       history.append(details);
     }
-    $("set-form").hidden = (running || status !== "in_progress") && !state.setEdit;
-    $("complete-session").hidden = status !== "in_progress";
+    const isRecording = status === "in_progress";
+    const useHevyLive = !running && isRecording && !state.setEdit;
+    $("set-form").hidden = !state.setEdit;
+    $("session-history").hidden = useHevyLive;
+    $("complete-session").hidden = !isRecording;
     $("complete-session").disabled = false;
-    $("rest-timer-bar").hidden = running || status !== "in_progress";
+    if ($("rest-timer-toggle")) $("rest-timer-toggle").hidden = running || !isRecording;
+    if (running || !isRecording) {
+      $("rest-timer-bar").hidden = true;
+      stopRestTimer();
+    } else if (!restTimerInterval && restTimerRemaining <= 0) {
+      $("rest-timer-bar").hidden = true;
+    }
+    renderHevyWorkoutBlocks(session);
     const nextNum = $("onehand-next-num");
     if (nextNum)
       nextNum.textContent = String((session.sets?.length ?? 0) + 1);
-    if (status !== "in_progress") stopRestTimer();
     updateRepeatSet();
     if (status === "planned") {
       const controls = node("div", null, "actions below");
-      for (const [label, body, styleClass] of [
-        [
+      controls.append(
+        button(
           "Bắt đầu buổi tập",
-          () => ({
-            status: "in_progress",
-            startedAt: new Date().toISOString(),
-          }),
+          () =>
+            run("fitness-message", controls, async () => {
+              await api(`/workout-sessions/${session.id}`, {
+                method: "PATCH",
+                etag: state.sessionEtag,
+                body: {
+                  status: "in_progress",
+                  startedAt: new Date().toISOString(),
+                },
+              });
+              await loadSession(session.id);
+              await Promise.all([loadSessions(), loadActiveWorkout()]);
+            }),
           "primary",
-        ],
-        ["Bỏ qua buổi dự kiến", () => ({ status: "skipped" }), "secondary"],
-      ]) {
-        controls.append(
-          button(
-            label,
-            () =>
-              run("fitness-message", controls, async () => {
-                await api(`/workout-sessions/${session.id}`, {
-                  method: "PATCH",
-                  etag: state.sessionEtag,
-                  body: body(),
-                });
-                await loadSession(session.id);
-                await Promise.all([loadSessions(), loadActiveWorkout()]);
+        ),
+        button(
+          "Bỏ & xóa buổi",
+          (click) =>
+            run("fitness-message", click.currentTarget, () =>
+              deleteWorkoutSession(session, {
+                confirmTitle: "Bỏ & xóa buổi dự kiến",
+                confirmMessage: `Bỏ và xóa luôn buổi dự kiến “${session.title}”?`,
+                confirmText: "Xóa buổi",
+                doneMessage: "Đã bỏ và xóa buổi dự kiến.",
               }),
-            styleClass,
-          ),
-        );
-      }
+            ),
+          "danger",
+        ),
+      );
       target.append(controls);
     }
   }
@@ -2449,47 +3781,39 @@
     } else
       $("exercise-list").replaceChildren(
         ...data.items.map((exercise) => {
-          const card = node("article");
-          card.append(
-            node("h3", exercise.name),
-            node(
-              "p",
-              `${exercise.primaryMuscles.join(", ")} · ${exercise.equipment || "Không dụng cụ"}`,
+          const card = node("button", null, "hevy-catalog-card");
+          card.type = "button";
+          card.setAttribute("aria-label", `Xem hướng dẫn và video mẫu ${exercise.name}`);
+          card.addEventListener("click", (ev) =>
+            run("fitness-message", ev.currentTarget, () =>
+              openExerciseGuide(exercise),
             ),
           );
-          const details = node("details");
-          details.append(node("summary", "Cách thực hiện"));
-          const instructions = node("ol");
-          exercise.instructions.forEach((text) =>
-            instructions.append(node("li", text)),
+          const cardHead = node("div", null, "hevy-catalog-head");
+          cardHead.append(
+            node("span", exercise.name, "hevy-catalog-title"),
+            node("span", "›", "hevy-ex-chevron"),
           );
-          details.append(instructions);
-          card.append(
-            details,
-            button("Chọn bài này", () => {
-              state.exercises = mergeCatalog(state.exercises, [exercise]);
-              if (
-                ![...$("set-exercise").options].some(
-                  (o) => o.value === exercise.id,
-                )
-              )
-                $("set-exercise").append(
-                  new Option(exercise.name, exercise.id),
-                );
-              $("set-exercise").value = exercise.id;
-              activateSubTab("fitness-sessions");
-              refreshOneHandPrev();
-              if (!$("set-form").hidden) {
-                openSheet("workout-sheet");
-                field($("set-form"), "weightKg").focus();
-              } else {
-                message(
-                  "fitness-message",
-                  `Đã chọn ${exercise.name}. Bấm “+ Bắt đầu buổi tập” để ghi hiệp.`,
-                );
-              }
-            }),
+          const musclesVi = (exercise.primaryMuscles || [])
+            .map((m) => muscleLabelsVi[m] || m)
+            .join(", ");
+          const equipVi =
+            equipLabelsVi[exercise.equipment] ||
+            exercise.equipment ||
+            "Không dụng cụ";
+          const media = window.UP_EXERCISE_MEDIA
+            ? window.UP_EXERCISE_MEDIA.getExerciseMedia(exercise)
+            : null;
+          const cardFoot = node("div", null, "hevy-catalog-foot");
+          cardFoot.append(
+            node("span", `${musclesVi || "Toàn thân"} · ${equipVi}`, "small muted"),
+            node(
+              "span",
+              media?.videoSrc ? "Video mẫu" : "Ảnh 2 tư thế",
+              `hevy-media-badge${media?.videoSrc ? " has-video" : ""}`,
+            ),
           );
+          card.append(cardHead, cardFoot);
           return card;
         }),
       );
@@ -2506,16 +3830,22 @@
     const { data } = await api(timelinePath(localDate()));
     state.activeWorkout = ongoingWorkout(data.blocks, new Date()) || null;
     const start = $("start-workout-cta");
-    start.textContent = state.activeWorkout ? "Tiếp tục buổi tập" : "+ Bắt đầu buổi tập";
-    $("active-workout-title").textContent = state.activeWorkout?.title || "";
+    start.textContent = state.activeWorkout
+      ? "Tiếp tục buổi tập đang dở"
+      : "+ Bắt đầu buổi tập trống";
+    start.classList.toggle("is-active-session", Boolean(state.activeWorkout));
+    $("active-workout-title").textContent = state.activeWorkout?.title
+      ? `Đang tập: ${state.activeWorkout.title}`
+      : "";
+    syncActiveWorkoutPill();
   }
   async function loadFitness() {
+    await loadExerciseOptions().catch(() => {});
     await loadTogether([
       loadSessions,
       loadActiveWorkout,
       loadRoutines,
       loadExercises,
-      loadExerciseOptions,
       ...(state.session ? [() => loadSession(state.session.id, false)] : []),
     ]);
   }
@@ -2539,13 +3869,25 @@
   // Nutrition: the server owns all calorie/macro arithmetic and historical food snapshots.
   async function loadProfile() {
     if (dirtyForms.has("profile-form")) {
-      await loadTarget().catch((error) => {
-        if (error.status !== 404) throw error;
-      });
+      if (!state.profileMissing) {
+        await loadTarget().catch((error) => {
+          if (error.status !== 404) throw error;
+        });
+      }
+      return;
+    }
+    if (state.profileMissing) {
+      state.profileEtag = null;
+      state.nutritionTarget = null;
+      $("profile-note").textContent =
+        "Điền hồ sơ nếu bạn muốn xem mục tiêu dinh dưỡng tham khảo.";
+      $("nutrition-target").replaceChildren();
+      renderDaySummary();
       return;
     }
     try {
       const result = await api("/nutrition-profile");
+      state.profileMissing = false;
       state.profileEtag = result.etag;
       const profile = result.data;
       const form = $("profile-form");
@@ -2566,6 +3908,7 @@
       await loadTarget();
     } catch (error) {
       if (error.status !== 404) throw error;
+      state.profileMissing = true;
       state.profileEtag = null;
       state.nutritionTarget = null;
       $("profile-note").textContent =
@@ -2613,6 +3956,7 @@
       etag: state.profileEtag,
       body,
     });
+    state.profileMissing = false;
     state.profileEtag = result.etag;
     $("profile-note").textContent =
       `Đã lưu · Cập nhật ${when(result.data.updatedAt)}`;
@@ -2683,7 +4027,7 @@
             ),
             node(
               "p",
-              `Đạm ${num(food.proteinG)} g · Carb ${num(food.carbsG)} g · Béo ${num(food.fatG)} g`,
+              `Đạm ${num(food.proteinG)} g · Tinh bột ${num(food.carbsG)} g · Béo ${num(food.fatG)} g`,
             ),
           );
           const known = food.allergenDataKnown === true;
@@ -2770,7 +4114,7 @@
       box.hidden = true;
       return;
     }
-    box.textContent = `Tổng tạm tính: ${num(Math.round(kcal))} kcal · Đạm ${num(Math.round(protein * 10) / 10)} g · Carb ${num(Math.round(carbs * 10) / 10)} g · Béo ${num(Math.round(fat * 10) / 10)} g`;
+    box.textContent = `Tổng tạm tính: ${num(Math.round(kcal))} kcal · Đạm ${num(Math.round(protein * 10) / 10)} g · Tinh bột ${num(Math.round(carbs * 10) / 10)} g · Béo ${num(Math.round(fat * 10) / 10)} g`;
     box.hidden = false;
   }
   function renderMealDraft() {
@@ -2880,7 +4224,10 @@
         value(form, "mealType") !== defaults?.mealType;
       if (
         hasDraft &&
-        !confirm("Thay bữa ăn đang nhập bằng form cho bữa dự kiến này?")
+        !(await uiConfirm(
+          "Thay bữa ăn đang nhập bằng form cho bữa dự kiến này?",
+          { title: "Mở bữa dự kiến", confirmText: "Tiếp tục" },
+        ))
       )
         return;
       resetMealForm(meal);
@@ -2988,8 +4335,14 @@
       detail: ["meal-tab-detail", "meal-detail-panel"],
     };
     for (const [key, [btnId, panelId]] of Object.entries(tabs)) {
-      $(btnId)?.setAttribute("aria-pressed", String(key === tab));
-      $(panelId).hidden = key !== tab;
+      const btn = $(btnId);
+      const active = key === tab;
+      if (btn) {
+        btn.setAttribute("aria-pressed", String(active));
+        btn.setAttribute("aria-selected", String(active));
+        btn.tabIndex = active ? 0 : -1;
+      }
+      $(panelId).hidden = !active;
     }
   }
   function openMealSheet(mealType, tab = "quick") {
@@ -3112,7 +4465,7 @@
           node("strong", displayFoodName(food.name)),
           node(
             "span",
-            `${num(food.caloriesKcal)} kcal · ${food.servingSize}${food.servingUnit} · P ${num(food.proteinG)}g · C ${num(food.carbsG)}g · F ${num(food.fatG)}g`,
+            `${num(food.caloriesKcal)} kcal · ${food.servingSize}${food.servingUnit} · Đạm ${num(food.proteinG)}g · Tinh bột ${num(food.carbsG)}g · Béo ${num(food.fatG)}g`,
           ),
         );
         const addBtn = button(
@@ -3201,7 +4554,10 @@
             "span",
             meals.length
               ? `${num(Math.round(slotKcal))} kcal · ${meals.length} lượt`
-              : data.total > pageSize ? "Chưa ghi trên trang này" : "Chưa ghi",
+              : data.total > pageSize
+                ? "Chưa ghi trên trang này"
+                : "Chưa ghi",
+            meals.length ? "meal-slot-value mono-num" : "meal-slot-empty is-empty",
           ),
         );
         toggle.append(meta);
@@ -3272,9 +4628,10 @@
               (click) =>
                 run("nutrition-message", click.currentTarget, async () => {
                   if (
-                    !confirm(
+                    !(await uiConfirm(
                       "Xóa nhật ký bữa ăn này? Bữa dự kiến liên kết sẽ trở về dự kiến để ghi lại.",
-                    )
+                      { title: "Xóa bữa ăn", confirmText: "Xóa", danger: true },
+                    ))
                   )
                     return;
                   await api(`/meal-logs/${meal.id}`, {
@@ -3557,9 +4914,10 @@
   $("ai-disconnect").addEventListener("click", (event) =>
     run("weekplan-message", event.currentTarget, async () => {
       if (
-        !confirm(
+        !(await uiConfirm(
           "Ngắt kết nối ChatGPT này? Dữ liệu và bản nháp trong UP được giữ lại.",
-        )
+          { title: "Ngắt kết nối AI", confirmText: "Ngắt kết nối", danger: true },
+        ))
       )
         return;
       const { data } = await api(
@@ -3917,6 +5275,7 @@
         window.scrollTo({ top: 0, behavior: "instant" });
       requestAnimationFrame(() => fitPlanTimeline(true));
     }
+    if (step === "input" || step === "review") message("weekplan-message");
   }
   function fitPlanTimeline(focusSelection = false) {
     const board = document.querySelector("#plan-detail .shift-board");
@@ -4127,7 +5486,7 @@
     const existing = (state.planTimeline?.blocks || [])
       .filter((block) => !represented.has(block.resourceId))
       .map((block) => ({
-        ...block,
+        ...capEstimatedWorkoutBlock(block),
         id: "existing:" + block.blockId,
         existing: true,
       }));
@@ -4176,7 +5535,7 @@
       ).length;
       selectedCount.replaceChildren(
         node("span", `Đã chọn ${count} hoạt động`),
-        node("span", ` · ${zone}`, "wp-selection-zone"),
+        node("span", ` · ${formatZoneLabel(zone)}`, "wp-selection-zone"),
       );
       accept.textContent = `Thêm ${count} hoạt động vào lịch`;
       accept.disabled = count === 0;
@@ -4815,7 +6174,12 @@
   }
 
   async function rejectPlan(id) {
-    if (!confirm("Từ chối các mục chưa nhận? Các mục đã nhận vẫn được giữ."))
+    if (
+      !(await uiConfirm(
+        "Từ chối các mục chưa nhận? Các mục đã nhận vẫn được giữ.",
+        { title: "Từ chối bản nháp", confirmText: "Từ chối", danger: true },
+      ))
+    )
       return;
     await api(`/week-plans/${id}:reject`, {
       method: "POST",
@@ -4892,11 +6256,12 @@
           : ids,
       );
       if (
-        !confirm(
+        !(await uiConfirm(
           acceptAll
             ? "Thêm tất cả mục còn lại vào lịch của bạn?"
             : `Thêm ${ids.length} mục đã chọn vào lịch của bạn?`,
-        )
+          { title: "Thêm vào lịch", confirmText: "Thêm vào lịch" },
+        ))
       )
         return;
       const signature = JSON.stringify({
@@ -4957,7 +6322,7 @@
       $(id).replaceChildren();
     fillOptions("weekly-routine", [], "Luân phiên theo nhóm cơ");
     fillOptions("weekly-templates", []);
-    $("routine-save").textContent = "Lưu buổi tập mẫu";
+    $("routine-save").textContent = "Lưu buổi tập";
     $("template-save").textContent = "Lưu bữa mẫu";
     $("routine-cancel").hidden = $("template-cancel").hidden = true;
   }
@@ -5134,7 +6499,7 @@
     library.routineEdit = null;
     $("routine-form").reset();
     $("routine-exercises").replaceChildren();
-    $("routine-save").textContent = "Lưu buổi tập mẫu";
+    $("routine-save").textContent = "Lưu buổi tập";
     $("routine-cancel").hidden = true;
     $("routine-editor").open = false;
     clearDirty($("routine-form"));
@@ -5162,8 +6527,8 @@
       data.shortDurationMinutes ?? "";
     data.exercises.forEach(routineRow);
     $("routine-save").textContent = edit
-      ? "Lưu thay đổi mẫu"
-      : "Lưu buổi tập mẫu";
+      ? "Lưu thay đổi"
+      : "Lưu buổi tập";
     $("routine-cancel").hidden = !edit;
     $("routine-library").scrollIntoView({ block: "start" });
     field($("routine-form"), "title").focus();
@@ -5202,7 +6567,7 @@
       };
     });
     if (!exercises.length)
-      throw new Error("Thêm ít nhất một bài vào buổi tập mẫu.");
+      throw new Error("Thêm ít nhất một bài vào buổi tập.");
     const edit = library.routineEdit;
     await api(edit ? `/workout-routines/${edit.id}` : "/workout-routines", {
       method: edit ? "PUT" : "POST",
@@ -5219,7 +6584,7 @@
     cancelRoutine();
     library.routinePage = 1;
     await loadRoutines();
-    message("fitness-message", "Đã lưu buổi tập mẫu.");
+    message("fitness-message", "Đã lưu buổi tập.");
   });
   formAction("template-form", "nutrition-message", async (form) => {
     const items = [
@@ -5305,42 +6670,285 @@
       );
     });
     const disclosure = node("details", null, "form-options below-sm");
-    disclosure.append(node("summary", "Lên lịch từ mẫu"), form);
+    disclosure.append(
+      node(
+        "summary",
+        kind === "workout-routines" ? "Lên lịch buổi tập" : "Lên lịch từ mẫu",
+      ),
+      form,
+    );
     card.append(disclosure);
   }
-  async function loadRoutines() {
-    const { data } = await api(
-      `/workout-routines?page=${library.routinePage}&size=${pageSize}`,
-    );
-    state.routinesCache = data.items || [];
-    const quickWrap = $("fitness-routines-quick");
-    if (quickWrap) {
-      if (state.routinesCache.length) {
-        quickWrap.hidden = false;
-        quickWrap.replaceChildren(
-          ...state.routinesCache.slice(0, 6).map((r) => {
-            const tile = node("button", null, "routine-quick-card");
-            tile.type = "button";
-            tile.append(
-              node("strong", r.title),
-              node(
-                "span",
-                `${r.estimatedDurationMinutes} phút · ${r.exercises.length} bài · Bấm để tập`,
-              ),
-            );
-            tile.addEventListener("click", (ev) =>
-              run("fitness-message", ev.currentTarget, () =>
-                startQuickSession(r.title),
-              ),
-            );
-            return tile;
-          }),
-        );
-      } else {
-        quickWrap.hidden = true;
-        quickWrap.replaceChildren();
-      }
+  function routineFoldersKey() {
+    return `up.fitness.routineFolders.v1.${state.userId || "anon"}`;
+  }
+  function loadRoutineFolders() {
+    try {
+      const raw = localStorage.getItem(routineFoldersKey());
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.filter((f) => f && typeof f.id === "string" && typeof f.name === "string" && Array.isArray(f.routineIds))
+        : [];
+    } catch {
+      return [];
     }
+  }
+  function saveRoutineFolders(folders) {
+    try {
+      localStorage.setItem(routineFoldersKey(), JSON.stringify(folders));
+    } catch {
+      /* storage quota or private mode */
+    }
+  }
+  let routineFolderEditId = null;
+  function buildQuickRoutineCard(r) {
+    const card = node("article", null, "hevy-routine-card");
+    const head = node("div", null, "hevy-routine-head");
+    head.append(
+      node("h3", r.title),
+      node("span", `${r.estimatedDurationMinutes} phút`, "small muted mono-num"),
+    );
+    const exPreview = (r.exercises || [])
+      .slice(0, 4)
+      .map((item) => {
+        const ex = state.exercises.find((e) => e.id === item.exerciseId);
+        return ex?.name || "Bài tập";
+      })
+      .join(", ");
+    const more =
+      (r.exercises || []).length > 4
+        ? ` +${r.exercises.length - 4} bài`
+        : "";
+    const previewEl = node(
+      "p",
+      exPreview ? `${exPreview}${more}` : `${r.exercises.length} bài tập`,
+      "hevy-routine-preview small muted",
+    );
+    const startBtn = button(
+      "Bắt đầu buổi tập",
+      (ev) =>
+        run("fitness-message", ev.currentTarget, () =>
+          startQuickSession(r.title, r),
+        ),
+      "hevy-routine-start-btn",
+    );
+    card.append(head, previewEl, startBtn);
+    return card;
+  }
+  function renderQuickRoutines() {
+    const quickWrap = $("fitness-routines-quick");
+    if (!quickWrap) return;
+    quickWrap.hidden = false;
+    const allRoutines = state.routinesCache || [];
+    if (!allRoutines.length) {
+      const emptyCard = node("div", null, "hevy-routine-empty");
+      emptyCard.append(
+        node("strong", "Chưa có buổi tập nào"),
+        node(
+          "p",
+          "Tạo sẵn từng buổi tập (Push, Pull, Legs…) rồi tổng hợp thành Routine hoặc bắt đầu trong 1 chạm.",
+          "small muted",
+        ),
+        button(
+          "+ Tạo buổi tập đầu tiên",
+          () => $("open-new-routine-quick")?.click(),
+          "hevy-tool-btn",
+        ),
+      );
+      quickWrap.replaceChildren(emptyCard);
+      return;
+    }
+    const byId = new Map(allRoutines.map((r) => [r.id, r]));
+    const folders = loadRoutineFolders();
+    const assigned = new Set();
+    const frag = document.createDocumentFragment();
+    let folderCount = 0;
+
+    for (const folder of folders) {
+      const members = folder.routineIds
+        .map((id) => byId.get(id))
+        .filter(Boolean);
+      if (!members.length) continue;
+      folderCount += 1;
+      for (const m of members) assigned.add(m.id);
+      const sec = node("div", null, "hevy-folder");
+      const head = node("div", null, "hevy-folder-head");
+      const toggleBtn = button(
+        `${folder.collapsed ? "▸" : "▾"} ${folder.name} (${members.length})`,
+        () => {
+          const next = loadRoutineFolders().map((f) =>
+            f.id === folder.id ? { ...f, collapsed: !f.collapsed } : f,
+          );
+          saveRoutineFolders(next);
+          renderQuickRoutines();
+        },
+        "hevy-folder-toggle",
+      );
+      toggleBtn.setAttribute("aria-expanded", String(!folder.collapsed));
+      const editBtn = button(
+        "Sửa",
+        () => openRoutineFolderSheet(folder.id),
+        "hevy-folder-edit",
+      );
+      editBtn.setAttribute("aria-label", `Sửa Routine ${folder.name}`);
+      head.append(toggleBtn, editBtn);
+      sec.append(head);
+      if (!folder.collapsed) {
+        const grid = node("div", null, "hevy-routine-grid");
+        grid.append(...members.map(buildQuickRoutineCard));
+        sec.append(grid);
+      }
+      frag.append(sec);
+    }
+
+    const ungrouped = allRoutines.filter((r) => !assigned.has(r.id));
+    if (ungrouped.length) {
+      if (folderCount > 0) {
+        frag.append(node("p", "Buổi tập lẻ", "hevy-ungrouped-label small muted"));
+      }
+      const grid = node("div", null, "hevy-routine-grid");
+      grid.append(...ungrouped.map(buildQuickRoutineCard));
+      frag.append(grid);
+    }
+    quickWrap.replaceChildren(frag);
+  }
+  function openRoutineFolderSheet(folderId = null) {
+    const folders = loadRoutineFolders();
+    const editing = folderId ? folders.find((f) => f.id === folderId) : null;
+    routineFolderEditId = editing ? editing.id : null;
+    $("routine-folder-title").textContent = editing ? "Sửa Routine" : "Tạo Routine";
+    $("routine-folder-name").value = editing ? editing.name : "";
+    $("routine-folder-delete").hidden = !editing;
+    const selectedSet = new Set(editing ? editing.routineIds : []);
+    const choices = $("routine-folder-choices");
+    const allRoutines = state.routinesCache || [];
+    if (!allRoutines.length) {
+      const box = node("div", null, "hevy-folder-empty");
+      box.append(
+        node(
+          "p",
+          "Bạn chưa có buổi tập nào để tổng hợp. Hãy tạo ít nhất 1 buổi tập trước.",
+          "small muted",
+        ),
+        button(
+          "+ Tạo buổi tập trước",
+          () => {
+            closeSheet("routine-folder-sheet");
+            $("open-new-routine-quick")?.click();
+          },
+          "hevy-tool-btn",
+        ),
+      );
+      choices.replaceChildren(box);
+      $("routine-folder-save").disabled = true;
+    } else {
+      $("routine-folder-save").disabled = false;
+      choices.replaceChildren(
+        ...allRoutines.map((r) => {
+          const row = node("label", null, "hevy-folder-choice");
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.name = "routineId";
+          cb.value = r.id;
+          cb.checked = selectedSet.has(r.id);
+          const copy = node("span", null, "hevy-folder-choice-copy");
+          copy.append(
+            node("strong", r.title),
+            node(
+              "span",
+              `${r.estimatedDurationMinutes} phút · ${(r.exercises || []).length} bài`,
+              "small muted",
+            ),
+          );
+          row.append(cb, copy);
+          return row;
+        }),
+      );
+    }
+    openSheet("routine-folder-sheet");
+    $("routine-folder-name")?.focus();
+  }
+  $("open-routine-folder-btn")?.addEventListener("click", () =>
+    openRoutineFolderSheet(null),
+  );
+  formAction("routine-folder-form", "fitness-message", async (form) => {
+    const name = value(form, "name");
+    if (!name) throw new Error("Hãy nhập tên Routine.");
+    const routineIds = [
+      ...$("routine-folder-choices").querySelectorAll(
+        'input[name="routineId"]:checked',
+      ),
+    ].map((el) => el.value);
+    if (!routineIds.length)
+      throw new Error("Chọn ít nhất 1 buổi tập để tổng hợp vào Routine.");
+    const folders = loadRoutineFolders();
+    if (routineFolderEditId) {
+      const next = folders.map((f) =>
+        f.id === routineFolderEditId ? { ...f, name, routineIds } : f,
+      );
+      saveRoutineFolders(next);
+    } else {
+      folders.push({
+        id:
+          typeof crypto !== "undefined" && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `rf-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name,
+        routineIds,
+        collapsed: false,
+      });
+      saveRoutineFolders(folders);
+    }
+    routineFolderEditId = null;
+    closeSheet("routine-folder-sheet");
+    renderQuickRoutines();
+    message("fitness-message", "Đã lưu Routine.");
+  });
+  $("routine-folder-delete")?.addEventListener("click", (ev) =>
+    run("fitness-message", ev.currentTarget, async () => {
+      if (!routineFolderEditId) return;
+      const folder = loadRoutineFolders().find(
+        (f) => f.id === routineFolderEditId,
+      );
+      if (
+        !(await uiConfirm(
+          `Xóa Routine “${folder?.name || ""}”? Các buổi tập bên trong vẫn được giữ nguyên.`,
+          { title: "Xóa Routine", confirmText: "Xóa Routine", danger: true },
+        ))
+      )
+        return;
+      saveRoutineFolders(
+        loadRoutineFolders().filter((f) => f.id !== routineFolderEditId),
+      );
+      routineFolderEditId = null;
+      closeSheet("routine-folder-sheet");
+      renderQuickRoutines();
+      message("fitness-message", "Đã xóa Routine.");
+    }),
+  );
+  $("open-new-routine-quick")?.addEventListener("click", () => {
+    activateSubTab("fitness-routines");
+    const editor = $("routine-editor");
+    if (editor) {
+      editor.open = true;
+      editor.scrollIntoView({ block: "start" });
+    }
+    field($("routine-form"), "title")?.focus();
+  });
+  async function loadRoutines() {
+    const [{ data }, allRes] = await Promise.all([
+      api(`/workout-routines?page=${library.routinePage}&size=${pageSize}`),
+      library.routinePage === 1
+        ? api(`/workout-routines?page=1&size=100`).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+    if (allRes?.data?.items) {
+      state.routinesCache = allRes.data.items;
+    } else if (!state.routinesCache?.length || library.routinePage === 1) {
+      state.routinesCache = data.items || [];
+    }
+    renderQuickRoutines();
     $("routine-list").replaceChildren(
       ...data.items.map((r) => {
         const card = node("article", null, "item");
@@ -5354,26 +6962,40 @@
         );
         const actions = node("div", null, "actions");
         actions.append(
-          button("Sửa mẫu", (click) =>
+          button("Bắt đầu", (click) =>
+            run("fitness-message", click.currentTarget, () =>
+              startQuickSession(r.title, r),
+            ),
+            "primary",
+          ),
+          button("Sửa", (click) =>
             run("fitness-message", click.currentTarget, async () => {
               const x = await api(`/workout-routines/${r.id}`);
               await routineDraft(x.data, { id: r.id, etag: x.etag });
             }),
           ),
           button(
-            "Xóa mẫu",
+            "Xóa",
             (click) =>
               run("fitness-message", click.currentTarget, async () => {
                 if (
-                  !confirm(
-                    `Xóa mẫu “${r.title}”? Các buổi đã lên lịch vẫn được giữ.`,
-                  )
+                  !(await uiConfirm(
+                    `Xóa buổi tập “${r.title}”? Các buổi đã lên lịch vẫn được giữ.`,
+                    { title: "Xóa buổi tập", confirmText: "Xóa", danger: true },
+                  ))
                 )
                   return;
                 await api(`/workout-routines/${r.id}`, {
                   method: "DELETE",
                   etag: `"${r.version}"`,
                 });
+                const cleaned = loadRoutineFolders()
+                  .map((f) => ({
+                    ...f,
+                    routineIds: f.routineIds.filter((id) => id !== r.id),
+                  }))
+                  .filter((f) => f.routineIds.length > 0);
+                saveRoutineFolders(cleaned);
                 if (library.routineEdit?.id === r.id) cancelRoutine();
                 await loadRoutines();
               }),
@@ -5388,7 +7010,7 @@
     if (!data.items.length)
       empty(
         "routine-list",
-        "Chưa có buổi tập mẫu. Tạo một mẫu để lên lịch nhanh cho lần sau.",
+        "Chưa có buổi tập nào. Tạo một buổi tập để bắt đầu nhanh hoặc tổng hợp thành Routine.",
       );
     paginate("routine-pagination", data, library.routinePage, (p) => {
       library.routinePage = p;
@@ -5448,9 +7070,10 @@
             (click) =>
               run("nutrition-message", click.currentTarget, async () => {
                 if (
-                  !confirm(
+                  !(await uiConfirm(
                     `Xóa mẫu “${t.title}”? Nhật ký và lịch đã tạo vẫn được giữ.`,
-                  )
+                    { title: "Xóa bữa mẫu", confirmText: "Xóa", danger: true },
+                  ))
                 )
                   return;
                 await api(`/meal-templates/${t.id}`, {
@@ -5577,8 +7200,7 @@
       prompt.append(
         button("Đặt mục tiêu ngày", () => {
           activateSubTab("nutrition-profile");
-          $("profile-panel").open = true;
-          $("profile-panel").scrollIntoView({ block: "center" });
+          $("profile-panel")?.scrollIntoView({ block: "center" });
           field($("profile-form"), "age").focus();
         }),
       );
@@ -5627,6 +7249,29 @@
     $("weekly-routine").disabled = false;
     fillOptions("weekly-templates", m.data.items);
   }
+  function playRestChime() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const now = ctx.currentTime;
+      for (const [offset, freq] of [[0, 740], [0.16, 987.77]]) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.24);
+      }
+      setTimeout(() => ctx.close().catch(() => {}), 700);
+    } catch {
+      /* audio optional */
+    }
+  }
   function stopRestTimer() {
     clearInterval(restTimerInterval);
     restTimerInterval = null;
@@ -5644,19 +7289,27 @@
       ring.classList.remove("is-done");
       ring.setAttribute("stroke-dashoffset", "0");
     }
-    const stopBtn = $("rest-timer-stop");
-    if (stopBtn) stopBtn.hidden = true;
+    for (const id of ["rest-timer-stop", "rest-timer-minus", "rest-timer-plus"]) {
+      const btn = $(id);
+      if (btn) btn.hidden = true;
+    }
   }
   function startRestTimer(seconds) {
     stopRestTimer();
     restTimerTotal = seconds;
     restTimerRemaining = seconds;
+    const bar = $("rest-timer-bar");
+    if (bar) bar.hidden = false;
     const display = $("rest-timer-display");
     const stopBtn = $("rest-timer-stop");
+    const minusBtn = $("rest-timer-minus");
+    const plusBtn = $("rest-timer-plus");
     const svg = $("rest-ring-svg");
     const ring = $("rest-ring-fill");
     const circ = 2 * Math.PI * 13;
     stopBtn.hidden = false;
+    if (minusBtn) minusBtn.hidden = false;
+    if (plusBtn) plusBtn.hidden = false;
     if (svg) svg.hidden = false;
     const renderTick = () => {
       if (restTimerRemaining <= 0) {
@@ -5668,6 +7321,7 @@
           ring.classList.add("is-done");
           ring.setAttribute("stroke-dashoffset", "0");
         }
+        playRestChime();
         return;
       }
       const mins = Math.floor(restTimerRemaining / 60);
@@ -5684,6 +7338,20 @@
       renderTick();
     }, 1000);
   }
+  $("rest-timer-toggle")?.addEventListener("click", () => {
+    const bar = $("rest-timer-bar");
+    if (!bar) return;
+    bar.hidden = !bar.hidden;
+  });
+  $("rest-timer-minus")?.addEventListener("click", () => {
+    if (!restTimerInterval) return;
+    restTimerRemaining = Math.max(1, restTimerRemaining - 15);
+  });
+  $("rest-timer-plus")?.addEventListener("click", () => {
+    if (!restTimerInterval) return;
+    restTimerRemaining += 15;
+    restTimerTotal = Math.max(restTimerTotal, restTimerRemaining);
+  });
   document
     .querySelectorAll("[data-rest-seconds]")
     .forEach((btn) =>
@@ -5691,7 +7359,115 @@
         startRestTimer(Number(btn.dataset.restSeconds)),
       ),
     );
-  $("rest-timer-stop").addEventListener("click", stopRestTimer);
+  $("rest-timer-stop").addEventListener("click", () => {
+    stopRestTimer();
+    $("rest-timer-bar").hidden = true;
+  });
+  const squatVideoButton = $("open-squat-video");
+  const poseCoachButton = $("open-pose-coach");
+  let squatVideo;
+  function canAnalyzeSquat() {
+    return Boolean(state.token && state.session?.status === "in_progress");
+  }
+  function closeSquatVideo() {
+    squatVideo?.controller.abort();
+    squatVideo = null;
+  }
+  function updateSquatVideo() {
+    squatVideoButton.hidden = !canAnalyzeSquat();
+    if (squatVideo && !squatVideo.isCurrent()) closeSquatVideo();
+  }
+  $("workout-sheet").addEventListener("close", updateSquatVideo);
+  function selectedExerciseName() {
+    const select = $("set-exercise");
+    return select?.selectedOptions?.[0]?.textContent || "";
+  }
+  async function launchPoseAnalyzer({
+    trigger,
+    standalone = false,
+    exerciseNameOverride = null,
+    onApplyCustom = null,
+  }) {
+    const form = $("set-form");
+    if (!state.token) return;
+    if (!standalone && (!canAnalyzeSquat() || busy.has(form))) return;
+    closeSquatVideo();
+    const sessionId = state.session?.id || null;
+    const generation = state.generation;
+    const edit = state.setEdit;
+    const controller = new AbortController();
+    const isCurrent = () => {
+      if (controller.signal.aborted || generation !== state.generation || !state.token)
+        return false;
+      if (standalone) return true;
+      return (
+        canAnalyzeSquat() &&
+        state.session?.id === sessionId &&
+        state.setEdit === edit &&
+        $("workout-sheet").open
+      );
+    };
+    squatVideo = { controller, isCurrent };
+    try {
+      const { openSquatVideo } = await import("/squat-video.js?v=hevy-real-3");
+      if (!isCurrent()) return;
+      openSquatVideo(
+        controller.signal,
+        closeSquatVideo,
+        async (count) => {
+          if (standalone || !isCurrent() || busy.has(form)) return;
+          if (onApplyCustom) {
+            await onApplyCustom(count);
+            return;
+          }
+          const reps = field(form, "reps");
+          if (
+            reps.value !== String(count) &&
+            (edit || reps.value !== reps.defaultValue) &&
+            !(await uiConfirm("Thay số lần đang nhập bằng kết quả phân tích AI?", {
+              title: "Áp dụng kết quả AI",
+              confirmText: "Áp dụng",
+            }))
+          )
+            return;
+          reps.value = count;
+          markDirty(form);
+          updateRepeatSet();
+          closeSquatVideo();
+          reps.focus();
+        },
+        {
+          exerciseName:
+            exerciseNameOverride != null
+              ? exerciseNameOverride
+              : standalone
+                ? ""
+                : selectedExerciseName(),
+          allowApply: !standalone,
+        },
+      );
+    } catch (error) {
+      closeSquatVideo();
+      message(
+        "fitness-message",
+        error?.message || "Không mở được Camera AI / Video. Hãy tải lại trang rồi thử lại.",
+        true,
+      );
+    } finally {
+      if (squatVideo?.controller === controller && !$("squat-video").open)
+        closeSquatVideo();
+    }
+  }
+  squatVideoButton.addEventListener("click", () =>
+    run("fitness-message", squatVideoButton, () =>
+      launchPoseAnalyzer({ trigger: squatVideoButton, standalone: false }),
+    ),
+  );
+  poseCoachButton.addEventListener("click", () =>
+    run("fitness-message", poseCoachButton, () =>
+      launchPoseAnalyzer({ trigger: poseCoachButton, standalone: true }),
+    ),
+  );
   const setStatFields = ["reps", "weightKg", "rpe"];
   function setInputsMatch(form, set) {
     return setStatFields.every((name) => {
@@ -5725,6 +7501,7 @@
     return last?.exerciseId === $("set-exercise").value ? last : null;
   }
   function updateRepeatSet() {
+    updateSquatVideo();
     const last = repeatableSet();
     duplicateLastSetButton.hidden = !last;
     previousSetButton.hidden = Boolean(last && setInputsMatch($("set-form"), last));
@@ -5985,7 +7762,9 @@
         "quick-meal": ["allowMoveMeal", "allowReplaceMeal"],
       }[preset];
       if (!flags) return;
-      for (const name of flags) field(form, name).checked = true;
+      const nextPressed = btn.getAttribute("aria-pressed") !== "true";
+      btn.setAttribute("aria-pressed", String(nextPressed));
+      for (const name of flags) field(form, name).checked = nextPressed;
       markDirty(form);
     }),
   );
@@ -6007,6 +7786,25 @@
       box.focus();
     }),
   );
+  function bindTablistKeyboard(container) {
+    const tabs = [...container.querySelectorAll('[role="tab"]')];
+    if (tabs.length < 2) return;
+    container.addEventListener("keydown", (event) => {
+      const idx = tabs.indexOf(document.activeElement);
+      if (idx < 0) return;
+      let next = -1;
+      if (event.key === "ArrowRight") next = (idx + 1) % tabs.length;
+      else if (event.key === "ArrowLeft")
+        next = (idx - 1 + tabs.length) % tabs.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = tabs.length - 1;
+      if (next < 0) return;
+      event.preventDefault();
+      tabs[next].focus();
+      tabs[next].click();
+    });
+  }
+  document.querySelectorAll('[role="tablist"]').forEach(bindTablistKeyboard);
   document.querySelectorAll("[data-subtab]").forEach((btn) =>
     btn.addEventListener("click", () => {
       const target = btn.dataset.subtab;
@@ -6061,15 +7859,34 @@
           return label;
         }),
     );
-    if (!$("rescue-activities").childElementCount)
-      empty(
-        "rescue-activities",
-        "Chưa có hoạt động dự kiến còn ở tương lai trong hôm nay/ngày mai. Lên lịch từ routine hoặc bữa mẫu để bắt đầu.",
+    if (!$("rescue-activities").childElementCount) {
+      const box = node("div", null, "empty rescue-empty");
+      box.append(
+        node(
+          "p",
+          "Chưa có hoạt động dự kiến sắp tới trong hôm nay hoặc ngày mai.",
+          "small muted",
+        ),
       );
+      const actions = node("div", null, "actions below-sm");
+      actions.append(
+        button("Lên kế hoạch tuần", () => openPage("weekplan"), "primary"),
+        button(
+          "Mở buổi tập",
+          () => {
+            activateSubTab("fitness-routines");
+            openPage("fitness");
+          },
+          "secondary",
+        ),
+      );
+      box.append(actions);
+      $("rescue-activities").replaceChildren(box);
+    }
     const templates = await api("/meal-templates?page=1&size=100");
     fillOptions("rescue-templates", templates.data.items);
     $("rescue-zone").textContent =
-      `Chỉ xét phần còn lại của hôm nay/ngày mai theo ${zone}. Các cam kết cố định và kết quả thực tế được giữ.`;
+      `Chỉ xét phần còn lại của hôm nay và ngày mai theo ${formatZoneLabel(zone)}. Lịch cố định và nhật ký đã ghi luôn được giữ nguyên.`;
   }
   function stateDescription(kind, scheduled) {
     if (scheduled.status === "skipped")
@@ -6080,7 +7897,7 @@
     else
       details += ` · ${scheduled.mealContent.items.map((i) => `${displayFoodName(state.foods?.find?.((f) => f.id === i.foodId)?.name || "Món trong mẫu")} × ${num(i.servings)}`).join(", ")} · ${scheduled.estimatedCostVnd == null ? "Chưa rõ chi phí" : num(scheduled.estimatedCostVnd) + " VND (ước tính)"}`;
     if (kind === "meal" && scheduled.totalCaloriesKcal != null)
-      details += ` · ${num(scheduled.totalCaloriesKcal)} kcal · Đạm ${num(scheduled.totalProteinG)} g, carb ${num(scheduled.totalCarbsG)} g, béo ${num(scheduled.totalFatG)} g`;
+      details += ` · ${num(scheduled.totalCaloriesKcal)} kcal · Đạm ${num(scheduled.totalProteinG)} g, tinh bột ${num(scheduled.totalCarbsG)} g, béo ${num(scheduled.totalFatG)} g`;
     return details;
   }
   function renderRescue(proposal) {
@@ -6152,9 +7969,10 @@
           (click) =>
             run("rescue-message", click.currentTarget, async () => {
               if (
-                !confirm(
+                !(await uiConfirm(
                   `Áp dụng ${option.changedBlocks} thay đổi vào lịch dự kiến? Nhật ký thực tế vẫn được giữ.`,
-                )
+                  { title: "Áp dụng phương án", confirmText: "Áp dụng" },
+                ))
               )
                 return;
               const signature = JSON.stringify({
@@ -6197,7 +8015,13 @@
         "Từ chối phương án",
         (click) =>
           run("rescue-message", click.currentTarget, async () => {
-            if (!confirm("Từ chối phương án này và giữ lịch hiện tại?")) return;
+            if (
+              !(await uiConfirm(
+                "Từ chối phương án này và giữ lịch hiện tại?",
+                { title: "Từ chối phương án", confirmText: "Từ chối", danger: true },
+              ))
+            )
+              return;
             const result = await api(
               `/rescue-proposals/${proposal.id}:reject`,
               { method: "POST", etag: rescueState.etag },

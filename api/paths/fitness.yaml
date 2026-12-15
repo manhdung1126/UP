@@ -287,6 +287,27 @@
         $ref: ../components.yaml#/responses/PreconditionRequired
       "409":
         $ref: ../components.yaml#/responses/Conflict
+  delete:
+    tags:
+      - workout-sessions
+    operationId: deleteWorkoutSession
+    summary: Xóa buổi tập
+    description: Xóa buổi tập và các hiệp thuộc buổi đó với If-Match. Khác chủ hoặc không tồn tại trả 404; ETag cũ trả 412.
+    parameters:
+      - $ref: ../components.yaml#/parameters/IfMatch
+    responses:
+      '204':
+        description: Đã xóa buổi tập.
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
 /workout-sessions/{id}/sets:
   parameters:
     - name: id

@@ -3,16 +3,15 @@
 import argparse
 import asyncio
 import json
-from pathlib import Path
 import secrets
 import sys
-
-from fastapi.exceptions import RequestValidationError
-from starlette.exceptions import HTTPException
-from starlette.requests import Request
+from pathlib import Path
 
 from app.common import Problem
 from app.main import create_app
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException
+from starlette.requests import Request
 
 METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "trace"}
 PLANNED = set()
@@ -302,9 +301,9 @@ def main():
             if value.get("x-implementation-status") == "planned"
         }
         errors, notes = [], []
-        if len(expected) != 72 or marked != PLANNED:
+        if len(expected) != 73 or marked != PLANNED:
             errors.append(
-                f"Contract: expected 72 operations and planned={sorted(PLANNED)}, got {len(expected)}, {sorted(marked)}"
+                f"Contract: expected 73 operations and planned={sorted(PLANNED)}, got {len(expected)}, {sorted(marked)}"
             )
         wanted = set(expected) - PLANNED
         if set(actual) != wanted:

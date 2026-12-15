@@ -404,6 +404,25 @@ def test_image_slots_persist_through_draft_edit_and_two_run_fallback(environment
     with env.sessions() as db:
         assert db.scalar(select(func.count()).select_from(WorkoutSession)) == 2
         assert db.scalar(select(func.count()).select_from(Task)) == 0
+        session_id = db.scalar(select(WorkoutSession.id))
+    session_url = "/api/v1/workout-sessions/" + str(session_id)
+    session = env.client.get(session_url, headers=env.auth)
+    assert env.client.delete(session_url, headers=env.auth).status_code == 428
+    assert (
+        env.client.delete(
+            session_url, headers={**env.auth, "If-Match": '"999"'}
+        ).status_code
+        == 412
+    )
+    deleted = env.client.delete(
+        session_url, headers={**env.auth, "If-Match": session.headers["etag"]}
+    )
+    assert deleted.status_code == 204, deleted.text
+    assert env.client.get(session_url, headers=env.auth).status_code == 404
+    remaining = env.client.get("/api/v1/workout-sessions", headers=env.auth)
+    assert remaining.status_code == 200, remaining.text
+    assert remaining.json()["total"] == 1
+    assert remaining.json()["items"][0]["title"] == "Chạy bộ"
 
 
 @pytest.mark.parametrize(
