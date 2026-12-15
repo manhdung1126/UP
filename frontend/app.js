@@ -22,6 +22,8 @@
     session: null,
     sessionEtag: null,
     profileEtag: null,
+    nutritionTarget: null,
+    lastSummary: null,
     exercises: [],
     foods: [],
     mealItems: [],
@@ -29,9 +31,14 @@
     plannedMeal: null,
     plan: null,
     planEtag: null,
+    planDayFilter: "all",
+    planView: "grid",
     pendingPlanAccept: null,
     timelineRequest: 0,
   };
+  let restTimerInterval = null;
+  let restTimerRemaining = 0;
+  let restTimerTotal = 0;
   const dirtyForms = new Set();
   let aiConnection = null;
   let aiProvider = null;
@@ -199,7 +206,33 @@
         new CustomEvent("up:feedback", { detail: { text, error } }),
       );
   }
+  function activateSubTab(panelId) {
+    const panel = document.querySelector(`[data-subpanel="${panelId}"]`);
+    if (!panel) return;
+    const group = panel.dataset.tabGroup;
+    document
+      .querySelectorAll(`[data-subpanel][data-tab-group="${group}"]`)
+      .forEach((el) => {
+        el.hidden = el.dataset.subpanel !== panelId;
+      });
+    document
+      .querySelectorAll(`[data-tab-group="${group}"] [data-subtab]`)
+      .forEach((btn) => {
+        btn.setAttribute("aria-selected", String(btn.dataset.subtab === panelId));
+      });
+  }
+  function setWeekPlanMode(mode) {
+    const isAi = mode === "ai";
+    $("wp-mode-ai").setAttribute("aria-pressed", String(isAi));
+    $("wp-mode-template").setAttribute("aria-pressed", String(!isAi));
+    $("weekplan-ai-panel").hidden = !isAi;
+    $("plan-manual-fields").hidden = isAi;
+  }
   function revealControl(control) {
+    const subpanel = control?.closest?.("[data-subpanel]");
+    if (subpanel) activateSubTab(subpanel.dataset.subpanel);
+    if (control?.closest?.("#plan-manual-fields")) setWeekPlanMode("template");
+    if (control?.closest?.("#weekplan-ai-panel")) setWeekPlanMode("ai");
     for (
       let parent = control?.parentElement;
       parent;
@@ -391,13 +424,18 @@
         : [control]
       : [];
     const previous = controls.map((el) => el.disabled);
+    const submitBtn =
+      control?.tagName === "FORM"
+        ? control.querySelector("button[type=submit]")
+        : control?.tagName === "BUTTON"
+          ? control
+          : null;
     controls.forEach((el) => {
       el.disabled = true;
     });
-    message(scope, "Đang xử lý…");
+    if (submitBtn) submitBtn.setAttribute("aria-busy", "true");
     try {
       await work();
-      if ($(scope).textContent === "Đang xử lý…") message(scope);
     } catch (error) {
       if (!error.cancelled) {
         message(scope, error.message, true);
@@ -408,6 +446,7 @@
         });
       }
     } finally {
+      if (submitBtn) submitBtn.removeAttribute("aria-busy");
       controls.forEach((el, i) => {
         el.disabled = previous[i];
       });
@@ -514,10 +553,31 @@
     state.setEdit = null;
     state.mealEdit = null;
     state.profileEtag = null;
+    state.nutritionTarget = null;
+    state.lastSummary = null;
     state.plan = null;
     state.planEtag = null;
+    state.planDayFilter = "all";
     state.pendingPlanAccept = null;
     state.mealItems = [];
+    stopRestTimer();
+    $("rest-timer-bar").hidden = true;
+    $("set-exercise-suggestions").replaceChildren();
+    $("set-exercise-suggestions").hidden = true;
+    $("meal-food-suggestions").replaceChildren();
+    $("meal-food-suggestions").hidden = true;
+    $("meal-draft-summary").hidden = true;
+    $("ai-oauth-bar").hidden = false;
+    $("ai-live-dot")?.classList.remove("is-live");
+    $("event-drawer").open = false;
+    setWeekPlanMode("ai");
+    for (const tab of [
+      "planner-today",
+      "fitness-sessions",
+      "nutrition-today",
+      "weekplan-create",
+    ])
+      activateSubTab(tab);
     aiConnection = null;
     aiProvider = null;
     aiSelectedSource = null;
@@ -629,7 +689,22 @@
     if (loaders[page]) await run(`${page}-message`, null, loaders[page]);
   }
   $("show-login").addEventListener("click", () => configureAuth("login"));
-  $("show-register").addEventListener("click", () => configureAuth("register"));
+  $("show-register").addEventListener("click", () => {
+    configureAuth("register");
+    updatePasswordHint();
+  });
+  function updatePasswordHint() {
+    if (authMode !== "register") return;
+    const len = field($("auth-form"), "password").value.length;
+    $("password-help").textContent =
+      len >= 12
+        ? `Mật khẩu đạt độ dài tối thiểu (${len}/12 ký tự).`
+        : `Mật khẩu từ 12 đến 72 ký tự (hiện tại: ${len}/12).`;
+  }
+  field($("auth-form"), "password").addEventListener(
+    "input",
+    updatePasswordHint,
+  );
   $("logout").addEventListener("click", (event) =>
     run("global-message", event.currentTarget, async () => {
       if (dirtyForms.size && !confirm("Đăng xuất và bỏ các phần chưa lưu?"))
@@ -863,7 +938,13 @@
               cancelEventEdit();
               await loadTaskOptions();
               const form = $("event-form"),
+                selectedDay = $("timeline-date").value,
                 start = new Date();
+              if (selectedDay && selectedDay !== localDate(start)) {
+                const [y, m, d] = selectedDay.split("-").map(Number);
+                start.setFullYear(y, m - 1, d);
+                start.setHours(9, 0, 0, 0);
+              }
               const end = new Date(
                 start.getTime() + (task.estimateMinutes || 30) * 60000,
               );
@@ -872,6 +953,8 @@
               field(form, "startAt").value = localInput(start);
               field(form, "endAt").value = localInput(end);
               markDirty(form);
+              activateSubTab("planner-today");
+              $("event-drawer").open = true;
               form.scrollIntoView({ block: "center" });
               field(form, "startAt").focus();
             }),
@@ -938,7 +1021,7 @@
     $("task-form").reset();
     clearDirty($("task-form"));
     $("task-form-title").textContent = "Thêm công việc";
-    $("task-submit").textContent = "Lưu công việc";
+    $("task-submit").textContent = "Lưu";
     $("cancel-task-edit").hidden = true;
     $("task-options").open = false;
   }
@@ -1039,11 +1122,17 @@
     state.eventEdit = null;
     $("event-form").reset();
     clearDirty($("event-form"));
-    $("event-form-title").textContent = "Dành một khoảng thời gian";
+    $("event-form-title").textContent = "Thêm sự kiện mới";
     $("event-submit").textContent = "Lưu sự kiện";
     $("cancel-event-edit").hidden = true;
     $("event-options").open = false;
+    $("event-drawer").open = false;
   }
+  $("toggle-event-form").addEventListener("click", () => {
+    const drawer = $("event-drawer");
+    drawer.open = !drawer.open;
+    if (drawer.open) field($("event-form"), "title").focus();
+  });
   async function editEvent(id) {
     const result = await prepareEdit("event-form", async () => {
       const data = await api(`/events/${id}`);
@@ -1061,6 +1150,8 @@
     $("event-submit").textContent = "Lưu thay đổi";
     $("cancel-event-edit").hidden = false;
     $("event-options").open = true;
+    activateSubTab("planner-today");
+    $("event-drawer").open = true;
     clearDirty(form);
     form.scrollIntoView({ block: "center" });
     field(form, "title").focus();
@@ -1122,29 +1213,22 @@
         workout: "Buổi tập",
         meal: "Bữa dự kiến",
       };
-      $("timeline-coverage").textContent =
-        "Chưa có thông tin giờ rảnh. Khoảng trống trong lịch có thể chưa phản ánh đủ cam kết của bạn.";
+      const pills = node("div", null, "coverage-pills");
+      pills.append(node("span", "Chưa có thông tin giờ rảnh", "pill"));
       if (!data.coverage.nutritionProfileKnown)
-        $("timeline-coverage").append(
-          node(
-            "p",
-            "Chưa có hồ sơ dinh dưỡng. Bạn có thể bổ sung trong Dinh dưỡng.",
-          ),
-        );
+        pills.append(node("span", "Chưa có hồ sơ dinh dưỡng", "pill"));
       if (data.coverage.missingContext.includes("workoutEnd"))
-        $("timeline-coverage").append(
-          node(
-            "p",
-            "Có buổi tập đang diễn ra chưa rõ giờ kết thúc. Lịch tạm giữ chỗ đến cuối ngày.",
-          ),
+        pills.append(
+          node("span", "Có buổi tập đang diễn ra chưa rõ giờ kết thúc", "pill"),
         );
+      $("timeline-coverage").replaceChildren(pills);
       $("timeline-conflicts").replaceChildren(
         node(
           "p",
           data.conflicts.length
             ? `Có ${data.conflicts.length} nhóm lịch trùng giờ. Xem các mục được đánh dấu bên dưới.`
             : "Chưa phát hiện lịch trùng giờ trong các mục đã ghi.",
-          data.conflicts.length ? "message error" : "muted",
+          data.conflicts.length ? "notice-warning" : "small muted",
         ),
       );
       const conflicted = new Set(
@@ -1155,62 +1239,82 @@
           .filter((group) => group.certainty === "potential")
           .flatMap((group) => group.blockIds),
       );
-      $("timeline-list").replaceChildren(
-        ...data.blocks.map((block) => {
-          const card = node("article", null, "item");
-          card.dataset.timelineBlock = block.blockId;
+      const blockCards = data.blocks.map((block) => {
+        const card = node("article", null, "item");
+        card.dataset.timelineBlock = block.blockId;
+        card.append(
+          node("span", names[block.kind], "pill"),
+          node("h3", block.title),
+          node(
+            "p",
+            `${when(block.startAt)} → ${when(block.endAt)}${block.endEstimated ? " (tạm tính)" : ""}`,
+            "mono-num",
+          ),
+        );
+        card.append(
+          node(
+            "p",
+            block.flexibility === "fixed"
+              ? "Khung giờ cố định"
+              : "Dự kiến · Chờ bạn xác nhận",
+            "small muted",
+          ),
+        );
+        if (conflicted.has(block.blockId))
           card.append(
-            node("span", names[block.kind], "pill"),
-            node("h3", block.title),
             node(
               "p",
-              `${when(block.startAt)} → ${when(block.endAt)}${block.endEstimated ? " (tạm tính)" : ""}`,
+              potential.has(block.blockId)
+                ? "Có thể trùng giờ · Kiểm tra giờ kết thúc buổi tập"
+                : "Trùng giờ với mục khác",
+              "notice-warning",
             ),
           );
-          card.append(
-            node(
-              "p",
-              block.flexibility === "fixed"
-                ? "Khung giờ cố định"
-                : "Dự kiến · Mọi điều chỉnh cần bạn xác nhận",
-              "small muted",
-            ),
-          );
-          if (conflicted.has(block.blockId))
-            card.append(
-              node(
-                "p",
-                potential.has(block.blockId)
-                  ? "Có thể trùng giờ · Cần kiểm tra giờ kết thúc buổi tập"
-                  : "Trùng giờ với mục khác",
-                "message error",
-              ),
-            );
-          card.append(
-            button(
-              block.kind === "event"
-                ? "Sửa sự kiện"
-                : block.kind === "workout"
-                  ? "Mở buổi tập"
-                  : "Ghi bữa đã ăn",
-              (click) =>
-                run("global-message", click.currentTarget, async () => {
-                  const path = block.resourceUri.replace(/^\/api\/v1/, "");
-                  if (block.kind === "event") await editEvent(block.resourceId);
-                  else if (block.kind === "workout") {
-                    await openPage("fitness");
-                    await loadSession(block.resourceId);
-                    $("session-detail").scrollIntoView({ block: "center" });
-                  } else {
-                    const result = await api(path);
-                    await openPlannedMealForm(result.data);
-                  }
-                }),
-            ),
-          );
-          return card;
-        }),
-      );
+        card.append(
+          button(
+            block.kind === "event"
+              ? "Sửa sự kiện"
+              : block.kind === "workout"
+                ? "Mở buổi tập"
+                : "Ghi bữa đã ăn",
+            (click) =>
+              run("global-message", click.currentTarget, async () => {
+                const path = block.resourceUri.replace(/^\/api\/v1/, "");
+                if (block.kind === "event") await editEvent(block.resourceId);
+                else if (block.kind === "workout") {
+                  await openPage("fitness");
+                  await loadSession(block.resourceId);
+                  $("session-detail").scrollIntoView({ block: "center" });
+                } else {
+                  const result = await api(path);
+                  await openPlannedMealForm(result.data);
+                }
+              }),
+          ),
+        );
+        return { startMs: new Date(block.startAt).getTime(), card };
+      });
+      const timelineNodes = [];
+      const isToday = date === localDate();
+      const now = new Date();
+      const nowMs = now.getTime();
+      let nowInserted = false;
+      const makeNowBar = () =>
+        node(
+          "div",
+          `BÂY GIỜ · ${now.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`,
+          "timeline-now-marker",
+        );
+      for (const entry of blockCards) {
+        if (isToday && !nowInserted && entry.startMs > nowMs) {
+          timelineNodes.push(makeNowBar());
+          nowInserted = true;
+        }
+        timelineNodes.push(entry.card);
+      }
+      if (isToday && !nowInserted && blockCards.length)
+        timelineNodes.push(makeNowBar());
+      $("timeline-list").replaceChildren(...timelineNodes);
       if (!data.blocks.length)
         empty("timeline-list", "Chưa có lịch đã ghi trong ngày này.");
       message("timeline-message");
@@ -1290,9 +1394,17 @@
           const actions = node("div", null, "actions");
           actions.append(
             button("Xem buổi tập", (event) =>
-              run("fitness-message", event.currentTarget, () =>
-                loadSession(session.id),
-              ),
+              run("fitness-message", event.currentTarget, async () => {
+                await loadSession(session.id);
+                if (window.innerWidth <= 900)
+                  $("session-detail-heading").scrollIntoView({
+                    block: "start",
+                    behavior: matchMedia("(prefers-reduced-motion: reduce)")
+                      .matches
+                      ? "instant"
+                      : "smooth",
+                  });
+              }),
             ),
           );
           card.append(actions);
@@ -1365,14 +1477,24 @@
           (item) => item.id === set.exerciseId,
         );
         const row = node("tr");
-        row.append(
-          node("td", String(index + 1), "col-idx"),
-          node("td", set.exerciseName || exercise?.name || "Bài tập", "col-ex"),
-          node("td", num(set.weightKg), "num"),
-          node("td", num(set.reps), "num"),
-          node("td", set.rpe != null ? num(set.rpe) : "-", "num"),
-        );
+        const cells = [
+          ["#", String(index + 1), "col-idx"],
+          [
+            "Bài tập",
+            set.exerciseName || exercise?.name || "Bài tập",
+            "col-ex",
+          ],
+          ["Tạ (kg)", num(set.weightKg), "num"],
+          ["Reps", num(set.reps), "num"],
+          ["RPE", set.rpe != null ? num(set.rpe) : "-", "num"],
+        ];
+        for (const [labelText, textVal, cls] of cells) {
+          const td = node("td", textVal, cls);
+          td.dataset.label = labelText;
+          row.append(td);
+        }
         const actions = node("td");
+        actions.dataset.label = "Thao tác";
         row.dataset.setId = set.id;
         actions.append(
           button("Sửa", () => {
@@ -1458,6 +1580,12 @@
     $("set-form").hidden = status !== "in_progress" && !state.setEdit;
     $("complete-session").hidden = status !== "in_progress";
     $("complete-session").disabled = false;
+    $("rest-timer-bar").hidden = status !== "in_progress";
+    if (status !== "in_progress") stopRestTimer();
+    if (typeof duplicateLastSetButton !== "undefined")
+      duplicateLastSetButton.hidden = !(
+        status === "in_progress" && session.sets?.length
+      );
     if (status === "planned") {
       const controls = node("div", null, "actions below");
       for (const [label, body, styleClass] of [
@@ -1572,6 +1700,30 @@
       ).values(),
     ];
   }
+  function renderPickerSuggestions(containerId, selectId, items, formatter, onPick) {
+    const box = $(containerId);
+    if (!box) return;
+    if (!items.length) {
+      box.replaceChildren();
+      box.hidden = true;
+      return;
+    }
+    box.replaceChildren(
+      ...items.slice(0, 5).map((item) =>
+        button(
+          formatter(item),
+          () => {
+            $(selectId).value = item.id;
+            box.replaceChildren();
+            box.hidden = true;
+            if (onPick) onPick(item);
+          },
+          "secondary",
+        ),
+      ),
+    );
+    box.hidden = false;
+  }
   async function loadExerciseOptions() {
     const request = ++catalogRequests.exercise;
     const q = $("set-exercise-search").value.trim();
@@ -1583,16 +1735,32 @@
       $("set-exercise").append(
         new Option("Không có bài phù hợp. Thử từ khóa khác.", ""),
       );
+    renderPickerSuggestions(
+      "set-exercise-suggestions",
+      "set-exercise",
+      q ? data.items : [],
+      (item) => `${item.name} · ${item.equipment || "Không dụng cụ"}`,
+      () => field($("set-form"), "reps").focus(),
+    );
     if (state.session) renderSession();
   }
   async function loadExercises() {
     loading("exercise-list");
+    const q = $("exercise-query").value.trim();
     const { data } = await api(
-      `/exercises${query({ page: state.exercisePage, size: pageSize, q: $("exercise-query").value.trim() })}`,
+      `/exercises${query({ page: state.exercisePage, size: pageSize, q })}`,
     );
-    if (!data.items.length)
+    if (!data.items.length) {
       empty("exercise-list", "Không có bài tập phù hợp. Thử từ khóa khác.");
-    else
+      if (q)
+        $("exercise-list").append(
+          button("Xóa lọc", () => {
+            $("exercise-query").value = "";
+            state.exercisePage = 1;
+            run("fitness-message", null, loadExercises);
+          }),
+        );
+    } else
       $("exercise-list").replaceChildren(
         ...data.items.map((exercise) => {
           const card = node("article");
@@ -1610,7 +1778,30 @@
             instructions.append(node("li", text)),
           );
           details.append(instructions);
-          card.append(details);
+          card.append(
+            details,
+            button("Chọn bài này", () => {
+              state.exercises = mergeCatalog(state.exercises, [exercise]);
+              if (
+                ![...$("set-exercise").options].some(
+                  (o) => o.value === exercise.id,
+                )
+              )
+                $("set-exercise").append(new Option(exercise.name, exercise.id));
+              $("set-exercise").value = exercise.id;
+              activateSubTab("fitness-sessions");
+              if (!$("set-form").hidden) {
+                $("set-form").scrollIntoView({ block: "center" });
+                field($("set-form"), "reps").focus();
+              } else {
+                $("session-form").scrollIntoView({ block: "center" });
+                message(
+                  "fitness-message",
+                  `Đã chọn ${exercise.name}. Hãy bắt đầu hoặc mở một buổi tập đang diễn ra để ghi hiệp.`,
+                );
+              }
+            }),
+          );
           return card;
         }),
       );
@@ -1667,13 +1858,16 @@
     } catch (error) {
       if (error.status !== 404) throw error;
       state.profileEtag = null;
+      state.nutritionTarget = null;
       $("profile-note").textContent =
         "Điền hồ sơ nếu bạn muốn xem mục tiêu dinh dưỡng tham khảo.";
       $("nutrition-target").replaceChildren();
+      renderDaySummary();
     }
   }
   async function loadTarget() {
     const { data: target } = await api("/nutrition-profile/targets");
+    state.nutritionTarget = target;
     const card = node("div", null, "target-card");
     card.append(
       node("h3", "Mục tiêu mỗi ngày"),
@@ -1692,6 +1886,7 @@
       node("p", target.disclaimer),
     );
     $("nutrition-target").replaceChildren(card);
+    renderDaySummary();
   }
   formAction("profile-form", "nutrition-message", async (form) => {
     const body = {
@@ -1742,15 +1937,31 @@
       $("meal-food").append(
         new Option("Không có món phù hợp. Thử từ khóa khác.", ""),
       );
+    renderPickerSuggestions(
+      "meal-food-suggestions",
+      "meal-food",
+      q ? data.items : [],
+      (food) => `${displayFoodName(food.name)} · ${num(food.caloriesKcal)} kcal`,
+      () => $("meal-servings").focus(),
+    );
   }
   async function loadFoods() {
     loading("food-list");
+    const q = $("food-query").value.trim();
     const { data } = await api(
-      `/foods${query({ page: state.foodPage, size: pageSize, q: $("food-query").value.trim() })}`,
+      `/foods${query({ page: state.foodPage, size: pageSize, q })}`,
     );
-    if (!data.items.length)
+    if (!data.items.length) {
       empty("food-list", "Không tìm thấy thực phẩm phù hợp.");
-    else
+      if (q)
+        $("food-list").append(
+          button("Xóa lọc", () => {
+            $("food-query").value = "";
+            state.foodPage = 1;
+            run("nutrition-message", null, loadFoods);
+          }),
+        );
+    } else
       $("food-list").replaceChildren(
         ...data.items.map((food) => {
           const card = node("article");
@@ -1778,6 +1989,20 @@
           );
           if (sampleFood(food))
             card.append(node("span", "Dữ liệu mẫu", "sample-badge"));
+          card.append(
+            button("Chọn món này", () => {
+              state.foods = mergeCatalog(state.foods, [food]);
+              if (
+                ![...$("meal-food").options].some((o) => o.value === food.id)
+              )
+                $("meal-food").append(new Option(foodLabel(food), food.id));
+              $("meal-food").value = food.id;
+              $("add-meal-item").disabled = false;
+              activateSubTab("nutrition-today");
+              $("meal-form").scrollIntoView({ block: "center" });
+              $("meal-servings").focus();
+            }),
+          );
           return card;
         }),
       );
@@ -1811,9 +2036,42 @@
     renderMealDraft();
     message("nutrition-message");
   });
+  function updateMealDraftSummary() {
+    const box = $("meal-draft-summary");
+    if (!state.mealItems.length) {
+      box.hidden = true;
+      box.textContent = "";
+      return;
+    }
+    let kcal = 0,
+      protein = 0,
+      carbs = 0,
+      fat = 0,
+      known = 0;
+    for (const item of state.mealItems) {
+      const food = state.foods.find((f) => f.id === item.foodId);
+      const servings = Number(item.servings);
+      if (!food || !Number.isFinite(servings) || servings <= 0) continue;
+      known++;
+      kcal += Number(food.caloriesKcal || 0) * servings;
+      protein += Number(food.proteinG || 0) * servings;
+      carbs += Number(food.carbsG || 0) * servings;
+      fat += Number(food.fatG || 0) * servings;
+    }
+    if (!known) {
+      box.hidden = true;
+      return;
+    }
+    box.textContent = `Tổng tạm tính: ${num(Math.round(kcal))} kcal · Đạm ${num(Math.round(protein * 10) / 10)} g · Carb ${num(Math.round(carbs * 10) / 10)} g · Béo ${num(Math.round(fat * 10) / 10)} g`;
+    box.hidden = false;
+  }
   function renderMealDraft() {
     $("meal-draft").replaceChildren(
       ...state.mealItems.map((item, index) => {
+        const food = state.foods.find((f) => f.id === item.foodId);
+        const unitHint = food
+          ? `phần (${food.servingSize} ${food.servingUnit})`
+          : "phần";
         const row = node("div", null, "meal-row");
         const remove = button(
           "Bỏ",
@@ -1836,23 +2094,39 @@
         amount.addEventListener("input", () => {
           item.servings = Number(amount.value);
           markDirty($("meal-form"));
+          updateMealDraftSummary();
         });
         row.append(
           node("span", item.foodName),
           amount,
-          node("span", "phần"),
+          node("span", unitHint),
           remove,
         );
         return row;
       }),
     );
+    updateMealDraftSummary();
   }
   function renderMealLink() {
     const meal = state.plannedMeal;
-    $("meal-plan-link").hidden = !meal;
+    const banner = $("meal-plan-link");
+    banner.hidden = !meal;
+    banner.querySelector(".planned-meal-chips")?.remove();
     $("meal-plan-summary").textContent = meal
       ? `Bữa dự kiến: ${meal.title} · ${when(meal.scheduledAt)}`
       : "";
+    const plannedItems = meal?.plannedContent?.items || meal?.items || [];
+    if (meal && plannedItems.length) {
+      const chips = node("div", null, "planned-meal-chips");
+      for (const item of plannedItems) {
+        const food = state.foods.find((f) => f.id === item.foodId);
+        const label = displayFoodName(
+          item.foodName || food?.name || "Món trong kế hoạch",
+        );
+        chips.append(node("span", `${label} × ${num(item.servings)}`, "pill"));
+      }
+      $("meal-plan-summary").after(chips);
+    }
   }
 
   $("unlink-planned-meal").addEventListener("click", () => {
@@ -1905,6 +2179,7 @@
     }
     await openPage("nutrition");
     if (state.page === "nutrition" && state.token) {
+      activateSubTab("nutrition-today");
       form.scrollIntoView({ block: "center", behavior: "auto" });
       $("meal-food").focus();
     }
@@ -1932,13 +2207,35 @@
     $("meal-submit").textContent = "Lưu thay đổi bữa ăn";
     $("cancel-meal-edit").hidden = false;
     $("meal-options").open = true;
+    activateSubTab("nutrition-today");
     renderMealDraft();
     form.scrollIntoView({ block: "center" });
     field(form, "mealType").focus();
   }
   formAction("meal-form", "nutrition-message", async (form) => {
-    if (!state.mealItems.length)
-      throw new Error("Chọn thực phẩm và bấm Thêm món trước khi lưu bữa ăn.");
+    if (!state.mealItems.length) {
+      const quickFood = state.foods.find(
+        (item) => item.id === $("meal-food").value,
+      );
+      const servings = Number($("meal-servings").value);
+      if (
+        quickFood &&
+        Number.isFinite(servings) &&
+        servings >= 0.1 &&
+        servings <= 50
+      ) {
+        state.mealItems.push({
+          foodId: quickFood.id,
+          foodName: displayFoodName(quickFood.name),
+          servings,
+        });
+        renderMealDraft();
+      } else {
+        throw new Error(
+          "Chọn thực phẩm và bấm Thêm món trước khi lưu bữa ăn.",
+        );
+      }
+    }
     if (
       state.mealItems.some(
         (i) =>
@@ -2092,9 +2389,17 @@
             `${labels[plan.status]} · Cập nhật ${when(plan.updatedAt)}`,
           ),
           button("Mở kế hoạch", (click) =>
-            run("weekplan-message", click.currentTarget, () =>
-              readPlan(plan.id),
-            ),
+            run("weekplan-message", click.currentTarget, async () => {
+              await readPlan(plan.id);
+              activateSubTab("weekplan-create");
+              $("plan-detail").scrollIntoView({
+                block: "start",
+                behavior: matchMedia("(prefers-reduced-motion: reduce)")
+                  .matches
+                  ? "instant"
+                  : "smooth",
+              });
+            }),
           ),
         );
         return card;
@@ -2155,6 +2460,10 @@
     }
     const selected = activeAIProvider();
     aiSelectedSource = selected;
+    $("ai-oauth-bar").hidden = !data.enabled;
+    $("ai-live-dot")?.classList.toggle("is-live", selected !== null);
+    $("ai-connect").className =
+      data.enabled && !hasChatGPT && !hasApiKey ? "primary" : "secondary";
     if (selected === "api-key") {
       $("ai-intro-target").textContent = provider.label;
       $("ai-model-label").textContent = "Model AI";
@@ -2194,22 +2503,14 @@
       }
       return;
     }
-    let statusText = !data.enabled
-      ? "Kết nối ChatGPT hỗ trợ bản UP local tại 127.0.0.1 trên máy của bạn. Bạn vẫn dùng được mọi thao tác thủ công."
+    const statusText = !data.enabled
+      ? "Chưa bật trợ lý AI trên máy chủ này. Chuyển sang tab Tạo từ mẫu ở trên để lập lịch tuần."
       : active?.connected
-        ? "Đã đăng nhập nhưng chưa cấp quyền sử dụng AI. Chọn Đăng nhập lại để cấp quyền, hoặc tiếp tục dùng kế hoạch có sẵn."
-        : "Chưa kết nối ChatGPT. Chọn Continue with ChatGPT để dùng tài khoản của bạn.";
-    if (
-      window.location.hostname === "localhost" &&
-      !data.enabled &&
-      !provider.enabled
-    ) {
-      statusText +=
-        " Nếu chạy local trên máy, mở http://127.0.0.1:8000 hoặc cấu hình UP_LLM_API_KEY trong .env.";
-    }
+        ? "Đã đăng nhập nhưng chưa cấp quyền sử dụng AI. Chọn Đăng nhập lại để cấp quyền, hoặc chuyển sang Tạo từ mẫu."
+        : "Chưa kết nối ChatGPT. Chọn Continue with ChatGPT hoặc chuyển sang Tạo từ mẫu.";
     $("ai-status").textContent = statusText;
     $("ai-generate").disabled = true;
-    fillOptions("ai-model", [], "Kết nối và cấp quyền ChatGPT trước");
+    fillOptions("ai-model", [], "Chưa có model AI khả dụng");
   }
   $("ai-source").addEventListener("change", () => {
     loadAIConnection(false).catch((error) => {
@@ -2318,10 +2619,10 @@
     const weekStart = value(settings, "weekStart");
     if (!weekStart || new Date(`${weekStart}T12:00:00`).getDay() !== 1)
       throw new Error(
-        "Chọn Thứ Hai đầu tuần trong phần Phác thảo tuần của bạn.",
+        "Chọn Thứ Hai đầu tuần ở Bước 1 · Thiết lập tuần & mục tiêu.",
       );
     if (!value(settings, "focus"))
-      throw new Error("Điền mục tiêu tuần trong phần Phác thảo tuần của bạn.");
+      throw new Error("Điền mục tiêu tuần ở Bước 1 · Thiết lập tuần & mục tiêu.");
     const provider = activeAIProvider() || "chatgpt";
     const providerLabel =
       provider === "api-key" ? aiProvider?.label || "AI" : "ChatGPT";
@@ -2398,6 +2699,8 @@
   });
   formAction("read-plan-form", "weekplan-message", async (form) => {
     await readPlan(value(form, "id"));
+    activateSubTab("weekplan-create");
+    $("plan-detail").scrollIntoView({ block: "start" });
   });
   async function readPlan(id) {
     const editor = document.querySelector(".draft-editor");
@@ -2415,6 +2718,15 @@
     await loadPlans();
   }
 
+  function shortTime(value) {
+    if (!value) return "";
+    return new Date(value).toLocaleTimeString("vi-VN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  }
+
   function renderPlan(plan) {
     const target = $("plan-detail");
     for (const form of target.querySelectorAll(".draft-editor")) {
@@ -2422,23 +2734,76 @@
       guardedForms.delete(form.id);
     }
     target.replaceChildren();
-    const head = node("div", null, "item-head");
-    head.append(
-      node("h3", `Tuần ${plan.weekStart}`),
-      node("span", labels[plan.status] || plan.status, "badge"),
+    const canAccept = ["draft", "partially_accepted"].includes(plan.status);
+    const sortedItems = [...plan.items].sort((a, b) =>
+      a.startAt.localeCompare(b.startAt),
     );
-    target.append(
-      head,
-      node(
-        "p",
-        `Trạng thái: ${labels[plan.status] || plan.status}`,
-        "detail-meta",
-      ),
+    const uniqueDays = [...new Set(sortedItems.map((item) => item.dayDate))];
+    if (!uniqueDays.includes(state.planDayFilter)) state.planDayFilter = "all";
+    const showGrid = state.planView === "grid" && uniqueDays.length >= 2;
 
+    const toolbar = node("div", null, "plan-toolbar");
+    const left = node("div", null, "plan-toolbar-left");
+    left.append(
+      node("h3", `Tuần ${plan.weekStart}`),
+      node(
+        "span",
+        `${plan.items.length} mục · ${labels[plan.status] || plan.status}`,
+        "plan-meta-mono",
+      ),
+    );
+    const right = node("div", null, "plan-toolbar-right");
+    if (uniqueDays.length >= 2) {
+      const switcher = node("div", null, "segmented plan-view-switch");
+      switcher.setAttribute("aria-label", "Chế độ hiển thị lịch tuần");
+      const gridBtn = button(
+        "Lưới giờ",
+        () => {
+          state.planView = "grid";
+          renderPlan(plan);
+        },
+        "",
+      );
+      gridBtn.setAttribute("aria-pressed", String(showGrid));
+      const listBtn = button(
+        "Danh sách",
+        () => {
+          state.planView = "list";
+          renderPlan(plan);
+        },
+        "",
+      );
+      listBtn.setAttribute("aria-pressed", String(!showGrid));
+      switcher.append(gridBtn, listBtn);
+      right.append(switcher);
+    }
+    right.append(
       button("Làm mới kế hoạch", (event) =>
         run("weekplan-message", event.currentTarget, () => readPlan(plan.id)),
       ),
     );
+    if (canAccept) {
+      right.append(
+        button("Thêm các mục đã chọn", () => confirmPlan(false), "secondary"),
+        button("Thêm tất cả vào lịch", () => confirmPlan(true), "primary"),
+      );
+    }
+    if (
+      ["awaiting-input", "draft", "partially_accepted"].includes(plan.status)
+    ) {
+      const reject = button(
+        "Từ chối phần còn lại",
+        (event) =>
+          run("weekplan-message", event.currentTarget, () =>
+            rejectPlan(plan.id),
+          ),
+        "danger",
+      );
+      reject.id = "reject-plan";
+      right.append(reject);
+    }
+    toolbar.append(left, right);
+    target.append(toolbar);
     if (plan.rationale) target.append(node("p", plan.rationale, "small muted"));
     if (plan.failureReason)
       target.append(node("p", plan.failureReason, "message error"));
@@ -2495,42 +2860,8 @@
       });
       target.append(form);
     }
-    const canAccept = ["draft", "partially_accepted"].includes(plan.status);
-    let previousDay;
-    for (const item of [...plan.items].sort((a, b) =>
-      a.startAt.localeCompare(b.startAt),
-    )) {
-      if (previousDay !== item.dayDate) {
-        target.append(
-          node(
-            "h3",
-            new Intl.DateTimeFormat("vi-VN", {
-              weekday: "long",
-              day: "2-digit",
-              month: "2-digit",
-              timeZone: "UTC",
-            }).format(new Date(item.dayDate + "T12:00:00Z")),
-            "below",
-          ),
-        );
-        previousDay = item.dayDate;
-      }
-      const block = node("article", null, "plan-item");
-      block.dataset.planItemId = item.id;
-      if (canAccept && !item.accepted) {
-        const label = node("label", null, "plan-selection");
-        const check = node("input");
-        check.type = "checkbox";
-        check.name = "plan-item";
-        check.value = item.id;
-        label.append(check, node("span", `Chọn ${item.title}`));
-        block.append(label);
-      }
-      block.append(
-        node("span", labels[item.kind] || item.kind, "pill"),
-        node("p", `${when(item.startAt)} → ${when(item.endAt)}`),
-        node("strong", item.title),
-      );
+
+    const buildItemExtras = (item, block, compact) => {
       if (item.summary) block.append(node("p", item.summary));
       const details = node("details", null, "plan-details");
       details.append(
@@ -2538,25 +2869,30 @@
         humanContent(item.kind, item.payload),
       );
       block.append(details);
-      if (canAccept && !item.accepted)
+      if (canAccept && !item.accepted) {
         block.append(
-          button("Chỉnh mục đề xuất", (click) =>
-            run("weekplan-message", click.currentTarget, () =>
-              openItemEditor(plan, item, block),
-            ),
+          button(
+            "Chỉnh mục đề xuất",
+            (click) =>
+              run("weekplan-message", click.currentTarget, () =>
+                openItemEditor(plan, item, block),
+              ),
+            compact ? "secondary tt-edit-btn" : "secondary",
           ),
         );
+      }
       if (item.accepted) {
-        block.append(node("p", "Đã thêm vào lịch", "pill is-done"));
+        if (!compact)
+          block.append(node("p", "Đã thêm vào lịch", "pill is-done"));
         const refs = node("div", null, "resource-links");
         for (const ref of item.createdResources || []) {
-          const label = ref.resourceUri.includes("/events/")
+          const refLabel = ref.resourceUri.includes("/events/")
             ? "Lịch công việc"
             : ref.resourceUri.includes("/tasks/")
               ? "Công việc"
               : labels[ref.kind];
           refs.append(
-            button(`Xem ${label}`, (event) =>
+            button(`Xem ${refLabel}`, (event) =>
               run("weekplan-message", event.currentTarget, () =>
                 showPlanResource(ref, block),
               ),
@@ -2565,30 +2901,216 @@
         }
         block.append(refs);
       }
-      target.append(block);
-    }
-    if (canAccept) {
-      const controls = node("div", null, "actions below");
-      controls.append(
-        button("Thêm các mục đã chọn", () => confirmPlan(false), "primary"),
-        button("Thêm tất cả vào lịch", () => confirmPlan(true), "primary"),
+    };
+
+    if (uniqueDays.length > 1) {
+      const filterBar = node("div", null, "day-filter-bar");
+      filterBar.setAttribute("role", "group");
+      filterBar.setAttribute("aria-label", "Lọc theo ngày trong tuần");
+      const allBtn = button("Tất cả", () => {
+        state.planDayFilter = "all";
+        renderPlan(plan);
+      });
+      allBtn.dataset.planDayBtn = "all";
+      allBtn.setAttribute(
+        "aria-pressed",
+        String(state.planDayFilter === "all"),
       );
-      target.append(controls);
+      filterBar.append(allBtn);
+      for (const day of uniqueDays) {
+        const shortLabel = new Intl.DateTimeFormat("vi-VN", {
+          weekday: "short",
+          day: "2-digit",
+          month: "2-digit",
+          timeZone: "UTC",
+        }).format(new Date(day + "T12:00:00Z"));
+        const dayBtn = button(shortLabel, () => {
+          state.planDayFilter = day;
+          renderPlan(plan);
+        });
+        dayBtn.dataset.planDayBtn = day;
+        dayBtn.setAttribute(
+          "aria-pressed",
+          String(state.planDayFilter === day),
+        );
+        filterBar.append(dayBtn);
+      }
+      target.append(filterBar);
     }
-    if (
-      ["awaiting-input", "draft", "partially_accepted"].includes(plan.status)
-    ) {
-      const reject = button(
-        "Từ chối phần còn lại",
-        (event) =>
-          run("weekplan-message", event.currentTarget, () =>
-            rejectPlan(plan.id),
-          ),
-        "danger below-sm",
-      );
-      reject.id = "reject-plan";
-      target.append(reject);
+
+    const visibleDays =
+      state.planDayFilter === "all"
+        ? uniqueDays
+        : uniqueDays.filter((d) => d === state.planDayFilter);
+    const visibleItems = sortedItems.filter((item) =>
+      visibleDays.includes(item.dayDate),
+    );
+
+    if (showGrid && visibleItems.length) {
+      const pxPerHour = 64;
+      const hours = visibleItems.flatMap((item) => {
+        const s = new Date(item.startAt);
+        const e = new Date(item.endAt);
+        return [
+          s.getHours() + s.getMinutes() / 60,
+          e.getHours() + e.getMinutes() / 60,
+        ];
+      });
+      const minHour = Math.max(5, Math.min(7, Math.floor(Math.min(...hours))));
+      const maxHour = Math.min(23, Math.max(21, Math.ceil(Math.max(...hours))));
+      const baseHeight = (maxHour - minHour + 1) * pxPerHour;
+
+      const scroll = node("div", null, "timetable-scroll");
+      const grid = node("div", null, "timetable-grid");
+      grid.style.setProperty("--tt-days", String(visibleDays.length));
+      grid.append(node("div", null, "tt-corner"));
+
+      for (const day of visibleDays) {
+        const dt = new Date(day + "T12:00:00Z");
+        const wk = new Intl.DateTimeFormat("vi-VN", {
+          weekday: "short",
+          timeZone: "UTC",
+        }).format(dt);
+        const dm = new Intl.DateTimeFormat("vi-VN", {
+          day: "2-digit",
+          month: "2-digit",
+          timeZone: "UTC",
+        }).format(dt);
+        const headCell = node("div", null, "tt-day-head");
+        headCell.append(document.createTextNode(wk), node("span", dm));
+        grid.append(headCell);
+      }
+
+      const body = node("div", null, "tt-body");
+      const axis = node("div", null, "tt-axis");
+      const lanes = [];
+      let tallestLane = baseHeight;
+
+      for (const day of visibleDays) {
+        const lane = node("div", null, "tt-lane");
+        const dayItems = visibleItems.filter((i) => i.dayDate === day);
+        let prevBottom = 0;
+        for (const item of dayItems) {
+          const s = new Date(item.startAt);
+          const e = new Date(item.endAt);
+          const startHr = s.getHours() + s.getMinutes() / 60;
+          const endHr = Math.max(
+            startHr + 0.75,
+            e.getHours() + e.getMinutes() / 60,
+          );
+          const idealTop = Math.max(4, (startHr - minHour) * pxPerHour + 4);
+          const topPx = Math.max(idealTop, prevBottom + 8);
+          const estHeight = Math.max(
+            96,
+            Math.round((endHr - startHr) * pxPerHour) - 6,
+          );
+          prevBottom = topPx + estHeight;
+          tallestLane = Math.max(tallestLane, prevBottom + 16);
+
+          const block = node(
+            "article",
+            null,
+            `plan-item tt-block${item.accepted ? " is-accepted" : ""}`,
+          );
+          block.dataset.planItemId = item.id;
+          block.dataset.planDayGroup = item.dayDate;
+          block.style.top = `${topPx}px`;
+          block.style.minHeight = `${estHeight}px`;
+
+          const topRow = node("div", null, "tt-block-top");
+          topRow.append(node("strong", item.title, "tt-block-title"));
+          if (canAccept && !item.accepted) {
+            const label = node("label", null, "plan-selection");
+            const check = node("input");
+            check.type = "checkbox";
+            check.name = "plan-item";
+            check.value = item.id;
+            label.append(check, node("span", `Chọn ${item.title}`));
+            topRow.append(label);
+          }
+          const metaRow = node("div", null, "tt-block-meta");
+          metaRow.append(
+            node(
+              "span",
+              `${shortTime(item.startAt)}–${shortTime(item.endAt)}`,
+              "tt-time",
+            ),
+            node("span", labels[item.kind] || item.kind, "tt-kind"),
+          );
+          block.append(topRow, metaRow);
+          buildItemExtras(item, block, true);
+          lane.append(block);
+        }
+        lanes.push(lane);
+      }
+
+      axis.style.height = `${tallestLane}px`;
+      for (let h = minHour; h <= maxHour; h++) {
+        const lbl = node(
+          "span",
+          `${String(h).padStart(2, "0")}:00`,
+          "tt-hour-label",
+        );
+        lbl.style.top = `${(h - minHour) * pxPerHour}px`;
+        axis.append(lbl);
+      }
+      body.append(axis);
+      for (const lane of lanes) {
+        lane.style.height = `${tallestLane}px`;
+        body.append(lane);
+      }
+
+      const now = new Date();
+      const nowHr = now.getHours() + now.getMinutes() / 60;
+      if (nowHr >= minHour && nowHr <= maxHour) {
+        const nowLine = node("div", null, "tt-now-line");
+        nowLine.style.top = `${(nowHr - minHour) * pxPerHour}px`;
+        body.append(nowLine);
+      }
+
+      grid.append(body);
+      scroll.append(grid);
+      target.append(scroll);
+    } else {
+      let previousDay;
+      for (const item of visibleItems) {
+        if (previousDay !== item.dayDate) {
+          const heading = node(
+            "h3",
+            new Intl.DateTimeFormat("vi-VN", {
+              weekday: "long",
+              day: "2-digit",
+              month: "2-digit",
+              timeZone: "UTC",
+            }).format(new Date(item.dayDate + "T12:00:00Z")),
+            "below",
+          );
+          heading.dataset.planDayGroup = item.dayDate;
+          target.append(heading);
+          previousDay = item.dayDate;
+        }
+        const block = node("article", null, "plan-item");
+        block.dataset.planItemId = item.id;
+        block.dataset.planDayGroup = item.dayDate;
+        if (canAccept && !item.accepted) {
+          const label = node("label", null, "plan-selection");
+          const check = node("input");
+          check.type = "checkbox";
+          check.name = "plan-item";
+          check.value = item.id;
+          label.append(check, node("span", `Chọn ${item.title}`));
+          block.append(label);
+        }
+        block.append(
+          node("span", labels[item.kind] || item.kind, "pill"),
+          node("p", `${when(item.startAt)} → ${when(item.endAt)}`, "mono-num"),
+          node("strong", item.title),
+        );
+        buildItemExtras(item, block, false);
+        target.append(block);
+      }
     }
+
     target.append(
       node(
         "p",
@@ -2819,9 +3341,11 @@
     select.required = true;
     for (const e of state.exercises) select.append(new Option(e.name, e.id));
     if (exercise.exerciseId) select.value = exercise.exerciseId;
+    const wrap = node("div", null, "picker-field");
     const label = node("label", "Bài tập");
-    label.append(pickerSearch(select, "exercise"), select);
-    row.append(label);
+    label.append(select);
+    wrap.append(pickerSearch(select, "exercise"), label);
+    row.append(wrap);
     const numbers = node("div", null, "form-row");
     numbers.append(
       control("Hiệp", "sets", "number", exercise.sets ?? 3, 1, 50),
@@ -2883,10 +3407,12 @@
         ),
       );
     if (item.foodId) select.value = item.foodId;
+    const wrap = node("div", null, "picker-field");
     const label = node("label", "Thực phẩm");
-    label.append(pickerSearch(select, "food"), select);
+    label.append(select);
+    wrap.append(pickerSearch(select, "food"), label);
     row.append(
-      label,
+      wrap,
       control("Số phần", "servings", "number", item.servings ?? 1, 0.1, 50),
       button(
         "Bỏ món",
@@ -2939,8 +3465,8 @@
     if (!discardForm("routine-form")) return;
     cancelRoutine();
     library.routineEdit = edit;
+    activateSubTab("fitness-routines");
     $("routine-editor").open = true;
-    $("routine-options").open = data.shortDurationMinutes != null;
     field($("routine-form"), "title").value = data.title;
     field($("routine-form"), "duration").value = data.estimatedDurationMinutes;
     field($("routine-form"), "shortDuration").value =
@@ -2958,8 +3484,8 @@
     if (!discardForm("template-form")) return;
     cancelTemplate();
     library.templateEdit = edit;
+    activateSubTab("nutrition-templates");
     $("template-editor").open = true;
-    $("template-options").open = !!edit;
     const form = $("template-form");
     field(form, "title").value = data.title;
     field(form, "mealType").value = data.mealType;
@@ -3184,6 +3710,7 @@
               }));
               renderMealDraft();
               markDirty($("meal-form"));
+              activateSubTab("nutrition-today");
               $("meal-form").scrollIntoView({ block: "center" });
               message(
                 "nutrition-message",
@@ -3232,25 +3759,131 @@
       run("nutrition-message", null, loadTemplates);
     });
   }
+  function renderDaySummary() {
+    const data = state.lastSummary;
+    if (!data) return;
+    const target = state.nutritionTarget;
+    const kcalGoal = data.targetCaloriesKcal || target?.targetCaloriesKcal || 0;
+    const actualKcal = Number(data.totalCaloriesKcal || 0);
+    const kcalRatio =
+      kcalGoal > 0 ? actualKcal / kcalGoal : actualKcal > 0 ? 1 : 0;
+    const svgNS = "http://www.w3.org/2000/svg";
+
+    const deck = node("div", null, "nutrition-kinetic-deck");
+    const ringWrap = node("div", null, "kcal-ring-wrap");
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("class", "kcal-ring-svg");
+    svg.setAttribute("viewBox", "0 0 124 124");
+    svg.setAttribute("aria-hidden", "true");
+    const radius = 52;
+    const circ = 2 * Math.PI * radius;
+    const track = document.createElementNS(svgNS, "circle");
+    track.setAttribute("class", "kcal-ring-track");
+    track.setAttribute("cx", "62");
+    track.setAttribute("cy", "62");
+    track.setAttribute("r", String(radius));
+    const fill = document.createElementNS(svgNS, "circle");
+    fill.setAttribute(
+      "class",
+      `kcal-ring-fill${kcalRatio > 1.05 ? " is-over" : ""}`,
+    );
+    fill.setAttribute("cx", "62");
+    fill.setAttribute("cy", "62");
+    fill.setAttribute("r", String(radius));
+    fill.setAttribute("stroke-dasharray", circ.toFixed(2));
+    fill.setAttribute(
+      "stroke-dashoffset",
+      (circ * (1 - Math.min(1, Math.max(0, kcalRatio)))).toFixed(2),
+    );
+    svg.append(track, fill);
+    const center = node("div", null, "kcal-ring-center");
+    center.append(
+      node("strong", `${num(actualKcal)}`, "kcal-ring-value"),
+      node(
+        "span",
+        kcalGoal ? `/ ${num(kcalGoal)} kcal` : "kcal",
+        "kcal-ring-sub",
+      ),
+    );
+    ringWrap.append(svg, center);
+
+    const rightCol = node("div", null, "macro-led-grid");
+    const head = node("div", null, "macro-summary-head");
+    head.append(
+      node(
+        "strong",
+        kcalGoal
+          ? `${num(actualKcal)} kcal / ${num(kcalGoal)} kcal`
+          : `${num(actualKcal)} kcal`,
+        "mono-num",
+      ),
+      node(
+        "span",
+        `${data.mealCount} bữa đã ghi · ${data.timezone}`,
+        "small muted",
+      ),
+    );
+    rightCol.append(head);
+
+    const rows = [
+      ["Đạm (Protein)", data.totalProteinG, target?.proteinG || 0, "g"],
+      ["Tinh bột (Carb)", data.totalCarbsG, target?.carbsG || 0, "g"],
+      ["Chất béo (Fat)", data.totalFatG, target?.fatG || 0, "g"],
+    ];
+    for (const [labelText, actual, goal, unit] of rows) {
+      const col = node("div", null, "macro-bar");
+      const rowHead = node("div", null, "macro-bar-head");
+      rowHead.append(
+        node("span", labelText),
+        node(
+          "span",
+          goal
+            ? `${num(actual)} / ${num(goal)} ${unit}`
+            : `${num(actual)} ${unit}`,
+          "mono-num",
+        ),
+      );
+      const meter = node("div", null, "seg-meter");
+      const ratio =
+        goal > 0 ? Number(actual) / Number(goal) : Number(actual) > 0 ? 1 : 0;
+      const lit = Math.min(20, Math.round(Math.max(0, ratio) * 20));
+      const over = ratio > 1.05;
+      for (let i = 0; i < 20; i++) {
+        meter.append(
+          node(
+            "span",
+            null,
+            `seg-cell${i < lit ? (over ? " is-over" : " is-on") : ""}`,
+          ),
+        );
+      }
+      col.append(rowHead, meter);
+      rightCol.append(col);
+    }
+
+    deck.append(ringWrap, rightCol);
+    const items = [deck];
+    if (!kcalGoal) {
+      const prompt = node("div", null, "actions below-sm");
+      prompt.append(
+        button("Đặt mục tiêu ngày", () => {
+          activateSubTab("nutrition-profile");
+          $("profile-panel").open = true;
+          $("profile-panel").scrollIntoView({ block: "center" });
+          field($("profile-form"), "age").focus();
+        }),
+      );
+      items.push(prompt);
+    }
+    $("daily-summary").replaceChildren(...items);
+  }
   async function loadDaySummary() {
     const date = $("summary-date").value;
     if (!date) return;
     const { data } = await api(`/nutrition-summary?date=${date}`);
     if ($("summary-date").value !== date) return;
-    $("daily-summary").replaceChildren(
-      stats([
-        [`${num(data.totalCaloriesKcal)} kcal`, `${data.mealCount} bữa đã ghi`],
-        [`${num(data.totalProteinG)} g`, "đạm"],
-        [`${num(data.totalCarbsG)} g`, "carb"],
-        [`${num(data.totalFatG)} g`, "béo"],
-      ]),
-      node(
-        "p",
-        data.targetCaloriesKcal
-          ? `Mục tiêu tham khảo ${num(data.targetCaloriesKcal)} kcal · ${data.timezone}`
-          : `Chưa có mục tiêu từ hồ sơ · ${data.timezone}`,
-      ),
-    );
+    state.lastSummary = data;
+    renderDaySummary();
   }
   $("summary-date").addEventListener("change", () =>
     run("nutrition-message", null, loadDaySummary),
@@ -3262,6 +3895,69 @@
     $("weekly-routine").disabled = false;
     fillOptions("weekly-templates", m.data.items);
   }
+  function stopRestTimer() {
+    clearInterval(restTimerInterval);
+    restTimerInterval = null;
+    restTimerRemaining = 0;
+    restTimerTotal = 0;
+    const display = $("rest-timer-display");
+    if (display) {
+      display.textContent = "";
+      display.classList.remove("is-done");
+    }
+    const svg = $("rest-ring-svg");
+    if (svg) svg.hidden = true;
+    const ring = $("rest-ring-fill");
+    if (ring) {
+      ring.classList.remove("is-done");
+      ring.setAttribute("stroke-dashoffset", "0");
+    }
+    const stopBtn = $("rest-timer-stop");
+    if (stopBtn) stopBtn.hidden = true;
+  }
+  function startRestTimer(seconds) {
+    stopRestTimer();
+    restTimerTotal = seconds;
+    restTimerRemaining = seconds;
+    const display = $("rest-timer-display");
+    const stopBtn = $("rest-timer-stop");
+    const svg = $("rest-ring-svg");
+    const ring = $("rest-ring-fill");
+    const circ = 2 * Math.PI * 13;
+    stopBtn.hidden = false;
+    if (svg) svg.hidden = false;
+    const renderTick = () => {
+      if (restTimerRemaining <= 0) {
+        clearInterval(restTimerInterval);
+        restTimerInterval = null;
+        display.textContent = "Hết nghỉ!";
+        display.classList.add("is-done");
+        if (ring) {
+          ring.classList.add("is-done");
+          ring.setAttribute("stroke-dashoffset", "0");
+        }
+        return;
+      }
+      const mins = Math.floor(restTimerRemaining / 60);
+      const secs = String(restTimerRemaining % 60).padStart(2, "0");
+      display.textContent = `${mins}:${secs}`;
+      if (ring && restTimerTotal > 0) {
+        const offset = circ * (1 - restTimerRemaining / restTimerTotal);
+        ring.setAttribute("stroke-dashoffset", offset.toFixed(2));
+      }
+    };
+    renderTick();
+    restTimerInterval = setInterval(() => {
+      restTimerRemaining--;
+      renderTick();
+    }, 1000);
+  }
+  document.querySelectorAll("[data-rest-seconds]").forEach((btn) =>
+    btn.addEventListener("click", () =>
+      startRestTimer(Number(btn.dataset.restSeconds)),
+    ),
+  );
+  $("rest-timer-stop").addEventListener("click", stopRestTimer);
   const previousSetButton = button("Dùng thông số lần gần nhất", (click) =>
     run("fitness-message", click.currentTarget, async () => {
       const id = value($("set-form"), "exerciseId");
@@ -3277,7 +3973,21 @@
       );
     }),
   );
-  $("set-form").append(previousSetButton);
+  const duplicateLastSetButton = button("+1 hiệp giống vừa rồi", () => {
+    const sets = state.session?.sets;
+    if (!sets?.length) return;
+    const last = sets[sets.length - 1];
+    const form = $("set-form");
+    if ([...$("set-exercise").options].some((o) => o.value === last.exerciseId))
+      field(form, "exerciseId").value = last.exerciseId;
+    field(form, "reps").value = last.reps;
+    field(form, "weightKg").value = last.weightKg;
+    field(form, "rpe").value = last.rpe ?? "";
+    markDirty(form);
+    field(form, "reps").focus();
+  });
+  duplicateLastSetButton.hidden = true;
+  $("set-assist-bar").append(previousSetButton, duplicateLastSetButton);
   async function openItemEditor(plan, item, block) {
     if (block.querySelector(".draft-editor")) return;
     const previous = document.querySelector(".draft-editor");
@@ -3488,6 +4198,62 @@
     availabilityRow();
     markDirty($("rescue-form"));
   });
+  document.querySelectorAll("[data-rescue-window]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const base = new Date();
+      const start = new Date(base);
+      const end = new Date(base);
+      if (btn.dataset.rescueWindow === "tonight") {
+        start.setHours(19, 0, 0, 0);
+        end.setHours(21, 0, 0, 0);
+      } else {
+        start.setDate(start.getDate() + 1);
+        end.setDate(end.getDate() + 1);
+        start.setHours(7, 0, 0, 0);
+        end.setHours(9, 0, 0, 0);
+      }
+      availabilityRow(localInput(start), localInput(end));
+      markDirty($("rescue-form"));
+    }),
+  );
+  document.querySelectorAll("[data-rescue-preset]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const form = $("rescue-form");
+      const preset = btn.dataset.rescuePreset;
+      const flags = {
+        "short-workout": ["allowMoveWorkout", "allowShortWorkout"],
+        "move-next-day": ["allowMoveWorkout", "allowMoveMeal", "allowNextDay"],
+        "quick-meal": ["allowMoveMeal", "allowReplaceMeal"],
+      }[preset];
+      if (!flags) return;
+      for (const name of flags) field(form, name).checked = true;
+      markDirty(form);
+    }),
+  );
+  $("wp-mode-ai").addEventListener("click", () => setWeekPlanMode("ai"));
+  $("wp-mode-template").addEventListener("click", () =>
+    setWeekPlanMode("template"),
+  );
+  document.querySelectorAll("[data-prompt-chip]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const box = field($("ai-plan-form"), "requestText");
+      const snippet = btn.dataset.promptChip;
+      if (!box || !snippet) return;
+      const current = box.value.trim();
+      if (!current.toLowerCase().includes(snippet.toLowerCase())) {
+        box.value = current ? `${current}, ${snippet}` : `Sắp cho tôi ${snippet}`;
+      }
+      box.focus();
+    }),
+  );
+  document.querySelectorAll("[data-subtab]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.subtab;
+      activateSubTab(target);
+      if (target === "nutrition-profile") $("profile-panel").open = true;
+      if (target === "planner-rescue") $("rescue-panel").open = true;
+    }),
+  );
   async function loadRescueChoices() {
     const zone =
       state.userTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;

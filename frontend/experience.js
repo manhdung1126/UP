@@ -224,6 +224,7 @@
     if (guide.open || $("data-info").open) return;
     clearTimeout(toastTimer);
     $("feedback-text").textContent = detail.text;
+    $("feedback-toast").setAttribute("role", detail.error ? "alert" : "status");
     $("feedback-toast").classList.toggle("is-error", detail.error);
     $("feedback-toast").hidden = false;
     toastTimer = setTimeout(hideToast, detail.error ? 7000 : 4500);
