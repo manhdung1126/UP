@@ -1,6 +1,7 @@
 # Track the reviewed application and documents. Keep private workspaces and local settings out of Git.
 /*
 !/.gitignore
+!/.gitattributes
 !/README.md
 !/docs/
 !/plan.md

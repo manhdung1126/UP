@@ -1,6 +1,9 @@
 """Local-only credential vault. OAuth credentials never enter the app database."""
 
-import fcntl
+try:
+    import fcntl
+except ImportError:  # The optional Unix credential vault must not block API-key mode.
+    fcntl = None
 import json
 import os
 import tempfile
@@ -18,6 +21,8 @@ class LocalVault:
         self.mutex = RLock()
 
     def prepare(self):
+        if fcntl is None:
+            raise Problem(503, "Kết nối ChatGPT local hiện cần macOS hoặc Linux.")
         if self.directory.is_symlink():
             raise RuntimeError("AI credential directory must not be a symlink.")
         self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)

@@ -1,0 +1,408 @@
+"""Offline provider and HTTP workflow checks; no paid inference or live accounts.
+
+SQLite exercises serial transactions here. PostgreSQL concurrency remains covered
+by backend/tests in CI; these checks deliberately do not claim lock parity.
+"""
+
+import json
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from app.ai_fallback import generate_with_fallback
+from app.common import Problem
+from app.llm_provider import APIKeyProvider
+from app.main import create_app
+from app.models import Base, Task, WeekPlan
+from app.seed import seed
+from fastapi.testclient import TestClient
+from sqlalchemy import DateTime, create_engine, func, select
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+from sqlalchemy.types import TypeDecorator
+
+PLAN = {
+    "plan": {
+        "weekStart": "2026-12-21",
+        "mode": "weekly",
+        "goals": {
+            "focus": "Private focus",
+            "workoutDaysPerWeek": 3,
+            "maxStudyHoursPerDay": 4,
+        },
+    },
+    "requestText": "Dành một giờ ôn bài vào sáng thứ Hai.",
+    "model": "automatic",
+    "shareContext": True,
+    "provider": "automatic",
+}
+OUTPUT = {
+    "items": [
+        {
+            "kind": "task",
+            "title": "Ôn SOA",
+            "dayDate": "2026-12-21",
+            "startAt": "2026-12-21T02:00:00Z",
+            "endAt": "2026-12-21T03:00:00Z",
+            "payload": {"priority": "high", "estimateMinutes": 60},
+        }
+    ]
+}
+
+
+class SQLiteUTCDateTime(TypeDecorator):
+    """Test adapter for SQLite, which otherwise drops DateTime timezone info."""
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return value.astimezone(UTC) if value is not None else None
+
+    def process_result_value(self, value, dialect):
+        return value.replace(tzinfo=UTC) if value is not None else None
+
+
+@pytest.fixture
+def environment(monkeypatch):
+    monkeypatch.delenv("UP_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("UP_GROQ_API_KEY", raising=False)
+    app = create_app("postgresql+psycopg://up@127.0.0.1/up_unit_test", "x" * 40)
+    app.state.engine.dispose()
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    for table in Base.metadata.tables.values():
+        for column in table.columns:
+            if isinstance(column.type, DateTime):
+                monkeypatch.setattr(column, "type", SQLiteUTCDateTime())
+    Base.metadata.create_all(engine)
+    sessions = sessionmaker(engine, expire_on_commit=False)
+    app.state.engine, app.state.sessions = engine, sessions
+    with sessions.begin() as db:
+        seed(db)
+    calls = []
+
+    def provider(label, mode):
+        sequence = iter(mode) if isinstance(mode, list) else None
+
+        def handler(request):
+            calls.append((label, request))
+            result = next(sequence) if sequence is not None else mode
+            if result == "timeout":
+                raise httpx.ReadTimeout("PRIVATE_TRANSPORT_DIAGNOSTIC")
+            if isinstance(result, int):
+                return httpx.Response(
+                    result,
+                    headers={"retry-after": "60"},
+                    json={"error": "PRIVATE_PROVIDER_DIAGNOSTIC"},
+                )
+            content = (
+                result
+                if isinstance(result, str) and result != "valid"
+                else json.dumps(OUTPUT)
+            )
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": content}}]}
+            )
+
+        return APIKeyProvider(
+            api_key="private-" + label,
+            models=label + "-model",
+            base_url="https://api.groq.com/openai/v1"
+            if label == "groq"
+            else "https://generativelanguage.googleapis.com/v1beta/openai",
+            transport=httpx.MockTransport(handler),
+        )
+
+    def configure(primary=200, backup=200):
+        app.state.llm_provider = (
+            provider("gemini", primary) if primary is not None else APIKeyProvider()
+        )
+        app.state.groq_provider = (
+            provider("groq", backup) if backup is not None else APIKeyProvider()
+        )
+
+    configure()
+    with TestClient(app, base_url="https://up.example.com") as client:
+        user = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "fallback@example.test",
+                "password": "fallback-test-password",
+                "displayName": "Fallback",
+            },
+        )
+        assert user.status_code == 201, user.text
+        pair = client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "fallback@example.test",
+                "password": "fallback-test-password",
+            },
+        )
+        auth = {
+            "Authorization": "Bearer " + pair.json()["accessToken"],
+            "Origin": "https://up.example.com",
+        }
+        yield SimpleNamespace(
+            app=app,
+            client=client,
+            auth=auth,
+            sessions=sessions,
+            calls=calls,
+            configure=configure,
+        )
+    engine.dispose()
+
+
+def test_primary_success_creates_only_draft_then_explicit_accept(environment):
+    env = environment
+    env.configure(primary="valid")
+    response = env.client.post("/api/v1/ai/week-plans", json=PLAN, headers=env.auth)
+    assert response.status_code == 201, response.text
+    assert response.json()["provider"] == "api-key"
+    assert [name for name, _ in env.calls] == ["gemini"]
+    with env.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(WeekPlan)) == 1
+        assert db.scalar(select(func.count()).select_from(Task)) == 0
+    accepted = env.client.post(
+        response.headers["location"] + ":accept",
+        headers={
+            **env.auth,
+            "If-Match": response.headers["etag"],
+            "Idempotency-Key": "fallback-confirm",
+        },
+        json={"acceptAll": True},
+    )
+    assert accepted.status_code == 200, accepted.text
+    replay = env.client.post(
+        response.headers["location"] + ":accept",
+        headers={
+            **env.auth,
+            "If-Match": response.headers["etag"],
+            "Idempotency-Key": "fallback-confirm",
+        },
+        json={"acceptAll": True},
+    )
+    assert replay.json() == accepted.json()
+    with env.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(Task)) == 1
+
+
+@pytest.mark.parametrize("primary", [429, 503, "timeout", "{bad json"])
+def test_primary_failure_uses_independent_groq_credentials(environment, primary):
+    env = environment
+    env.configure(primary=primary, backup="valid")
+    response = env.client.post("/api/v1/ai/week-plans", json=PLAN, headers=env.auth)
+    assert response.status_code == 201, response.text
+    assert response.json()["provider"] == "groq"
+    assert response.json()["model"] == "groq-model"
+    assert [name for name, _ in env.calls] == ["gemini", "groq"]
+    for name, request in env.calls:
+        assert request.headers["Authorization"] == "Bearer private-" + name
+        assert "Private focus" not in request.content.decode()
+    assert "private-" not in response.text and "DIAGNOSTIC" not in response.text
+
+
+@pytest.mark.parametrize("primary,backup", [(429, 429), (None, None), (503, None)])
+def test_exhausted_or_missing_providers_create_validated_template_draft(
+    environment, primary, backup
+):
+    env = environment
+    env.configure(primary=primary, backup=backup)
+    response = env.client.post("/api/v1/ai/week-plans", json=PLAN, headers=env.auth)
+    assert response.status_code == 201, response.text
+    data = response.json()
+    assert data["provider"] == "template" and data["plan"]["source"] == "mock"
+    assert data["plan"]["items"]
+    assert "chưa diễn giải yêu cầu tự do" in data["plan"]["rationale"]
+    with env.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(Task)) == 0
+    accepted = env.client.post(
+        response.headers["location"] + ":accept",
+        headers={
+            **env.auth,
+            "If-Match": response.headers["etag"],
+            "Idempotency-Key": "template-confirm",
+        },
+        json={"acceptAll": True},
+    )
+    assert accepted.status_code == 200, accepted.text
+
+
+def test_template_moves_around_existing_busy_time(environment):
+    env = environment
+    env.configure(None, None)
+    busy = env.client.post(
+        "/api/v1/events",
+        headers=env.auth,
+        json={
+            "title": "Busy morning",
+            "startAt": "2026-12-21T01:00:00Z",
+            "endAt": "2026-12-21T05:00:00Z",
+        },
+    )
+    assert busy.status_code == 201
+    response = env.client.post("/api/v1/ai/week-plans", json=PLAN, headers=env.auth)
+    assert response.status_code == 201, response.text
+    left, right = (
+        datetime(2026, 12, 21, 1, tzinfo=UTC),
+        datetime(2026, 12, 21, 5, tzinfo=UTC),
+    )
+    for item in response.json()["plan"]["items"]:
+        start, end = (
+            datetime.fromisoformat(item["startAt"]),
+            datetime.fromisoformat(item["endAt"]),
+        )
+        assert not (start < right and end > left)
+
+
+def test_no_consent_no_network_or_template_write(environment):
+    env = environment
+    response = env.client.post(
+        "/api/v1/ai/week-plans", json={**PLAN, "shareContext": False}, headers=env.auth
+    )
+    assert response.status_code == 422
+    assert env.calls == []
+    with env.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(WeekPlan)) == 0
+
+
+@pytest.mark.parametrize("status", [401, 409])
+def test_session_or_revision_failure_does_not_trigger_more_inference(status):
+    calls = []
+
+    def generate(*_):
+        calls.append("primary")
+        return "{}", {}
+
+    provider = SimpleNamespace(
+        enabled=True, available=lambda: True, models=["test"], generate=generate
+    )
+
+    def consume(*_):
+        raise Problem(status, "Changed session/context")
+
+    with pytest.raises(Problem) as error:
+        generate_with_fallback(
+            provider,
+            provider,
+            "private context",
+            consume,
+            lambda: calls.append("template"),
+            repair_prompt=lambda *_: calls.append("unexpected-repair"),
+        )
+    assert error.value.status == status
+    assert calls == ["primary"]
+
+
+def test_rate_limited_primary_is_not_hammered_again(environment):
+    env = environment
+    env.configure(429, "valid")
+    for _ in range(2):
+        response = env.client.post("/api/v1/ai/week-plans", json=PLAN, headers=env.auth)
+        # The second output conflicts with the first draft only on accept, not generation.
+        assert response.status_code == 201, response.text
+    assert [name for name, _ in env.calls] == ["gemini", "groq", "groq"]
+
+
+def test_invalid_domain_output_rolls_back_before_using_backup(environment):
+    env = environment
+    invalid = json.loads(json.dumps(OUTPUT))
+    invalid["items"][0]["payload"]["taskId"] = "00000000-0000-4000-8000-000000000099"
+    env.configure(json.dumps(invalid), "valid")
+    response = env.client.post("/api/v1/ai/week-plans", json=PLAN, headers=env.auth)
+    assert response.status_code == 201, response.text
+    assert response.json()["provider"] == "groq"
+    with env.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(WeekPlan)) == 1
+        assert db.scalar(select(func.count()).select_from(Task)) == 0
+
+
+def test_calendar_conflict_uses_backup_with_local_calendar_gaps(environment):
+    env = environment
+    assert (
+        env.client.post(
+            "/api/v1/events",
+            headers=env.auth,
+            json={
+                "title": "PRIVATE_BUSY_TITLE",
+                "startAt": "2026-12-21T02:00:00Z",
+                "endAt": "2026-12-21T03:00:00Z",
+            },
+        ).status_code
+        == 201
+    )
+    valid = json.loads(json.dumps(OUTPUT))
+    valid["items"][0].update(
+        startAt="2026-12-22T02:00:00Z",
+        endAt="2026-12-22T03:00:00Z",
+        dayDate="2026-12-22",
+    )
+    env.configure("valid", json.dumps(valid))
+    response = env.client.post("/api/v1/ai/week-plans", json=PLAN, headers=env.auth)
+    assert response.status_code == 201, response.text
+    assert response.json()["provider"] == "groq"
+    assert [name for name, _ in env.calls] == ["gemini", "gemini", "groq"]
+    prompt = json.loads(env.calls[0][1].content)["messages"][1]["content"]
+    context = json.loads(prompt.split("\n", 1)[1].split("\nUser request", 1)[0])
+    assert "PRIVATE_BUSY_TITLE" not in prompt
+    assert context["calendarGaps"][0]["windows"] == [
+        {"startAt": "2026-12-21T00:00:00+07:00", "endAt": "2026-12-21T09:00:00+07:00"},
+        {"startAt": "2026-12-21T10:00:00+07:00", "endAt": "2026-12-22T00:00:00+07:00"},
+    ]
+
+
+def test_conflicting_proposal_is_repaired_once_before_backup(environment):
+    env = environment
+    assert (
+        env.client.post(
+            "/api/v1/events",
+            headers=env.auth,
+            json={
+                "title": "Busy",
+                "startAt": "2026-12-21T02:00:00Z",
+                "endAt": "2026-12-21T03:00:00Z",
+            },
+        ).status_code
+        == 201
+    )
+    fixed = json.loads(json.dumps(OUTPUT))
+    fixed["items"][0].update(
+        dayDate="2026-12-22",
+        startAt="2026-12-22T02:00:00Z",
+        endAt="2026-12-22T03:00:00Z",
+    )
+    env.configure(["valid", json.dumps(fixed)], "valid")
+    response = env.client.post("/api/v1/ai/week-plans", json=PLAN, headers=env.auth)
+    assert response.status_code == 201, response.text
+    assert response.json()["provider"] == "api-key"
+    assert [name for name, _ in env.calls] == ["gemini", "gemini"]
+    retry = json.loads(env.calls[1][1].content)["messages"][1]["content"]
+    assert "Validation feedback" in retry and "rejectedItems" in retry
+    assert response.json()["plan"]["items"][0]["dayDate"] == "2026-12-22"
+    with env.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(WeekPlan)) == 1
+        assert db.scalar(select(func.count()).select_from(Task)) == 0
+
+
+def test_empty_template_has_no_partial_write(environment):
+    env = environment
+    env.configure(None, None)
+    body = json.loads(json.dumps(PLAN))
+    body["plan"]["goals"].update(workoutDaysPerWeek=0, maxStudyHoursPerDay=0)
+    response = env.client.post("/api/v1/ai/week-plans", json=body, headers=env.auth)
+    assert response.status_code == 422
+    with env.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(WeekPlan)) == 0
+
+
+def test_explicit_provider_does_not_silently_switch_credentials(environment):
+    env = environment
+    env.configure(429, "valid")
+    body = {**PLAN, "provider": "api-key", "model": "gemini-model"}
+    response = env.client.post("/api/v1/ai/week-plans", json=body, headers=env.auth)
+    assert response.status_code == 429
+    assert [name for name, _ in env.calls] == ["gemini"]

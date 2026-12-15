@@ -24,9 +24,11 @@ services:
       UP_JWT_SECRET: ${UP_JWT_SECRET:?Set UP_JWT_SECRET in .env}
       UP_LLM_API_KEY: ${UP_LLM_API_KEY:-}
       UP_LLM_BASE_URL: ${UP_LLM_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
-      UP_LLM_MODEL: ${UP_LLM_MODEL:-gemini-2.5-flash}
+      UP_LLM_MODEL: ${UP_LLM_MODEL:-gemini-3.5-flash-lite}
+      UP_GROQ_API_KEY: ${UP_GROQ_API_KEY:-}
+      UP_GROQ_MODEL: ${UP_GROQ_MODEL:-openai/gpt-oss-20b}
     ports:
-      - "127.0.0.1:${UP_API_PORT:-8000}:8000"
+      - "${UP_API_HOST:-127.0.0.1}:${UP_API_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy

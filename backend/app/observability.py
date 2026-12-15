@@ -43,6 +43,21 @@ def ai_completion(model, usage, provider="chatgpt"):
     )
 
 
+def ai_failure(provider, model, stage, status):
+    logging.getLogger("up.ai").info(
+        "AI attempt failed",
+        extra={
+            "up_request": {
+                "event": "ai.attempt.failed",
+                "provider": provider,
+                "model": model,
+                "stage": stage,
+                "status": status,
+            }
+        },
+    )
+
+
 def response_headers(response, path, request_id):
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"

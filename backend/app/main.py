@@ -58,7 +58,12 @@ def create_app(database_url=None, jwt_secret=None):
     app.state.llm_provider = APIKeyProvider(
         api_key=os.environ.get("UP_LLM_API_KEY", ""),
         base_url=os.environ.get("UP_LLM_BASE_URL", ""),
-        models=os.environ.get("UP_LLM_MODEL", "gemini-2.5-flash"),
+        models=os.environ.get("UP_LLM_MODEL", "gemini-3.5-flash-lite"),
+    )
+    app.state.groq_provider = APIKeyProvider(
+        api_key=os.environ.get("UP_GROQ_API_KEY", ""),
+        base_url="https://api.groq.com/openai/v1",
+        models=os.environ.get("UP_GROQ_MODEL", "openai/gpt-oss-20b"),
     )
 
     # Per-process limiter for the single-worker Compose demo.
@@ -216,6 +221,12 @@ def create_app(database_url=None, jwt_secret=None):
     def frontend_experience():
         return FileResponse(
             ROOT / "frontend/experience.js", media_type="text/javascript"
+        )
+
+    @app.get("/weekplan-timeline.js", include_in_schema=False)
+    def frontend_weekplan_timeline():
+        return FileResponse(
+            ROOT / "frontend/weekplan-timeline.js", media_type="text/javascript"
         )
 
     @app.get("/styles.css", include_in_schema=False)

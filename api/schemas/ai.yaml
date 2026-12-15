@@ -20,6 +20,7 @@ AIPlanInput:
       enum:
       - chatgpt
       - api-key
+      - automatic
       title: Provider
       default: chatgpt
   additionalProperties: false
@@ -41,6 +42,8 @@ AIPlanOut:
       enum:
       - chatgpt
       - api-key
+      - groq
+      - template
       title: Provider
       default: chatgpt
     model:
