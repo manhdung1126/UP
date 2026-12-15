@@ -51,6 +51,29 @@ Trong Công việc & lịch, chọn ngày ở **Hôm nay và lịch trong ngày*
 
 Trong Kế hoạch tuần, chế độ mặc định tạo bản nháp đủ 7 ngày từ routine/bữa mẫu bạn chọn; có thể chỉnh từng mục bằng form. Mock một ngày và BYOAI export/import vẫn có trong lựa chọn. Chọn **Thêm tất cả vào lịch** hoặc **Thêm các mục đã chọn** để tạo lịch dự kiến. Với bữa dự kiến đã nhận, chọn **Xem Bữa ăn**, nhập thời điểm và các món thực tế rồi bấm **Lưu bữa ăn** để ghi nhật ký có liên kết.
 
+## Mở trên điện thoại qua Wi-Fi
+
+Điện thoại cần vào Wi-Fi cùng mạng với máy tính (máy tính có thể cắm dây LAN).
+App chạy trên máy tính; điện thoại
+mở bằng Safari/Chrome, dùng cùng dữ liệu và AI đã cấu hình trên máy chủ.
+
+1. Trong `.env`, thêm hoặc sửa `UP_API_HOST=0.0.0.0`.
+2. Từ thư mục repository chạy `docker compose up -d --build --no-deps api`.
+3. Trên Windows chạy `ipconfig`, lấy **IPv4 Address** của Wi-Fi hoặc Ethernet đang kết nối
+   (ví dụ `192.168.1.10`).
+4. Trên điện thoại mở `http://192.168.1.10:8000`, thay địa chỉ bằng IPv4 vừa lấy
+   và đăng nhập tài khoản UP. Nếu đổi `UP_API_PORT`, dùng cổng tương ứng.
+
+Giữ máy tính và Docker Desktop chạy khi sử dụng. Nếu không kết nối được, kiểm tra
+Windows Firewall có cho phép TCP cổng 8000 trên mạng **Private** và Wi-Fi không
+cách ly các thiết bị. Cổng PostgreSQL vẫn chỉ mở tại localhost. Cấu hình này dành
+cho Wi-Fi riêng, dùng HTTP; để quay lại chỉ truy cập trên máy tính, đặt
+`UP_API_HOST=127.0.0.1` rồi chạy lại lệnh Compose ở trên.
+
+Dùng từ 4G/5G hoặc Wi-Fi khác cần triển khai backend và PostgreSQL lên máy chủ
+có HTTPS. Push code lên GitHub chỉ lưu mã nguồn; GitHub Pages không chạy được
+backend FastAPI/PostgreSQL của app này. API key vẫn đặt ở máy chủ.
+
 ## Chạy native trên Mac Intel
 
 Trong Finder mở `backend/demo`, nhấp đúp `01-start.command`, đợi `SẴN SÀNG`. Swagger để bấm thử API tại `http://127.0.0.1:8000/docs`. `03-database.command` mở giao diện bảng PostgreSQL tại `http://127.0.0.1:8081/`: chọn `workout_sessions` và `workout_sets`, đối chiếu ID với API. `04-stop.command` dừng dịch vụ và giữ dữ liệu.

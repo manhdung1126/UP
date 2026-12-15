@@ -37,6 +37,7 @@ from .models import (
     now,
 )
 from .nutrition import FoodPortionOut, MealType
+from .scheduling import calendar_gaps
 
 router = APIRouter(tags=["week-plans"])
 CHICKEN = UUID("1a2b3c4d-1111-4a2b-8c3d-000000000101")
@@ -580,6 +581,7 @@ def export_context(db, user, body, revision, profile, resolved_goals):
             if key not in {"focus", "notes"}
         },
         "busyWindows": busy,
+        "calendarGaps": calendar_gaps(busy, body.week_start, user.timezone),
         "openTaskConstraints": planner_context["openTaskConstraints"],
         "nutrition": {
             "allergyConstraintsPresent": bool(profile and profile["allergies"]),

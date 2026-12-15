@@ -1,5 +1,73 @@
 # AI connections and the local MCP consumer
 
+## Guided weekly planner and server fallback
+
+The weekly planner now follows **Nhu cầu → Duyệt lịch → Hoàn tất**. The review
+screen has all seven day selectors and a time-scaled daily timeline in the UP
+account timezone. Existing scheduled blocks are gray; proposed blocks have a red
+edge. Selecting an activity opens its details/editor. Selection survives day
+changes; the final confirmation accepts the selected items across the week via
+the existing ETag/idempotent confirmation endpoint. Generating never creates
+actual sets, meal logs or scheduled resources.
+
+The default `provider: automatic` on `POST /ai/week-plans` tries the configured
+primary (Gemini by default), then an independent Groq credential, then a local
+weekly template. Each configured provider is called once, with at most one extra
+repair request across the entire chain when a structurally valid proposal fails
+domain validation (for example, overlapping an existing workout). The repair
+includes the rejected items and validation feedback, uses the same calendar
+snapshot and is fully validated again. Local-time `calendarGaps` make known
+calendar constraints explicit. HTTP 429/5xx temporarily cool down that provider (bounded Retry-After,
+otherwise 60 seconds); unconfigured providers are skipped. Transient/provider
+errors and malformed/invalid suggestions may fall back. A revoked UP session or
+changed planning revision stops the operation without further inference.
+
+Configure the server, keeping secrets in the private `.env`:
+
+```dotenv
+UP_LLM_API_KEY=<Gemini API key>
+UP_LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+UP_LLM_MODEL=gemini-3.5-flash-lite
+UP_GROQ_API_KEY=<independent Groq API key>
+UP_GROQ_MODEL=openai/gpt-oss-20b
+```
+
+Compose passes these settings to the backend; recreate the API container after
+changing them (`docker compose up -d --force-recreate api`). Never add keys to
+frontend code. Model availability, account quotas and billing are controlled by
+each provider; automatic routing only uses these configured credentials.
+Groq's endpoint and model selection follow its
+[OpenAI compatibility guide](https://console.groq.com/docs/openai) and
+[model catalog](https://console.groq.com/docs/models).
+
+The consent control covers Gemini and Groq before sharing the allowlisted
+planning context. The response identifies the source (`api-key`, `groq` or
+`template`) and actual model. The UI explains fallback without asking users to
+choose a model. Existing explicit `chatgpt` and `api-key` API modes retain their
+behavior; the ChatGPT connector is available under advanced AI settings.
+
+Template fallback works with no provider keys. It uses the numeric week settings
+and chosen routine/meal templates, avoids known busy blocks, and omits invalid
+items. It does **not** interpret the free-text request; this is disclosed in the
+review. Reference meals are not added unless the user selected meal templates.
+An empty or fully blocked result returns an actionable validation error. Every
+candidate is domain-validated and checked again before acceptance; blank
+calendar space does not establish real-world availability.
+
+Offline verification:
+
+```sh
+PYTHONPATH=backend python -m pytest backend/unit_tests -q
+node --test frontend/weekplan-timeline.test.cjs
+PYTHONPATH=backend python backend/check_contract.py
+```
+
+On Windows use `python -X utf8` for Python commands. The serial HTTP tests use a
+dedicated in-memory SQLite adapter and fake provider transports; they do not
+replace the PostgreSQL locking/concurrency suite in CI. Real inference requires
+configured eligible accounts. The local ChatGPT credential vault remains Unix
+only; it no longer prevents API-key/template mode from importing on Windows.
+
 UP accounts own the user's data. Connecting ChatGPT is optional and separate
 from UP login. Manual planning, tracking and rule-based Rescue work without it.
 The current contract has 70 operations: 62 existing operations plus seven local

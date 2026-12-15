@@ -15,6 +15,7 @@
     />
     <title>UP — Một nhịp sống chủ động</title>
     <link href="/styles.css" rel="stylesheet" />
+    <script defer="" src="/weekplan-timeline.js"></script>
     <script defer="" src="/app.js"></script>
     <script defer="" src="/experience.js"></script>
   </head>
@@ -1148,7 +1149,9 @@
               <div class="two-columns" id="template-library">
                 <section class="card">
                   <h2>Bữa mẫu của bạn</h2>
-                  <p class="small muted">Lưu công thức bữa quen để ghi nhanh.</p>
+                  <p class="small muted">
+                    Lưu công thức bữa quen để ghi nhanh.
+                  </p>
                   <details class="editor-disclosure" id="template-editor">
                     <summary>Tạo bữa ăn mẫu</summary>
                     <form id="template-form">
@@ -1307,8 +1310,7 @@
                 <div class="section-title">
                   <h2 id="foods-heading">Thư viện thực phẩm</h2>
                   <form class="inline-form" id="food-search">
-                    <label class="sr-only" for="food-query"
-                      >Tìm thực phẩm</label
+                    <label class="sr-only" for="food-query">Tìm thực phẩm</label
                     ><input
                       id="food-query"
                       maxlength="100"
@@ -1390,8 +1392,8 @@
                     >Chế độ ăn / món kiêng<input
                       maxlength="500"
                       name="dietaryRestrictions"
-                      placeholder="Ngăn cách bởi dấu phẩy" /></label
-                  >
+                      placeholder="Ngăn cách bởi dấu phẩy"
+                  /></label>
                   <div class="actions">
                     <button class="primary" type="submit">Lưu hồ sơ</button>
                   </div>
@@ -1409,9 +1411,6 @@
             <div class="page-heading">
               <div>
                 <h1 id="weekplan-heading">Kế hoạch tuần</h1>
-                <p class="muted">
-                  Lập bản nháp 7 ngày; chỉ thêm vào lịch khi bạn xác nhận.
-                </p>
               </div>
             </div>
             <p
@@ -1444,277 +1443,289 @@
               </button>
             </div>
             <div data-subpanel="weekplan-create" data-tab-group="weekplan">
-              <section
-                aria-labelledby="ai-heading"
-                class="card weekplan-composer ai-assistant"
-              >
-                <form class="week-setup-form" id="plan-form">
-                  <div class="composer-head">
-                    <div class="dock-left">
+              <ol class="wp-steps" aria-label="Tiến trình lên lịch tuần">
+                <li data-wp-step="input" aria-current="step">
+                  <span>1</span> Nhu cầu
+                </li>
+                <li data-wp-step="review"><span>2</span> Duyệt lịch</li>
+                <li data-wp-step="success"><span>3</span> Hoàn tất</li>
+              </ol>
+              <div id="weekplan-input">
+                <section class="card weekplan-composer ai-assistant">
+                  <h2 id="ai-heading">Lên lịch tuần</h2>
+                  <form id="plan-form" class="week-setup-form">
+                    <input type="hidden" name="focus" value="Kế hoạch tuần" />
+                    <div class="composer-head">
                       <div
-                        aria-label="Chọn cách tạo kế hoạch tuần"
                         class="segmented composer-mode"
+                        aria-label="Cách tạo lịch"
                       >
                         <button
-                          aria-pressed="true"
                           id="wp-mode-ai"
                           type="button"
+                          aria-pressed="true"
                         >
                           Tạo bằng AI
                         </button>
                         <button
-                          aria-pressed="false"
                           id="wp-mode-template"
                           type="button"
+                          aria-pressed="false"
                         >
                           Tạo từ mẫu
                         </button>
                       </div>
-                      <label class="dock-pill"
-                        ><span class="sr-only">Thứ Hai đầu tuần</span
-                        ><input name="weekStart" required="" type="date"
-                      /></label>
-                    </div>
-                    <label class="dock-focus-inline"
-                      ><span>Mục tiêu</span
-                      ><input
-                        maxlength="300"
-                        name="focus"
-                        placeholder="Ví dụ: Tập 3 buổi, hoàn thành đồ án SOA"
-                        required=""
-                        value="Cân bằng công việc và sinh hoạt"
-                    /></label>
-                  </div>
-                  <div
-                    class="plan-manual-fields"
-                    hidden=""
-                    id="plan-manual-fields"
-                  >
-                    <div class="form-row">
                       <label
-                        >Số ngày tập / tuần<input
-                          max="7"
-                          min="0"
-                          name="workoutDaysPerWeek"
-                          required=""
-                          type="number"
-                          value="3"
+                        >Tuần áp dụng<input
+                          name="weekStart"
+                          type="date"
+                          required
                       /></label>
-                      <label
-                        >Buổi tập cho tuần<select
-                          id="weekly-routine"
-                          name="routineId"
-                        >
-                          <option value="">Bài minh họa</option>
-                        </select></label
-                      >
                     </div>
                     <details class="form-options" id="plan-options">
-                      <summary>Tùy chọn nâng cao &amp; bữa mẫu</summary>
+                      <summary>Thiết lập tuần &amp; mẫu dự phòng</summary>
                       <div class="form-options-content">
                         <div class="form-row">
                           <label
-                            >Cách tạo<select name="mode">
-                              <option selected="" value="weekly">
-                                Gợi ý đủ 7 ngày
-                              </option>
-                              <option value="mock">Bản mẫu một ngày</option>
-                              <option value="byoai-export">
-                                Nhập JSON từ AI ngoài
-                              </option>
-                            </select></label
-                          ><label
-                            >Giờ học tối đa / ngày<input
-                              max="14"
+                            >Số buổi tập / tuần<input
+                              name="workoutDaysPerWeek"
+                              type="number"
                               min="0"
+                              max="7"
+                              value="3"
+                              required
+                          /></label>
+                          <label
+                            >Giờ học tối đa / ngày<input
                               name="maxStudyHoursPerDay"
-                              required=""
+                              type="number"
+                              min="0"
+                              max="14"
                               step="0.5"
-                              type="number"
-                              value="4" /></label
-                          ><label
-                            >Mục tiêu kcal / ngày (tùy chọn)<input
-                              max="6000"
-                              min="1200"
-                              name="dailyCalorieTargetKcal"
-                              placeholder="Để trống: lấy từ hồ sơ"
-                              type="number"
+                              value="4"
+                              required
                           /></label>
                         </div>
                         <label
-                          >Bữa mẫu dùng trong tuần (giữ Ctrl/⌘ chọn nhiều)<select
+                          >Buổi tập dự phòng<select
+                            id="weekly-routine"
+                            name="routineId"
+                          >
+                            <option value="">Bài minh họa</option>
+                          </select></label
+                        >
+                        <label
+                          >Bữa mẫu dự phòng<select
                             id="weekly-templates"
-                            multiple=""
                             name="mealTemplateIds"
+                            multiple
                             size="3"
                           ></select
                         ></label>
                         <label
-                          >Ghi chú<textarea
-                            maxlength="500"
+                          >Mục tiêu kcal / ngày<input
+                            name="dailyCalorieTargetKcal"
+                            type="number"
+                            min="1200"
+                            max="6000"
+                            placeholder="Lấy từ hồ sơ khi để trống"
+                        /></label>
+                        <label
+                          >Ghi chú cho mẫu<textarea
                             name="notes"
                             rows="2"
+                            maxlength="500"
                           ></textarea>
                         </label>
                       </div>
                     </details>
-                    <div class="actions">
+                    <div
+                      class="plan-manual-fields"
+                      id="plan-manual-fields"
+                      hidden
+                    >
+                      <label
+                        >Cách tạo<select name="mode">
+                          <option value="weekly">Mẫu đủ tuần</option>
+                          <option value="mock">Minh họa một ngày</option>
+                          <option value="byoai-export">
+                            Nhập JSON từ AI ngoài
+                          </option>
+                        </select></label
+                      >
                       <button class="primary" id="plan-submit" type="submit">
                         Tạo bản nháp từ mẫu
                       </button>
                     </div>
-                  </div>
-                </form>
-                <div class="weekplan-ai-panel" id="weekplan-ai-panel">
-                  <h2 class="sr-only" id="ai-heading">Tạo kế hoạch bằng AI</h2>
-                  <p class="sr-only" id="ai-intro">
-                    <span id="ai-intro-target">ChatGPT</span> tạo bản nháp để
-                    bạn duyệt.
-                  </p>
-                  <form id="ai-plan-form">
-                    <div class="ai-dock-bar">
-                      <div class="ai-dock-controls">
-                        <label class="dock-pill" hidden="" id="ai-source-wrap"
-                          ><span class="sr-only">Nguồn AI</span
-                          ><select id="ai-source" name="provider"></select
-                        ></label>
-                        <label class="dock-pill">
-                          <span
-                            aria-hidden="true"
-                            class="live-dot"
-                            id="ai-live-dot"
-                          ></span>
-                          <span class="sr-only" id="ai-model-label"
-                            >Model AI</span
-                          >
-                          <select id="ai-model" name="model" required="">
-                            <option value="">Đang chờ kết nối AI</option>
-                          </select>
-                        </label>
-                        <div class="actions ai-oauth-bar" id="ai-oauth-bar">
-                          <button
-                            class="secondary"
-                            id="ai-connect"
-                            type="button"
-                          >
-                            Continue with ChatGPT
-                          </button>
-                          <a
-                            href="https://chatgpt.com/settings/usage"
-                            rel="noopener noreferrer"
-                            target="_blank"
-                            >Hạn mức ↗</a
-                          >
-                        </div>
-                      </div>
-                      <div class="ai-dock-status">
-                        <p aria-live="polite" class="small muted" id="ai-status">
-                          Đang kiểm tra kết nối AI…
-                        </p>
-                        <button
-                          class="text-button"
-                          id="ai-refresh"
-                          type="button"
-                        >
-                          Cập nhật
-                        </button>
-                      </div>
-                    </div>
-                    <details class="below-sm" hidden="" id="ai-connections">
-                      <summary>Tài khoản đã kết nối</summary>
-                      <div class="form-row below-sm">
-                        <label>Kết nối<select id="ai-profile"></select></label>
-                        <button class="secondary" id="ai-select" type="button">
-                          Dùng tài khoản này
-                        </button>
-                        <button
-                          class="secondary"
-                          id="ai-reconnect"
-                          type="button"
-                        >
-                          Đăng nhập lại
-                        </button>
-                        <button
-                          class="secondary"
-                          id="ai-disconnect"
-                          type="button"
-                        >
-                          Ngắt kết nối
-                        </button>
-                      </div>
-                    </details>
-                    <div class="dock-prompt-row">
-                      <label class="dock-prompt-field"
-                        ><span class="sr-only"
-                          >Bạn muốn tuần này diễn ra thế nào?</span
-                        ><textarea
-                          class="dock-prompt-input"
-                          maxlength="1000"
+                  </form>
+                  <div id="weekplan-ai-panel" class="weekplan-ai-panel">
+                    <form id="ai-plan-form">
+                      <label
+                        >Bạn muốn sắp xếp những gì?<textarea
                           name="requestText"
-                          placeholder="Ví dụ: Sắp 3 buổi gym 18h, học SOA sáng T2/T4/T6, tránh tối thứ Ba…"
-                          required=""
-                          rows="2"
+                          rows="4"
+                          maxlength="1000"
+                          required
+                          placeholder="Tập gym 3 buổi lúc 18h, học SOA 3 buổi sáng. Tránh tối thứ Ba, nghỉ Chủ nhật."
                         ></textarea>
                       </label>
-                      <button
-                        class="primary dock-submit-btn"
-                        disabled=""
-                        id="ai-generate"
-                        type="submit"
+                      <div class="prompt-chips" aria-label="Gợi ý yêu cầu">
+                        <button
+                          class="prompt-chip"
+                          type="button"
+                          data-prompt-chip="Tập gym 3 buổi lúc 18h"
+                        >
+                          3 buổi gym
+                        </button>
+                        <button
+                          class="prompt-chip"
+                          type="button"
+                          data-prompt-chip="Học SOA 3 buổi sáng, mỗi buổi 90 phút"
+                        >
+                          Học 3 buổi sáng
+                        </button>
+                        <button
+                          class="prompt-chip"
+                          type="button"
+                          data-prompt-chip="Để Chủ nhật nghỉ ngơi"
+                        >
+                          Giữ Chủ nhật trống
+                        </button>
+                      </div>
+                      <label class="check"
+                        ><input
+                          name="shareContext"
+                          type="checkbox"
+                          required
+                        /><span
+                          >Cho phép AI dùng yêu cầu và thông tin lịch cần
+                          thiết.</span
+                        ></label
                       >
-                        Tạo bản nháp AI
-                      </button>
-                    </div>
-                    <div
-                      aria-label="Gợi ý nhanh cho yêu cầu AI"
-                      class="prompt-chips"
-                    >
-                      <button
-                        class="prompt-chip"
-                        data-prompt-chip="3 buổi gym tối lúc 18h"
-                        type="button"
-                      >
-                        + 3 buổi gym 18h
-                      </button>
-                      <button
-                        class="prompt-chip"
-                        data-prompt-chip="học sáng T2/T4/T6 (08:30–10:30)"
-                        type="button"
-                      >
-                        + Học sáng T2/T4/T6
-                      </button>
-                      <button
-                        class="prompt-chip"
-                        data-prompt-chip="tránh tối thứ Ba"
-                        type="button"
-                      >
-                        + Tránh tối T3
-                      </button>
-                      <button
-                        class="prompt-chip"
-                        data-prompt-chip="giữ cuối tuần nhẹ nhàng để nghỉ ngơi"
-                        type="button"
-                      >
-                        + Nghỉ cuối tuần
-                      </button>
-                    </div>
-                    <label class="check"
-                      ><input name="shareContext" required="" type="checkbox" />
-                      <span
-                        >Tôi đồng ý gửi yêu cầu, mục tiêu, khung giờ bận và danh
-                        mục bài/món tới
-                        <strong id="ai-consent-target">ChatGPT</strong> để tạo
-                        bản nháp.</span
-                      ></label
-                    >
-                  </form>
-                </div>
+                      <details class="form-options">
+                        <summary>Dữ liệu chia sẻ &amp; cài đặt AI</summary>
+                        <p class="small muted">
+                          Yêu cầu, mục tiêu dạng số, khung giờ bận và danh mục
+                          bài/món được gửi tới
+                          <strong id="ai-consent-target"
+                            >Google Gemini và Groq dự phòng</strong
+                          >. Tạo từ mẫu không gọi AI.
+                        </p>
+                        <div class="form-options-content">
+                          <label id="ai-source-wrap"
+                            >Kết nối<select id="ai-source" name="provider">
+                              <option value="automatic">
+                                Tự động · Có dự phòng
+                              </option>
+                            </select></label
+                          >
+                          <label id="ai-model-wrap"
+                            ><span id="ai-model-label">Model</span
+                            ><select id="ai-model" name="model">
+                              <option value="automatic">Tự động</option>
+                            </select></label
+                          >
+                          <div id="ai-oauth-bar" class="actions" hidden>
+                            <button
+                              class="secondary"
+                              id="ai-connect"
+                              type="button"
+                            >
+                              Continue with ChatGPT</button
+                            ><a
+                              href="https://chatgpt.com/settings/usage"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              >Hạn mức ↗</a
+                            >
+                          </div>
+                          <details id="ai-connections" hidden>
+                            <summary>Tài khoản đã kết nối</summary>
+                            <label
+                              >Kết nối<select id="ai-profile"></select
+                            ></label>
+                            <div class="actions">
+                              <button
+                                class="secondary"
+                                id="ai-select"
+                                type="button"
+                              >
+                                Dùng tài khoản này</button
+                              ><button
+                                class="secondary"
+                                id="ai-reconnect"
+                                type="button"
+                              >
+                                Đăng nhập lại</button
+                              ><button
+                                class="secondary"
+                                id="ai-disconnect"
+                                type="button"
+                              >
+                                Ngắt kết nối
+                              </button>
+                            </div>
+                          </details>
+                          <button
+                            class="secondary"
+                            id="ai-refresh"
+                            type="button"
+                          >
+                            Cập nhật kết nối
+                          </button>
+                        </div>
+                      </details>
+                      <div class="wp-create-footer">
+                        <p
+                          id="ai-status"
+                          class="small muted"
+                          aria-live="polite"
+                        >
+                          Tự động · Có dự phòng
+                        </p>
+                        <span id="ai-live-dot" hidden></span
+                        ><span id="ai-intro-target" hidden>AI</span
+                        ><button class="primary" id="ai-generate" type="submit">
+                          Tạo lịch tuần →
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </section>
+              </div>
+              <section
+                id="weekplan-loading"
+                class="card wp-loading"
+                hidden
+                aria-live="polite"
+              >
+                <h2>Đang lên lịch tuần</h2>
+                <p>Đang đề xuất và kiểm tra lịch…</p>
               </section>
-              <section class="card below" id="plan-detail">
-                <p class="empty">
-                  Bản nháp 7 ngày sau khi tạo sẽ xuất hiện tại đây để bạn xem và
-                  xác nhận.
-                </p>
+              <div id="weekplan-review" hidden>
+                <div class="wp-review-heading">
+                  <h2>Duyệt lịch tuần</h2>
+                  <button id="wp-back" class="secondary" type="button">
+                    ← Sửa yêu cầu
+                  </button>
+                </div>
+                <p id="wp-provider-notice" class="notice" hidden></p>
+                <section class="card" id="plan-detail">
+                  <p class="empty">Chưa có bản nháp.</p>
+                </section>
+              </div>
+              <section id="weekplan-success" class="card wp-success" hidden>
+                <span class="wp-success-icon" aria-hidden="true">✓</span>
+                <h2>Lịch tuần đã sẵn sàng.</h2>
+                <p id="wp-success-count" aria-live="polite"></p>
+                <div id="wp-success-items"></div>
+                <div class="actions">
+                  <button id="wp-review-again" class="primary" type="button">
+                    Xem lại timeline</button
+                  ><button id="wp-new" class="secondary" type="button">
+                    Tạo tuần khác
+                  </button>
+                </div>
               </section>
             </div>
             <div

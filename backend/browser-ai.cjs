@@ -64,6 +64,9 @@ let browser, page;
   await page.waitForFunction(
     () => !document.querySelector("#ai-connect").disabled,
   );
+  await page.locator('#ai-plan-form > details > summary').click();
+  await page.locator('#ai-source').selectOption('chatgpt');
+  await page.waitForFunction(() => document.querySelector('#ai-generate').disabled);
   assert.equal(await page.locator("#ai-generate").isDisabled(), true);
   checks.push(
     "AI is optional; unconnected users still have the manual planning form.",
@@ -86,9 +89,6 @@ let browser, page;
   checks.push(
     "Continue with ChatGPT opens OAuth, then account and available model appear without exposing tokens.",
   );
-  await page
-    .locator("#plan-form [name=focus]")
-    .fill("Ôn bài và giữ thời gian nghỉ");
   await page
     .locator("#ai-plan-form [name=requestText]")
     .fill("Dành một giờ ôn bài vào sáng thứ Hai.");
@@ -139,9 +139,7 @@ let browser, page;
     path: path.join(out, "ai-draft-desktop.png"),
     animations: "disabled",
   });
-  const confirm = page
-    .locator("#plan-detail")
-    .getByRole("button", { name: "Thêm tất cả vào lịch", exact: true });
+  const confirm = page.locator('#wp-confirm');
   const accepted = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().endsWith(":accept"),
   );
@@ -163,6 +161,7 @@ let browser, page;
       true,
     );
   }
+  await page.locator('#wp-new').click();
   await page.locator("#ai-heading").scrollIntoViewIfNeeded();
   await page.screenshot({
     path: path.join(out, "ai-mobile.png"),
