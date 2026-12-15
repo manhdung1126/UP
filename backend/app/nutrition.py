@@ -99,6 +99,11 @@ def food_catalog(db, user_id=None):
     return [
         {
             "foodId": str(f.id),
+            **(
+                {"name": f.name, "kcalPerServing": f.calories_kcal}
+                if f.user_id is None
+                else {}
+            ),
             "servingSize": float(f.serving_size),
             "servingUnit": f.serving_unit,
             "allergenDataKnown": f.allergen_data_known,

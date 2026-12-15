@@ -311,6 +311,41 @@
     description: Read models available to the selected authorized ChatGPT connection.
       May refresh expiring credentials serially. No inference, automatic profile switching
       or API-key fallback.
+/ai/schedule-image:
+  post:
+    tags: [ai]
+    operationId: readScheduleImage
+    summary: Extract busy intervals from a timetable
+    description: Send a JPEG to Gemini only with explicit consent. Returns editable local weekday intervals without persisting the image or creating events.
+    security:
+    - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/ScheduleImageInput
+    responses:
+      '200':
+        description: Recognized intervals for review
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/ScheduleImageOut
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '403':
+        $ref: ../components.yaml#/responses/Forbidden
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '429':
+        $ref: ../components.yaml#/responses/TooManyRequests
+      '503':
+        $ref: ../components.yaml#/responses/ServiceUnavailable
 /ai/week-plans:
   post:
     tags:

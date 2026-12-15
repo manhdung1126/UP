@@ -164,6 +164,8 @@ paths:
     $ref: ./paths/ai.yaml#/~1ai~1models
   /ai/week-plans:
     $ref: ./paths/ai.yaml#/~1ai~1week-plans
+  /ai/schedule-image:
+    $ref: ./paths/ai.yaml#/~1ai~1schedule-image
 
 components:
   securitySchemes:

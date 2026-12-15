@@ -1,9 +1,10 @@
 from copy import deepcopy
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from itertools import groupby
 from typing import Annotated, Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Path, Query, Request, Response
 from pydantic import AwareDatetime, Field, model_validator
@@ -26,14 +27,23 @@ from .common import (
     touch,
 )
 from .identity import Current
-from .models import Exercise, WorkoutSession, WorkoutSet, now
+from .models import Exercise, User, WorkoutSession, WorkoutSet, now
 from .scheduling import ScheduleBlock
 
 router = APIRouter(tags=["fitness"])
+RUN_ID = UUID("87949f8f-2fdb-4f9e-85b7-2b919d3494a1")
+
+
+def ongoing_boundary(db, user_id):
+    """Project an open session through today without closing or recording it."""
+    zone = ZoneInfo(db.get(User, user_id).timezone)
+    tomorrow = now().astimezone(zone).date() + timedelta(days=1)
+    return aware(datetime.combine(tomorrow, time.min, zone))
 
 
 def schedule_blocks(db, user_id, start, end, limit):
-    """No set queries or actual writes. Ongoing sessions reserve to range end."""
+    """Use the same open-session projection as weekly planning."""
+    boundary = ongoing_boundary(db, user_id)
     sessions = db.execute(
         select(
             WorkoutSession.id,
@@ -57,6 +67,15 @@ def schedule_blocks(db, user_id, start, end, limit):
             | (
                 (WorkoutSession.status == "in_progress")
                 & (WorkoutSession.started_at < end)
+                & (
+                    (
+                        WorkoutSession.started_at
+                        + func.coalesce(WorkoutSession.estimated_duration_minutes, 60)
+                        * timedelta(minutes=1)
+                        > start
+                    )
+                    | (start < boundary)
+                )
             ),
         )
         .order_by(WorkoutSession.id)
@@ -67,7 +86,13 @@ def schedule_blocks(db, user_id, start, end, limit):
         ongoing = session.status == "in_progress"
         at = aware(session.started_at if ongoing else session.scheduled_at)
         until = (
-            end
+            min(
+                end,
+                max(
+                    boundary,
+                    at + timedelta(minutes=session.estimated_duration_minutes or 60),
+                ),
+            )
             if ongoing
             else at + timedelta(minutes=session.estimated_duration_minutes)
         )
@@ -87,7 +112,12 @@ def schedule_blocks(db, user_id, start, end, limit):
 
 def exercise_catalog(db):
     return [
-        {"exerciseId": str(e.id)}
+        {
+            "exerciseId": str(e.id),
+            "name": e.name,
+            "equipment": e.equipment,
+            "muscles": e.primary_muscles,
+        }
         for e in db.scalars(select(Exercise).order_by(Exercise.id))
     ]
 
@@ -106,6 +136,7 @@ def validate_plan_workout(db, item):
 
 
 def planning_windows(db, user_id, start, end):
+    boundary = ongoing_boundary(db, user_id)
     sessions = db.scalars(
         select(WorkoutSession).where(
             WorkoutSession.user_id == user_id,
@@ -121,8 +152,14 @@ def planning_windows(db, user_id, start, end):
             else session.scheduled_at
         )
         if session.status == "in_progress":
-            # An ongoing activity has no known actual end. Do not assume free time.
-            until = end
+            until = min(
+                end,
+                max(
+                    boundary,
+                    aware(at)
+                    + timedelta(minutes=session.estimated_duration_minutes or 60),
+                ),
+            )
         elif at and session.estimated_duration_minutes:
             until = at + timedelta(minutes=session.estimated_duration_minutes)
         else:

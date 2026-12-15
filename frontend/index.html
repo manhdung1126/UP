@@ -14,10 +14,10 @@
       rel="icon"
     />
     <title>UP — Một nhịp sống chủ động</title>
-    <link href="/styles.css?v=ux-20261215.3-mobile" rel="stylesheet" />
-    <script defer="" src="/weekplan-timeline.js?v=ux-20261215.3-mobile"></script>
-    <script defer="" src="/app.js?v=ux-20261215.3-mobile"></script>
-    <script defer="" src="/experience.js?v=ux-20261215.3-mobile"></script>
+    <link href="/styles.css?v=ux-20261216.7-photo" rel="stylesheet" />
+    <script defer="" src="/weekplan-timeline.js?v=ux-20261216.7-photo"></script>
+    <script defer="" src="/app.js?v=ux-20261216.7-photo"></script>
+    <script defer="" src="/experience.js?v=ux-20261216.7-photo"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Đến nội dung chính</a>
@@ -262,13 +262,16 @@
               data-tab-group="planner"
               role="tablist"
             >
+              <button aria-selected="false" data-subtab="planner-shifts" role="tab" type="button">
+                Theo ca
+              </button>
               <button
                 aria-selected="true"
                 data-subtab="planner-today"
                 role="tab"
                 type="button"
               >
-                Hôm nay
+                Theo ngày
               </button>
               <button
                 aria-selected="false"
@@ -276,7 +279,7 @@
                 role="tab"
                 type="button"
               >
-                Lịch trình
+                Sự kiện
               </button>
               <button
                 aria-selected="false"
@@ -284,8 +287,18 @@
                 role="tab"
                 type="button"
               >
-                Điều chỉnh lịch
+                Điều chỉnh
               </button>
+            </div>
+            <div data-subpanel="planner-shifts" data-tab-group="planner" hidden>
+              <div class="shift-controls">
+                <button type="button" id="shift-prev" aria-label="Tuần trước">‹</button>
+                <strong id="shift-range" aria-live="polite"></strong>
+                <button type="button" id="shift-next" aria-label="Tuần sau">›</button>
+                <button type="button" id="shift-today">Hôm nay</button>
+                <button type="button" class="btn-indigo" id="shift-add" aria-label="Thêm sự kiện">+</button>
+              </div>
+              <div id="shift-week"></div>
             </div>
             <div data-subpanel="planner-today" data-tab-group="planner">
               <div class="today-date-row">
@@ -1242,7 +1255,7 @@
                               required
                           /></label>
                           <label
-                            >Giờ học tối đa / ngày<input
+                          >Giờ học tối đa / ngày<input
                               name="maxStudyHoursPerDay"
                               type="number"
                               min="0"
@@ -1257,7 +1270,7 @@
                             id="weekly-routine"
                             name="routineId"
                           >
-                            <option value="">Bài minh họa</option>
+                            <option value="">Luân phiên theo nhóm cơ</option>
                           </select></label
                         >
                         <label
@@ -1290,15 +1303,16 @@
                       id="plan-manual-fields"
                       hidden
                     >
-                      <label
-                        >Cách tạo<select name="mode">
+                      <details class="form-options">
+                        <summary>Đổi loại mẫu hoặc nhập JSON</summary>
+                        <label>Cách tạo<select name="mode">
                           <option value="weekly">Mẫu đủ tuần</option>
                           <option value="mock">Minh họa một ngày</option>
                           <option value="byoai-export">
                             Nhập JSON từ AI ngoài
                           </option>
-                        </select></label
-                      >
+                        </select></label>
+                      </details>
                       <button class="primary" id="plan-submit" type="submit">
                         Tạo bản nháp từ mẫu
                       </button>
@@ -1306,16 +1320,26 @@
                   </form>
                   <div id="weekplan-ai-panel" class="weekplan-ai-panel">
                     <form id="ai-plan-form">
-                      <label
-                        >Bạn muốn sắp xếp những gì?<textarea
+                      <div class="schedule-prompt">
+                        <label for="schedule-request">Bạn muốn làm gì?</label>
+                        <button id="open-schedule" type="button" aria-haspopup="dialog">
+                          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="4" width="18" height="16" rx="3"/>
+                            <circle cx="9" cy="10" r="1.5"/>
+                            <path d="m4 18 5-5 3 3 4-5 5 6"/>
+                          </svg>
+                          <span id="schedule-count">Ảnh lịch</span>
+                        </button>
+                        <textarea id="schedule-request"
                           name="requestText"
                           rows="4"
                           maxlength="1000"
                           required
-                          placeholder="Ví dụ: Gym 3 buổi lúc 18h, nghỉ Chủ nhật."
+                          placeholder="Thêm 2 buổi chạy sáng, mỗi buổi 30 phút."
                         ></textarea>
-                      </label>
+                      </div>
                       <div class="prompt-chips" aria-label="Gợi ý yêu cầu">
+                        <button class="prompt-chip" type="button" data-prompt-chip="2 buổi chạy">2 buổi chạy</button>
                         <button
                           class="prompt-chip"
                           type="button"
@@ -1326,9 +1350,9 @@
                         <button
                           class="prompt-chip"
                           type="button"
-                          data-prompt-chip="Học SOA 3 buổi sáng, mỗi buổi 90 phút"
+                          data-prompt-chip="Học SOA thứ 3 ca 1"
                         >
-                          Học 3 buổi sáng
+                          Học theo ca
                         </button>
                         <button
                           class="prompt-chip"
@@ -1351,8 +1375,8 @@
                       <details class="form-options">
                         <summary>Dữ liệu chia sẻ &amp; cài đặt AI</summary>
                         <p class="small muted">
-                          Yêu cầu, mục tiêu dạng số, khung giờ bận và danh mục
-                          bài/món được gửi tới
+                          Yêu cầu, mục tiêu dạng số, giờ bận, hạn công việc và danh mục
+                          bài tập, món ăn công khai được gửi tới
                           <strong id="ai-consent-target"
                             >Google Gemini và Groq dự phòng</strong
                           >. Tạo từ mẫu không gọi AI.
@@ -1466,8 +1490,10 @@
                 <p id="wp-success-count" aria-live="polite"></p>
                 <div id="wp-success-items"></div>
                 <div class="actions">
-                  <button id="wp-review-again" class="primary" type="button">
-                    Xem lại timeline</button
+                  <button id="wp-open-week" class="primary" type="button">
+                    Mở lịch theo ca</button>
+                  <button id="wp-review-again" class="secondary" type="button">
+                    Xem lại lịch</button
                   ><button id="wp-new" class="secondary" type="button">
                     Tạo tuần khác
                   </button>
@@ -1606,6 +1632,30 @@
           <a href="/docs" rel="noopener" target="_blank">Mở tài liệu API ↗</a>
         </p>
       </details>
+    </dialog>
+    <dialog id="schedule-sheet" class="bottom-sheet" aria-labelledby="schedule-heading">
+      <div class="sheet-header">
+        <h2 id="schedule-heading">Lịch học hoặc làm việc</h2>
+        <button type="button" data-close-sheet="schedule-sheet" aria-label="Hủy">×</button>
+      </div>
+      <div class="sheet-body">
+        <input type="file" id="schedule-file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden />
+        <button type="button" id="pick-schedule">+ Chọn ảnh lịch</button>
+        <img id="schedule-preview" alt="Ảnh lịch đã chọn" hidden />
+        <div id="schedule-send" hidden>
+          <p class="small muted">Gemini sẽ nhận toàn bộ ảnh. Hãy che thông tin riêng tư trước khi gửi. UP chỉ lưu giờ bận trong bản nháp.</p>
+          <button id="scan-schedule" type="button" class="btn-indigo">Gửi ảnh cho Gemini để đọc lịch</button>
+          <button id="remove-schedule" type="button" class="secondary">Bỏ ảnh</button>
+        </div>
+        <p id="schedule-progress" role="status" class="small" aria-live="polite"></p>
+        <strong id="schedule-week"></strong>
+        <p class="small muted">Kiểm tra các giờ cần tránh. Những khoảng này không tạo sự kiện trong lịch.</p>
+        <div id="busy-rows"></div>
+        <button type="button" id="add-busy" class="secondary">+ Nhập giờ bận</button>
+      </div>
+      <div class="schedule-apply">
+        <button type="button" id="apply-busy" class="primary">Dùng giờ bận</button>
+      </div>
     </dialog>
     <dialog
       aria-labelledby="event-form-title"

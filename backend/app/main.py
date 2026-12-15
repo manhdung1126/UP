@@ -97,6 +97,7 @@ def create_app(database_url=None, jwt_secret=None):
             "/api/v1/rescue-proposals",
             "/api/v1/ai/chatgpt/connect",
             "/api/v1/ai/week-plans",
+            "/api/v1/ai/schedule-image",
             "/api/v1/auth/tool-token",
         }
         if limited:

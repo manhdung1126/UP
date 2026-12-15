@@ -270,6 +270,62 @@ def test_last_set_is_private_and_ignores_deleted_sets(client, auth):
     assert client.get(uri, headers=auth).json()["item"] is None
 
 
+def test_unfinished_session_does_not_fill_future_weeks(client, auth, db):
+    from datetime import timedelta
+
+    from app.llm_provider import APIKeyProvider
+    from app.models import now
+
+    client.app.state.llm_provider = APIKeyProvider()
+    client.app.state.groq_provider = APIKeyProvider()
+    start = now() - timedelta(hours=2)
+    session = client.post(
+        "/api/v1/workout-sessions",
+        headers=auth,
+        json={"title": "Open", "startedAt": start.isoformat()},
+    )
+    assert session.status_code == 201
+    monday = now().date() + timedelta(days=14 - now().weekday())
+    path = f"/api/v1/timeline?fromDate={monday}&toDate={monday + timedelta(days=7)}"
+    assert not client.get(path, headers=auth).json()["blocks"]
+    result = client.post(
+        "/api/v1/ai/week-plans",
+        headers=auth,
+        json={
+            "plan": {
+                "weekStart": monday.isoformat(),
+                "mode": "weekly",
+                "goals": {
+                    "focus": "Run",
+                    "workoutDaysPerWeek": 2,
+                    "busySlots": [{"weekday": 1, "start": "00:00", "end": "24:00"}],
+                },
+            },
+            "requestText": "Thêm 2 buổi chạy",
+            "model": "automatic",
+            "provider": "automatic",
+            "shareContext": True,
+        },
+    )
+    assert result.status_code == 201, result.text
+    accepted = client.post(
+        result.headers["location"] + ":accept",
+        json={"acceptAll": True},
+        headers={
+            **auth,
+            "If-Match": result.headers["etag"],
+            "Idempotency-Key": "runs-test",
+        },
+    )
+    assert accepted.status_code == 200, accepted.text
+    blocks = client.get(path, headers=auth).json()["blocks"]
+    assert len(blocks) == 2 and all(b["title"] == "Chạy bộ" for b in blocks)
+    assert (
+        client.get(session.headers["location"], headers=auth).json()["status"]
+        == "in_progress"
+    )
+
+
 def test_weekly_plan_spans_seven_days_and_editor_preserves_unaccepted_ids(client, auth):
     created = client.post(
         "/api/v1/week-plans",
@@ -344,6 +400,11 @@ def test_weekly_uses_owned_templates_and_frozen_routine_policy(client, auth, db)
     )
     assert response.status_code == 200, response.text
     assert len(db.scalars(select(WorkoutSession)).all()) == 2
+    timeline = client.get(
+        "/api/v1/timeline?fromDate=2026-12-14&toDate=2026-12-21", headers=auth
+    ).json()
+    assert len(timeline["blocks"]) == 16 and not timeline["conflicts"]
+    assert sum(b["kind"] == "workout" for b in timeline["blocks"]) == 2
     assert all(
         s.routine_snapshot["shortDurationMinutes"] == 35
         for s in db.scalars(select(WorkoutSession))

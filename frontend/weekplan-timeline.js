@@ -1,9 +1,10 @@
 /* Calendar math uses the account timezone, independent of the browser timezone. */
 (function (root) {
   "use strict";
+  const formatters = new Map();
   function parts(value, zone) {
-    const p = Object.fromEntries(
-      new Intl.DateTimeFormat("en-CA", {
+    if (!formatters.has(zone))
+      formatters.set(zone, new Intl.DateTimeFormat("en-CA", {
         timeZone: zone,
         year: "numeric",
         month: "2-digit",
@@ -11,7 +12,9 @@
         hour: "2-digit",
         minute: "2-digit",
         hourCycle: "h23",
-      })
+      }));
+    const p = Object.fromEntries(
+      formatters.get(zone)
         .formatToParts(new Date(value))
         .map((x) => [x.type, x.value]),
     );
@@ -83,7 +86,40 @@
         .map((item) => item.id),
     );
   }
-  const api = { parts, weekDays, projectDay, selectionForPlan };
+  function mondayOf(day) {
+    const d = new Date(day + "T12:00:00Z");
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.toISOString().slice(0, 10);
+  }
+  function clock(minutes) {
+    return [Math.floor(minutes / 60), minutes % 60]
+      .map((value) => String(value).padStart(2, "0")).join(":");
+  }
+  // Half-open intervals. Keep real times, including breaks and overnight events.
+  const shifts = [
+    ["Sớm", 0, 420, true],
+    ["Ca 1", 420, 590],
+    ["Giữa ca", 590, 600, true],
+    ["Ca 2", 600, 750],
+    ["Trưa", 750, 800, true],
+    ["Ca 3", 800, 970],
+    ["Giữa ca", 970, 980, true],
+    ["Ca 4", 980, 1140],
+    ["Tối", 1140, 1440],
+  ];
+  function shiftRows(days, events, zone) {
+    const projected = days.map((day) => projectDay(events, day, zone));
+    return shifts.flatMap(([label, from, to, optional]) => {
+      const cells = projected.map((entries) =>
+        entries.filter((event) => event.from < to && event.to > from),
+      );
+      // A break needs its own row only when something starts in that break.
+      if (optional && !cells.some((cell) => cell.some((e) => e.from >= from)))
+        return [];
+      return [{ label, from, to, cells }];
+    });
+  }
+  const api = { parts, weekDays, projectDay, selectionForPlan, mondayOf, clock, shiftRows };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.UPWeekTimeline = api;
 })(typeof window !== "undefined" ? window : globalThis);

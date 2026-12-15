@@ -3,12 +3,28 @@
 ## Guided weekly planner and server fallback
 
 The weekly planner now follows **Nhu cầu → Duyệt lịch → Hoàn tất**. The review
-screen has all seven day selectors and a time-scaled daily timeline in the UP
-account timezone. Existing scheduled blocks are gray; proposed blocks have a red
-edge. Selecting an activity opens its details/editor. Selection survives day
+screen opens a weekly shift table on phones and a daily hourly view on desktop.
+Both use the UP account timezone. Tap a column heading to see that day by hour.
+The table highlights proposals with a star. Selection survives day
 changes; the final confirmation accepts the selected items across the week via
 the existing ETag/idempotent confirmation endpoint. Generating never creates
 actual sets, meal logs or scheduled resources.
+
+**Schedule photos.** The authenticated `POST /ai/schedule-image` endpoint
+requires a separate `shareImage: true` action. The browser resizes and encodes
+one JPEG at a time. Only the configured Google Gemini endpoint receives the
+photo. UP does not store it or send it to the text fallback. The user reviews
+the extracted weekday and time ranges, can combine screenshots or enter
+hours manually, and applies them as `plan.goals.busySlots` in account time
+(Monday = 1, Sunday = 7). The draft stores the reviewed constraints. Generation,
+editing and acceptance check conflicts. The slots never create calendar events.
+
+**Running.** For a request such as “Thêm 2 buổi chạy”, the local fallback picks
+distinct days with free intervals, defaulting to 30 minutes per session. It
+supports a duration, a morning/afternoon/evening preference or a fixed time.
+If there are too few days, the error reports the available count. An unfinished
+workout blocks time through the current local day or its estimated end, whichever
+is later. This projection leaves the workout open.
 
 The default `provider: automatic` on `POST /ai/week-plans` tries the configured
 primary (Gemini by default), then an independent Groq credential, then a local
@@ -46,10 +62,18 @@ planning context. The response identifies the source (`api-key`, `groq` or
 choose a model. Existing explicit `chatgpt` and `api-key` API modes retain their
 behavior; the ChatGPT connector is available under advanced AI settings.
 
-Template fallback works with no provider keys. It uses the numeric week settings
-and chosen routine/meal templates, avoids known busy blocks, and omits invalid
-items. It does **not** interpret the free-text request; this is disclosed in the
-review. Reference meals are not added unless the user selected meal templates.
+Automatic requests include the public exercise and food names, equipment, muscle
+groups, portion energy and local class times. Per-request codes such as E1 and F1
+map back to the corresponding catalog UUID before validation. Private food names,
+event titles and task titles stay out of this context.
+
+The local scheduler recognizes explicit Vietnamese class and gym requests such
+as “Học SOA thứ 3 ca 1. Tập gym 3 buổi lúc 18h, nghỉ Chủ nhật.” It checks
+the requested slots in provider output and uses the same constraints for local
+fallback. A blocked fixed class yields a conflict instead of silently moving it.
+For other wording, the local fallback uses numeric week settings and chosen
+routine/meal templates. The review identifies this limitation. Automatic
+fallback omits unselected reference meals.
 An empty or fully blocked result returns an actionable validation error. Every
 candidate is domain-validated and checked again before acceptance; blank
 calendar space does not establish real-world availability.

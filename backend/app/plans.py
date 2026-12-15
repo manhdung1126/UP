@@ -38,6 +38,7 @@ from .models import (
 )
 from .nutrition import FoodPortionOut, MealType
 from .scheduling import calendar_gaps
+from .weekly_defaults import STUDY_SHIFTS, default_meals, default_workout
 
 router = APIRouter(tags=["week-plans"])
 CHICKEN = UUID("1a2b3c4d-1111-4a2b-8c3d-000000000101")
@@ -45,7 +46,32 @@ RICE = UUID("1a2b3c4d-1111-4a2b-8c3d-000000000102")
 EXERCISE = UUID("5af44b30-3f2e-4c55-86d1-64df1c89bc01")
 
 
+class BusySlot(APIModel):
+    weekday: int = Field(ge=1, le=7, strict=True)
+    start: str = Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
+    end: str = Field(pattern=r"^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$")
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.start >= self.end:
+            raise ValueError("Giờ kết thúc phải sau giờ bắt đầu.")
+        return self
+
+    def window(self, monday, zone):
+        day = monday + timedelta(days=self.weekday - 1)
+        start = datetime.combine(day, time.fromisoformat(self.start), zone)
+        end = (
+            datetime.combine(day + timedelta(days=1), time.min, zone)
+            if self.end == "24:00"
+            else datetime.combine(day, time.fromisoformat(self.end), zone)
+        )
+        if aware(end) <= aware(start):
+            raise Problem(422, "Giờ bận không hợp lệ trong múi giờ của tuần này.")
+        return {"startAt": aware(start).isoformat(), "endAt": aware(end).isoformat()}
+
+
 class PlanGoals(APIModel):
+    busy_slots: list[BusySlot] = Field(default_factory=list, max_length=80)
     focus: str = Field(min_length=1, max_length=300)
     workout_days_per_week: int = Field(ge=0, le=7, strict=True)
     daily_calorie_target_kcal: int | None = Field(
@@ -373,22 +399,46 @@ def mock_items(db, user, body):
     return items
 
 
-def weekly_items(db, user, body):
-    from .models import MealTemplate, WorkoutRoutine
-    from .reusable import RoutineInput, TemplateInput, active
+def weekly_workout(db, user, body, index):
+    from .reusable import RoutineInput, active
+
+    if not body.routine_id:
+        title, exercises = default_workout(db, index)
+        return title, WorkoutPayload(estimated_duration_minutes=60, exercises=exercises)
+    routine = active(db, WorkoutRoutine, body.routine_id, user.id)
+    content = RoutineInput.model_validate(routine.content)
+    return routine.title, WorkoutPayload(
+        routine_id=routine.id,
+        estimated_duration_minutes=content.estimated_duration_minutes,
+        exercises=[
+            e.model_dump(exclude={"essential", "minimum_sets"})
+            for e in content.exercises
+        ],
+    )
+
+
+def busy_windows(db, user, week_start, slots, planner_context=None):
+    start, end = local_day_bounds(user.timezone, week_start, days=7)
+    context = planner_context or planner.planning_context(db, user.id, start, end)
+    zone = ZoneInfo(user.timezone)
+    return (
+        context["busyWindows"]
+        + fitness.planning_windows(db, user.id, start, end)
+        + nutrition.planning_windows(db, user.id, start, end)
+        + [BusySlot.model_validate(slot).window(week_start, zone) for slot in slots]
+    )
+
+
+def weekly_items(db, user, body, *, reference_meals=True):
+    from .reusable import TemplateInput, active
 
     zone = ZoneInfo(user.timezone)
-    routine = (
-        active(db, WorkoutRoutine, body.routine_id, user.id)
-        if body.routine_id
-        else None
-    )
     templates = [active(db, MealTemplate, id, user.id) for id in body.meal_template_ids]
     if len({t.id for t in templates}) != len(templates):
         raise Problem(422, "Không chọn bữa mẫu trùng nhau.")
     items = []
     workout_days = {
-        int(i * 7 / body.goals.workout_days_per_week)
+        int(i * 7 / body.goals.workout_days_per_week): i
         for i in range(body.goals.workout_days_per_week)
     }
     for day in range(7):
@@ -403,7 +453,7 @@ def weekly_items(db, user, body):
                 "day_date": local_day,
                 "start_at": at,
                 "end_at": at + timedelta(minutes=minutes),
-                "summary": "Đề xuất theo mẫu, kiểm tra trước khi nhận.",
+                "summary": None,
                 "accepted": False,
                 "payload": payload,
             }
@@ -414,7 +464,15 @@ def weekly_items(db, user, body):
                 TaskItem(
                     **make(
                         "task",
-                        "Khối học tập",
+                        (
+                            "Ôn kiến thức và ghi chú",
+                            "Làm bài tập thực hành",
+                            "Rà soát lỗi sai",
+                            "Ôn lại phần còn vướng",
+                            "Luyện đề",
+                            "Chữa đề và tổng hợp",
+                            "Ôn tập cuối tuần",
+                        )[day],
                         9,
                         study,
                         TaskPayload(priority="high", estimate_minutes=study),
@@ -422,34 +480,7 @@ def weekly_items(db, user, body):
                 )
             )
         if day in workout_days:
-            if routine:
-                content = RoutineInput.model_validate(routine.content)
-                exercises = [
-                    fitness.PlannedWorkoutExercise.model_validate(
-                        {
-                            k: v
-                            for k, v in e.model_dump(by_alias=True, mode="json").items()
-                            if k not in {"essential", "minimumSets"}
-                        }
-                    )
-                    for e in content.exercises
-                ]
-                payload = WorkoutPayload(
-                    routine_id=routine.id,
-                    estimated_duration_minutes=content.estimated_duration_minutes,
-                    exercises=exercises,
-                )
-                title = routine.title
-            else:
-                payload = WorkoutPayload(
-                    estimated_duration_minutes=60,
-                    exercises=[
-                        fitness.PlannedWorkoutExercise(
-                            exercise_id=EXERCISE, sets=3, reps=10
-                        )
-                    ],
-                )
-                title = "Buổi tập minh họa"
+            title, payload = weekly_workout(db, user, body, workout_days[day])
             items.append(
                 WorkoutItem(
                     **make(
@@ -498,31 +529,22 @@ def weekly_items(db, user, body):
                         )
                     )
                 )
-        else:
-            reference_meals = {
-                "breakfast": [(cofid_id("11-789"), 2), (cofid_id("14-318"), 1)],
-                "lunch": [(cofid_id("18-323"), 1.5), (cofid_id("11-862"), 2)],
-                "dinner": [(cofid_id("13-661"), 2), (cofid_id("13-503"), 1.5)],
-            }
-            for typ, hour in [("breakfast", 7), ("lunch", 12), ("dinner", 20)]:
+        elif reference_meals:
+            for typ, hour, title, ingredients in default_meals(day):
                 items.append(
                     MealItem(
                         **make(
                             "meal",
-                            {
-                                "breakfast": "Bữa sáng minh họa",
-                                "lunch": "Bữa trưa minh họa",
-                                "dinner": "Bữa tối minh họa",
-                            }[typ],
+                            title,
                             hour,
                             30,
                             MealPayload(
                                 meal_type=typ,
                                 items=[
                                     FoodPortionOut(
-                                        food_id=identifier, servings=servings
+                                        food_id=cofid_id(code), servings=servings
                                     )
-                                    for identifier, servings in reference_meals[typ]
+                                    for code, servings in ingredients
                                 ],
                             ),
                         )
@@ -533,12 +555,7 @@ def weekly_items(db, user, body):
     # accept still performs strict validation of the complete selected subset.
     from .repair import Activity, Variant, slot
 
-    begin, finish = local_day_bounds(user.timezone, body.week_start, days=7)
-    busy = (
-        planner.planning_context(db, user.id, begin, finish)["busyWindows"]
-        + fitness.planning_windows(db, user.id, begin, finish)
-        + nutrition.planning_windows(db, user.id, begin, finish)
-    )
+    busy = busy_windows(db, user, body.week_start, body.goals.busy_slots)
     intervals = [
         (datetime.fromisoformat(w["startAt"]), datetime.fromisoformat(w["endAt"]))
         for w in busy
@@ -562,14 +579,14 @@ def weekly_items(db, user, body):
     return items
 
 
-def export_context(db, user, body, revision, profile, resolved_goals):
-    """Export only allowlisted numeric/time context; private free text stays in UP."""
+def export_context(
+    db, user, body, revision, profile, resolved_goals, *, catalog_refs=None
+):
+    """Only public catalog entries may include names. Private text stays in UP."""
     start, end = local_day_bounds(user.timezone, body.week_start, days=7)
     planner_context = planner.planning_context(db, user.id, start, end)
-    busy = (
-        planner_context["busyWindows"]
-        + fitness.planning_windows(db, user.id, start, end)
-        + nutrition.planning_windows(db, user.id, start, end)
+    busy = busy_windows(
+        db, user, body.week_start, body.goals.busy_slots, planner_context
     )
     context = {
         "weekStart": body.week_start.isoformat(),
@@ -578,7 +595,7 @@ def export_context(db, user, body, revision, profile, resolved_goals):
         "goals": {
             key: value
             for key, value in resolved_goals.items()
-            if key not in {"focus", "notes"}
+            if key not in {"focus", "notes", "busySlots"}
         },
         "busyWindows": busy,
         "calendarGaps": calendar_gaps(busy, body.week_start, user.timezone),
@@ -591,7 +608,12 @@ def export_context(db, user, body, revision, profile, resolved_goals):
             "allergenUnknownMustNotBeSelected": True,
         },
         "exerciseCatalog": fitness.exercise_catalog(db),
-        "foodCatalog": nutrition.food_catalog(db, user.id),
+        "foodCatalog": [
+            food
+            for food in nutrition.food_catalog(db)
+            if food["foodId"] not in {str(CHICKEN), str(RICE)}
+        ],
+        "studyShifts": STUDY_SHIFTS,
         "outputSchema": {
             "items": [
                 {
@@ -611,7 +633,13 @@ def export_context(db, user, body, revision, profile, resolved_goals):
                     "payload": {
                         "estimatedDurationMinutes": 60,
                         "exercises": [
-                            {"exerciseId": "catalog UUID", "sets": 3, "reps": 10}
+                            {
+                                "exerciseId": "E1"
+                                if catalog_refs is not None
+                                else "catalog UUID",
+                                "sets": 3,
+                                "reps": 10,
+                            }
                         ],
                     },
                 },
@@ -623,14 +651,29 @@ def export_context(db, user, body, revision, profile, resolved_goals):
                     "title": "...",
                     "payload": {
                         "mealType": "lunch",
-                        "items": [{"foodId": "catalog UUID", "servings": 1}],
+                        "items": [
+                            {
+                                "foodId": "F1"
+                                if catalog_refs is not None
+                                else "catalog UUID",
+                                "servings": 1,
+                            }
+                        ],
                     },
                 },
             ]
         },
     }
+    if catalog_refs is not None:
+        for domain, prefix in (("exercise", "E"), ("food", "F")):
+            field = domain + "Id"
+            catalog_refs[field] = {}
+            for index, row in enumerate(context[domain + "Catalog"], 1):
+                code = f"{prefix}{index}"
+                catalog_refs[field][code] = row[field]
+                row[field] = code
     return (
-        "[BYOAI] Đề xuất JSON theo outputSchema, dùng đúng UUID catalog và múi giờ. "
+        "[BYOAI] Đề xuất JSON theo outputSchema, dùng đúng mã catalog và múi giờ. "
         "Chỉ trả object gồm items và rationale tùy chọn. Không thêm id/accepted/createdResources. Không tự tạo actuals. Nhập JSON để xem trước rồi xác nhận trong UP. "
         "Focus, notes và nội dung riêng tư không được xuất; hãy bổ sung thủ công nếu muốn. "
         "Nếu có allergy/dietary constraints, cần người dùng cung cấp thêm trước khi chọn món.\n"
@@ -664,7 +707,7 @@ def create_plan(body: PlanCreate, db: DB, user: Current, response: Response):
             "Chi phí và dữ liệu dị ứng có thể chưa rõ."
         )
         if body.mode == "weekly":
-            rationale = "Bản nháp đủ bảy ngày, dùng routine/bữa mẫu đã chọn hoặc dữ liệu minh họa. Đây là lịch đề xuất; kcal cả ngày có thể chưa đạt mục tiêu, dị ứng/chi phí chưa đủ không được suy diễn. Kiểm tra từng ngày rồi xác nhận."
+            rationale = "Lịch theo thiết lập tuần và các mẫu đã chọn. Kiểm tra khẩu phần, mục tiêu kcal và dị ứng trước khi nhận."
     else:
         items = []
         export_prompt = export_context(db, user, body, context.revision, profile, goals)
@@ -781,9 +824,7 @@ def validate_items(db, user, plan, items, *, accepted=()):
     """Validate a whole selection before any domain write, under context lock."""
     zone = ZoneInfo(user.timezone)
     start, end = local_day_bounds(user.timezone, plan.week_start, days=7)
-    windows = planner.planning_context(db, user.id, start, end)["busyWindows"]
-    windows += fitness.planning_windows(db, user.id, start, end)
-    windows += nutrition.planning_windows(db, user.id, start, end)
+    windows = busy_windows(db, user, plan.week_start, plan.goals.get("busySlots", []))
     intervals = [
         (datetime.fromisoformat(w["startAt"]), datetime.fromisoformat(w["endAt"]))
         for w in windows

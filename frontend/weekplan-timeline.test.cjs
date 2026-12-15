@@ -5,7 +5,33 @@ const {
   parts,
   projectDay,
   selectionForPlan,
+  shiftRows,
+  mondayOf,
+  clock,
 } = require("./weekplan-timeline.js");
+
+test("study shifts use local half-open boundaries, keeping lunch and evening", () => {
+  const day = "2026-12-21";
+  assert.equal(mondayOf("2026-12-27"), day);
+  const rows = shiftRows([day], [
+    ["07:00", "09:50"], ["10:00", "12:30"], ["12:30", "12:55"],
+    ["13:20", "16:10"], ["16:20", "19:00"], ["19:00", "20:00"],
+  ].map(([a, b], id) => ({ id, startAt: day + "T" + a + ":00+07:00",
+    endAt: day + "T" + b + ":00+07:00" })), "Asia/Ho_Chi_Minh");
+  assert.deepEqual(rows.map(r => [r.label, clock(r.from), clock(r.to)]), [
+    ["Ca 1","07:00","09:50"], ["Ca 2","10:00","12:30"], ["Trưa","12:30","13:20"],
+    ["Ca 3","13:20","16:10"], ["Ca 4","16:20","19:00"], ["Tối","19:00","24:00"],
+  ]);
+  assert.deepEqual(rows.map(r => r.cells[0].map(e => e.id)), [[0],[1],[2],[3],[4],[5]]);
+});
+test("cross-shift and overnight entries never leave a false empty cell", () => {
+  const rows = shiftRows(["2026-12-21", "2026-12-22"], [
+    {id:1, startAt:"2026-12-21T09:15Z", endAt:"2026-12-21T10:15Z"},
+    {id:2, startAt:"2026-12-21T23:30Z", endAt:"2026-12-22T07:30Z"},
+  ], "UTC");
+  assert.deepEqual(rows.map(row => row.cells.map(cell => cell.length)),
+    [[0,1],[1,1],[1,0],[0,0],[0,0],[1,0]]);
+});
 
 test("week navigation includes seven dates across month and year boundaries", () => {
   assert.deepEqual(weekDays("2026-12-28"), [

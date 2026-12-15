@@ -14,7 +14,7 @@ from app.ai_fallback import generate_with_fallback
 from app.common import Problem
 from app.llm_provider import APIKeyProvider
 from app.main import create_app
-from app.models import Base, Task, WeekPlan
+from app.models import Base, Task, WeekPlan, WorkoutSession
 from app.seed import seed
 from fastapi.testclient import TestClient
 from sqlalchemy import DateTime, create_engine, func, select
@@ -155,6 +155,278 @@ def environment(monkeypatch):
             configure=configure,
         )
     engine.dispose()
+
+
+def test_shift_and_gym_fallback_accepts_real_timeline_entries(environment):
+    env = environment
+    env.configure(None, None)
+    for date in (21, 23, 25):
+        assert (
+            env.client.post(
+                "/api/v1/events",
+                headers=env.auth,
+                json={
+                    "title": "Busy",
+                    "startAt": f"2026-12-{date}T11:00:00Z",
+                    "endAt": f"2026-12-{date}T12:00:00Z",
+                },
+            ).status_code
+            == 201
+        )
+    body = {
+        **PLAN,
+        "requestText": "Học Máy học thứ 5 ca 2, phòng 408-B. Tập gym 3 buổi lúc 18h, nghỉ Chủ nhật.",
+    }
+    response = env.client.post("/api/v1/ai/week-plans", headers=env.auth, json=body)
+    assert response.status_code == 201, response.text
+    items = response.json()["plan"]["items"]
+    assert len(items) == 4
+    (lesson,) = [i for i in items if i["kind"] == "task"]
+    assert "408-B" in lesson["title"] and lesson["payload"]["estimateMinutes"] == 150
+    assert lesson["startAt"] == "2026-12-24T03:00:00Z"
+    gyms = [i for i in items if i["kind"] == "workout"]
+    assert {i["dayDate"] for i in gyms} == {"2026-12-22", "2026-12-24", "2026-12-26"}
+    assert len({i["title"] for i in gyms}) == 3
+    assert all(
+        len(i["payload"]["exercises"]) == 4 and i["startAt"].endswith("11:00:00Z")
+        for i in gyms
+    )
+    path = "/api/v1/timeline?fromDate=2026-12-21&toDate=2026-12-28"
+    assert len(env.client.get(path, headers=env.auth).json()["blocks"]) == 3
+    result = env.client.post(
+        response.headers["location"] + ":accept",
+        headers={
+            **env.auth,
+            "If-Match": response.headers["etag"],
+            "Idempotency-Key": "abcd" * 8,
+        },
+        json={"acceptAll": True},
+    )
+    assert result.status_code == 200, result.text
+    actual = env.client.get(path, headers=env.auth).json()
+    assert any(block["title"] == lesson["title"] for block in actual["blocks"])
+    # SQLite lacks the interval arithmetic used by the PostgreSQL timeline query.
+    with env.sessions() as db:
+        sessions = list(db.scalars(select(WorkoutSession)))
+        assert len(sessions) == 3
+        assert all(
+            s.status == "planned" and len(s.planned_content["exercises"]) == 4
+            for s in sessions
+        )
+
+
+def test_provider_gets_public_catalog_and_wrong_shift_is_rejected(environment):
+    env = environment
+    env.configure("valid", None)
+    result = env.client.post(
+        "/api/v1/ai/week-plans",
+        json={**PLAN, "requestText": "Sắp cho tôi Học SOA thứ 3 ca 1"},
+        headers=env.auth,
+    )
+    assert result.status_code == 201, result.text
+    assert result.json()["provider"] == "template"
+    (item,) = result.json()["plan"]["items"]
+    assert item["startAt"] == "2026-12-22T00:00:00Z"
+    assert item["endAt"] == "2026-12-22T02:50:00Z"
+    prompt = json.loads(env.calls[0][1].content)["messages"][1]["content"]
+    context = json.loads(prompt.split("\n", 1)[1].split("\nUser request", 1)[0])
+    assert context["studyShifts"]["ca 3"] == ["13:20", "16:10"]
+    assert len(context["foodCatalog"]) == 24
+    assert all(f["name"] and f["kcalPerServing"] for f in context["foodCatalog"])
+    assert all(e["name"] and e["muscles"] for e in context["exerciseCatalog"])
+
+
+def test_template_meals_and_workouts_are_varied_and_usable(environment):
+    env = environment
+    result = env.client.post("/api/v1/week-plans", json=PLAN["plan"], headers=env.auth)
+    assert result.status_code == 201, result.text
+    items = result.json()["items"]
+    assert len(items) == 31 and all("minh họa" not in i["title"] for i in items)
+    assert len({i["title"] for i in items if i["kind"] == "meal"}) >= 7
+    accepted = env.client.post(
+        result.headers["location"] + ":accept",
+        headers={
+            **env.auth,
+            "If-Match": result.headers["etag"],
+            "Idempotency-Key": "template-rotations",
+        },
+        json={"acceptAll": True},
+    )
+    assert accepted.status_code == 200, accepted.text
+
+
+def test_short_catalog_codes_resolve_by_kind_and_never_replace_titles(environment):
+    env = environment
+    result = json.dumps(
+        {
+            "items": [
+                {
+                    **OUTPUT["items"][0],
+                    "kind": "workout",
+                    "title": "E1 tập vai",
+                    "payload": {
+                        "estimatedDurationMinutes": 60,
+                        "exercises": [
+                            {"exerciseId": code, "sets": 3, "reps": 10}
+                            for code in ("E1", "E2", "E3")
+                        ],
+                    },
+                },
+                {
+                    **OUTPUT["items"][0],
+                    "kind": "meal",
+                    "title": "Bữa trưa",
+                    "startAt": "2026-12-21T05:00:00Z",
+                    "endAt": "2026-12-21T05:30:00Z",
+                    "payload": {
+                        "mealType": "lunch",
+                        "items": [{"foodId": "F1", "servings": 1}],
+                    },
+                },
+            ]
+        }
+    )
+    env.configure(result.replace('"foodId": "F1"', '"foodId": "E1"'), result)
+    response = env.client.post(
+        "/api/v1/ai/week-plans",
+        json={**PLAN, "requestText": "Tập vai và ăn trưa"},
+        headers=env.auth,
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["provider"] == "groq"
+    workout, meal = response.json()["plan"]["items"]
+    assert workout["title"] == "E1 tập vai"
+    assert len(workout["payload"]["exercises"][0]["exerciseId"]) == 36
+    assert len(meal["payload"]["items"][0]["foodId"]) == 36
+
+
+def test_image_consent_limits_and_slot_validation(environment):
+    env = environment
+    path = "/api/v1/ai/schedule-image"
+    body = {"jpeg": "/9j/4AAQSkZJRgD/2Q==", "shareImage": True}
+    for invalid in (
+        {"shareImage": False},
+        {"jpeg": "file:///etc/image"},
+        {"jpeg": "XXXXXXXX"},
+    ):
+        assert (
+            env.client.post(
+                path, json={**body, **invalid}, headers=env.auth
+            ).status_code
+            == 422
+        )
+    assert env.client.post(path, json=body).status_code == 401
+    assert (
+        env.client.post(
+            path, json={**body, "jpeg": "x" * 1048576}, headers=env.auth
+        ).status_code
+        == 413
+    )
+    assert not env.calls
+    for bad in (
+        [],
+        [{"weekday": 8, "start": "07:00", "end": "09:50"}],
+        [{"weekday": 1, "start": "09:50", "end": "07:00"}],
+    ):
+        env.configure(json.dumps({"slots": bad, "partial": False}))
+        assert env.client.post(path, json=body, headers=env.auth).status_code == 422
+    env.configure(503, "valid")
+    failed = env.client.post(path, json=body, headers=env.auth)
+    assert failed.status_code == 503 and 0 < int(failed.headers["Retry-After"]) <= 60
+    retry = env.client.post(path, json=body, headers=env.auth)
+    assert retry.status_code == 429 and "Retry-After" in retry.headers
+    assert all(name == "gemini" for name, _ in env.calls)
+    with env.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(WeekPlan)) == 0
+
+
+def test_image_slots_persist_through_draft_edit_and_two_run_fallback(environment):
+    from app.fitness import RUN_ID
+
+    env = environment
+    photo = "/9j/4AAQSkZJRgD/2Q=="
+    slots = [
+        {"weekday": 1, "start": "06:00", "end": "12:00"},
+        {"weekday": 4, "start": "06:00", "end": "12:00"},
+    ]
+    env.configure([json.dumps({"slots": slots, "partial": True}), 503], None)
+    result = env.client.post(
+        "/api/v1/ai/schedule-image",
+        json={"jpeg": photo, "shareImage": True},
+        headers=env.auth,
+    )
+    assert result.status_code == 200 and result.json()["slots"] == slots
+    request = json.loads(env.calls[0][1].content)
+    parts = request["messages"][1]["content"]
+    assert parts[1]["image_url"]["url"] == "data:image/jpeg;base64," + photo
+    assert "Private focus" not in str(request)
+    body = json.loads(json.dumps(PLAN))
+    body["plan"]["goals"]["busySlots"] = slots
+    body["requestText"] = "Thêm 2 buổi chạy sáng, mỗi buổi 45 phút"
+    response = env.client.post("/api/v1/ai/week-plans", json=body, headers=env.auth)
+    assert response.status_code == 201, response.text
+    assert photo not in env.calls[1][1].content.decode()
+    assert photo not in response.text
+    assert "2026-12-21T05:00:00+00:00" in env.calls[1][1].content.decode()
+    location = response.headers["location"]
+    draft = env.client.get(location, headers=env.auth).json()
+    assert draft["goals"]["busySlots"] == slots
+    runs = draft["items"]
+    assert len(runs) == 2 and len({i["dayDate"] for i in runs}) == 2
+    assert all(i["dayDate"] not in ("2026-12-21", "2026-12-24") for i in runs)
+    for item in runs:
+        assert item["kind"] == "workout" and item["title"] == "Chạy bộ"
+        assert item["payload"]["exercises"][0]["exerciseId"] == str(RUN_ID)
+        assert item["payload"]["estimatedDurationMinutes"] == 45
+    item = runs[0]
+    edit = {
+        k: v for k, v in item.items() if k not in ("id", "accepted", "createdResources")
+    }
+    edit.update(
+        dayDate="2026-12-21",
+        startAt="2026-12-21T00:00:00Z",
+        endAt="2026-12-21T00:45:00Z",
+    )
+    headers = {**env.auth, "If-Match": response.headers["etag"]}
+    assert (
+        env.client.patch(
+            location + "/items/" + item["id"], headers=headers, json=edit
+        ).status_code
+        == 422
+    )
+    accepted = env.client.post(
+        location + ":accept",
+        headers={**headers, "Idempotency-Key": "two-running"},
+        json={"acceptAll": True},
+    )
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["acceptedCount"] == 2
+    with env.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(WorkoutSession)) == 2
+        assert db.scalar(select(func.count()).select_from(Task)) == 0
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "thêm 2 buổi chạy",
+        "Sắp cho tôi 2 buổi chạy bộ",
+        "Thêm cho mình hai buổi chạy vào lịch",
+        "Sắp cho tôi Để Chủ nhật nghỉ ngơi, 2 buổi chạy",
+        "Chạy 2 buổi lúc 18h, nghỉ Chủ nhật",
+    ],
+)
+def test_running_requests_never_become_gym_or_study(environment, text):
+    env = environment
+    env.configure("valid", None)
+    response = env.client.post(
+        "/api/v1/ai/week-plans", json={**PLAN, "requestText": text}, headers=env.auth
+    )
+    assert response.status_code == 201, response.text
+    items = response.json()["plan"]["items"]
+    assert len(items) == 2 and all(item["title"] == "Chạy bộ" for item in items)
+    if "18h" in text:
+        assert all(item["startAt"].endswith("11:00:00Z") for item in items)
 
 
 def test_primary_success_creates_only_draft_then_explicit_accept(environment):

@@ -131,14 +131,21 @@ class RequestBodyLimit:
         if scope["type"] != "http" or scope["method"] not in {"POST", "PUT", "PATCH"}:
             return await self.app(scope, receive, send)
         body = bytearray()
+        maximum = (
+            1024 * 1024
+            if scope["path"] == "/api/v1/ai/schedule-image"
+            else self.maximum
+        )
         while True:
             message = await receive()
             if message["type"] == "http.disconnect":
                 return
             body.extend(message.get("body", b""))
-            if len(body) > self.maximum:
+            if len(body) > maximum:
                 response = problem_response(
-                    413, "Nội dung yêu cầu tối đa 256 KiB.", scope["path"]
+                    413,
+                    f"Nội dung yêu cầu tối đa {maximum // 1024} KiB.",
+                    scope["path"],
                 )
                 return await response(scope, receive, send)
             if not message.get("more_body", False):

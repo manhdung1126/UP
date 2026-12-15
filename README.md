@@ -74,10 +74,22 @@ Dùng từ 4G/5G hoặc Wi-Fi khác cần triển khai backend và PostgreSQL l�
 có HTTPS. Push code lên GitHub chỉ lưu mã nguồn; GitHub Pages không chạy được
 backend FastAPI/PostgreSQL của app này. API key vẫn đặt ở máy chủ.
 
-Giao diện điện thoại giữ các nút tạo/xác nhận lịch ở cuối màn hình. Ngày nằm
-trên một hàng; timeline cuộn riêng và mở tại hoạt động đang chọn. Chạm hoạt
-động để mở chi tiết hoặc chỉnh sửa trong bảng nổi. Thiết lập nâng cao được thu
-gọn; kcal và macro hiển thị ngắn gọn.
+Điện thoại mở **Hôm nay → Theo ca**. Vuốt ngang để xem các ngày, chạm ô trống
+để thêm sự kiện hoặc chạm tiêu đề ngày để xem theo giờ. Ca 1 từ 07:00–09:50,
+ca 2 từ 10:00–12:30, ca 3 từ 13:20–16:10 và ca 4 từ 16:20–19:00. Các mục
+ngoài ca vẫn hiện theo giờ thực tế.
+
+Trong **Kế hoạch tuần**, thử nhập “Học SOA thứ 3 ca 1. Tập gym 3 buổi lúc 18h”.
+Chạm mục có dấu ✦ để xem, sửa hoặc bỏ chọn. Chỉ khi xác nhận thì các mục đã chọn
+mới vào lịch. Nút **Mở lịch theo ca** đưa bạn đến tuần vừa thêm.
+
+Để xếp lịch quanh giờ học hoặc ca làm, chọn tuần rồi mở **AI → Ảnh lịch**.
+Chọn ảnh có đủ thứ và giờ, che thông tin riêng tư trước khi bấm **Gửi ảnh cho
+Gemini để đọc lịch**. Bạn có thể thêm ảnh khác, sửa giờ hoặc nhập tay khi Gemini
+bận. Bấm **Dùng giờ bận** rồi chọn **2 buổi chạy** hoặc nhập “Thêm 2 buổi chạy
+sáng, mỗi buổi 30 phút”. Cho phép dùng thông tin lịch và bấm **Tạo lịch tuần**.
+UP tránh các giờ bận đó khi xếp lịch tuần đã chọn. Các ô trong ảnh không tự
+trở thành sự kiện.
 
 ## Chạy native trên Mac Intel
 

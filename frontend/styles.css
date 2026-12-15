@@ -5856,3 +5856,205 @@ dialog.bottom-sheet[open] {
     margin-bottom: 10px;
   }
 }
+
+/* Shared timetable for the calendar and draft review. */
+.shift-controls, .wp-view-modes {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.shift-controls button, .wp-view-modes button {
+  min-width: 44px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+#shift-range { padding: 0 6px; font-size: 15px; font-variant-numeric: tabular-nums; }
+#shift-next, #shift-prev, #shift-add { font-size: 22px; line-height: 1; }
+#shift-today, .shift-key { margin-left: auto; }
+.wp-view-modes .wp-mode-button[aria-pressed="true"] {
+  color: var(--accent-ink);
+  background: var(--accent-fill);
+}
+.shift-key { color: #c3c8ff; font-size: 12px; font-weight: 600; }
+.shift-board {
+  --axis: 68px;
+  --day: 128px;
+  width: 100%;
+  max-height: 70dvh;
+  overflow: auto;
+  isolation: isolate;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--bg-rail);
+  scroll-padding-left: var(--axis);
+  scroll-padding-top: 56px;
+  scroll-snap-type: x proximity;
+}
+.shift-board table {
+  width: 100%;
+  min-width: calc(var(--axis) + 7 * var(--day));
+  border-spacing: 0;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.shift-board :is(th, td) {
+  padding: 4px;
+  border-bottom: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle);
+  text-align: center;
+}
+.shift-board tr:last-child :is(td, th[scope="row"]) { border-bottom: none; }
+.shift-board th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: var(--axis);
+  background: var(--bg-surface);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.shift-board th > span { display: block; font-size: 11px; font-weight: 500; }
+.shift-board th > strong { display: block; color: var(--text-primary); margin-bottom: 2px; }
+.shift-board thead th { top: 0; z-index: 2; background: var(--bg-elevated); }
+.shift-board thead th:first-child { z-index: 3; }
+.shift-board thead th[data-shift-date] {
+  left: auto;
+  width: auto;
+  scroll-snap-align: start;
+}
+.shift-board .shift-day {
+  display: grid;
+  gap: 1px;
+  width: 100%;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.shift-day strong { color: var(--text-primary); font-size: 14px; }
+.shift-board [aria-current="date"] { box-shadow: inset 0 -3px var(--p-indigo-400); }
+.shift-board [aria-current="date"] .shift-day { color: #bac1ff; }
+.shift-board .shift-today { background: rgb(99 102 241 / 0.06); }
+.shift-board td { height: clamp(68px, 12dvh, 114px); vertical-align: middle; }
+.shift-board .shift-empty {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  font-size: 17px;
+  font-weight: 400;
+  background: transparent;
+  color: var(--p-zinc-450);
+  border: none;
+}
+.shift-board .shift-empty:hover, .shift-board .shift-day:hover { background: var(--bg-hover); }
+.shift-board .shift-card {
+  --tone: #b5baff;
+  display: grid;
+  justify-content: stretch;
+  gap: 3px;
+  width: 100%;
+  padding: 8px;
+  text-align: left;
+  border: 0;
+  border-left: 3px solid var(--tone);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--tone) 13%, var(--bg-rail));
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.shift-card + .shift-card { margin-top: 4px; }
+.shift-board .shift-card.is-continuation { padding-block: 3px; min-height: 34px; }
+.shift-board .shift-card[data-kind="workout"] { --tone: #ffb472; }
+.shift-board .shift-card[data-kind="meal"] { --tone: #72deb7; }
+.shift-board .shift-card strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.shift-card span { font-size: 11px; color: var(--tone); }
+.shift-card.is-clash small { color: #ffaba5; }
+#plan-detail .shift-card:not(.is-proposal) { --tone: #adb3c1; }
+.shift-card.is-proposal strong::before { content: "✦ "; color: var(--tone); }
+.shift-card.is-skipped { opacity: .65; text-decoration: line-through; }
+
+@media (max-width: 760px) {
+  #page-planner > .page-heading { display: none; }
+  #page-planner .sub-tabs { gap: 2px; margin-bottom: 8px; }
+  #page-planner .sub-tabs button { padding-inline: 5px; font-size: 12px; }
+  .shift-controls { gap: 3px; margin-bottom: 8px; }
+  .shift-controls button { padding-inline: 6px; font-size: 12px; }
+  #shift-range { padding: 0; font-size: 12px; white-space: nowrap; }
+  .shift-board { --axis: 56px; --day: 116px; border-radius: 12px; }
+  #shift-week .shift-board { max-height: max(200px, 100dvh - 192px - var(--mobile-nav-height)); }
+  .shift-board td { height: clamp(58px, (100dvh - 340px) / 5, 98px); }
+  #plan-detail .shift-board td { height: clamp(58px, (100dvh - 438px) / 5, 86px); }
+  .shift-board th, .shift-board td { padding: 3px; }
+  .shift-board { scrollbar-width: thin; }
+  .shift-board .shift-card { padding: 6px; font-size: 12px; }
+  #page-weekplan #plan-detail:has(.shift-board) { padding: 0; border: none; background: transparent; }
+  #page-weekplan .wp-view-modes { margin-bottom: 6px; }
+  #page-weekplan .wp-view-modes button { font-size: 12px; }
+  #page-weekplan #wp-provider-notice { font-size: 12px; padding: 8px; margin: 6px 0; }
+  #page-weekplan:has(#weekplan-review:not([hidden])) .sub-tabs,
+  #app-view:has(#page-planner:not([hidden]) [data-subpanel="planner-shifts"]:not([hidden])) footer {
+    display: none;
+  }
+}
+@media (max-width: 355px) {
+  .shift-board { --axis: 52px; --day: 108px; }
+  .shift-controls button { min-width: 38px; }
+}
+
+.schedule-prompt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.schedule-prompt textarea { grid-column: 1 / -1; }
+#open-schedule {
+  background: var(--p-indigo-soft);
+  border-color: transparent;
+  color: #c5caff;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+#open-schedule .icon { width: 18px; height: 18px; }
+#schedule-sheet .sheet-body { gap: 10px; min-width: 0; }
+#schedule-preview { width: 100%; max-height: 28dvh; object-fit: contain; border-radius: 10px; }
+#schedule-send, #busy-rows { display: grid; gap: 8px; }
+#schedule-sheet p { margin: 0; }
+#schedule-progress { color: #c5caff; }
+#schedule-progress:empty, #busy-rows:empty { display: none; }
+.busy-row {
+  display: grid;
+  grid-template-columns: 64px repeat(2, minmax(0, 1fr)) 42px;
+  gap: 5px;
+}
+.busy-row :is(input, select) {
+  min-width: 0;
+  padding: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.busy-row .remove-busy { min-width: 0; padding: 0; font-size: 19px; }
+.schedule-apply { padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border-subtle); }
+.schedule-apply button { width: 100%; }
+#plan-detail .shift-card[data-kind="busy"] {
+  --tone: #c5caff;
+  background: repeating-linear-gradient(135deg, #282d3b 0 5px, #222734 5px 10px);
+}
+@media (max-width: 420px) {
+  #schedule-sheet .sheet-body { padding-inline: 12px; }
+  .busy-row { grid-template-columns: 54px repeat(2, minmax(0, 1fr)) 36px; }
+  .busy-row input { font-size: 14px; }
+}
+@media (max-width: 355px) {
+  .busy-row input::-webkit-calendar-picker-indicator { margin: 0; padding: 0; width: 14px; }
+  #page-weekplan #ai-plan-form textarea { min-height: 72px; height: 72px; }
+  #page-weekplan #ai-plan-form { gap: 8px; }
+  #open-schedule { padding-inline: 6px; font-size: 12px; }
+}

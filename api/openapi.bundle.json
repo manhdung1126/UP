@@ -4530,6 +4530,64 @@
         ],
         "description": "User-initiated AI inference with explicit shareContext=true. For provider=chatgpt (default), requires local deployment and same Origin; for provider=api-key, authenticates via bearerAuth and works across Docker and public deployments. Releases context locks during network I/O. Requires completed structured output; rechecks session, active profile (for chatgpt), context revision and domain rules before saving an unconfirmed draft. No actual or scheduled-resource writes. Errors preserve manual planning; confirmation uses the existing accept endpoint."
       }
+    },
+    "/ai/schedule-image": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "readScheduleImage",
+        "summary": "Extract busy intervals from a timetable",
+        "description": "Send a JPEG to Gemini only with explicit consent. Returns editable local weekday intervals without persisting the image or creating events.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleImageInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recognized intervals for review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleImageOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6498,6 +6556,31 @@
           }
         }
       },
+      "BusySlot": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "weekday",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "weekday": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7,
+            "description": "Monday is 1 and Sunday is 7."
+          },
+          "start": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+          }
+        }
+      },
       "WeekPlanGoals": {
         "type": "object",
         "additionalProperties": false,
@@ -6506,6 +6589,13 @@
           "workoutDaysPerWeek"
         ],
         "properties": {
+          "busySlots": {
+            "type": "array",
+            "maxItems": 80,
+            "items": {
+              "$ref": "#/components/schemas/BusySlot"
+            }
+          },
           "focus": {
             "type": "string",
             "minLength": 1,
@@ -8470,6 +8560,13 @@
       },
       "PlanGoals": {
         "properties": {
+          "busySlots": {
+            "type": "array",
+            "maxItems": 80,
+            "items": {
+              "$ref": "#/components/schemas/BusySlot"
+            }
+          },
           "focus": {
             "type": "string",
             "maxLength": 300,
@@ -9155,6 +9252,47 @@
           "model"
         ],
         "title": "AIPlanOut"
+      },
+      "ScheduleImageInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "jpeg",
+          "shareImage"
+        ],
+        "properties": {
+          "jpeg": {
+            "type": "string",
+            "format": "byte",
+            "minLength": 8,
+            "maxLength": 1000000
+          },
+          "shareImage": {
+            "type": "boolean",
+            "description": "Must be true to send this image to Gemini."
+          }
+        }
+      },
+      "ScheduleImageOut": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slots",
+          "partial"
+        ],
+        "properties": {
+          "slots": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 80,
+            "items": {
+              "$ref": "#/components/schemas/BusySlot"
+            }
+          },
+          "partial": {
+            "type": "boolean"
+          }
+        }
       }
     },
     "responses": {

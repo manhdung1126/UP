@@ -8,6 +8,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from .catalog import reference_foods
+from .fitness import RUN_ID
 from .models import Exercise, Food
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +16,18 @@ EXERCISE_ID = UUID("5af44b30-3f2e-4c55-86d1-64df1c89bc01")
 
 
 def seed(db):
+    if not db.get(Exercise, RUN_ID):
+        db.add(
+            Exercise(
+                id=RUN_ID,
+                source_id="UP_RUNNING",
+                name="Chạy bộ",
+                equipment="Không cần dụng cụ",
+                primary_muscles=["chân"],
+                instructions=["Theo dõi buổi chạy theo thời lượng."],
+                source="UP",
+            )
+        )
     text = (ROOT / "docs/data/exercises.js").read_text()
     records = json.loads(text[text.index("[") : text.rindex("]") + 1])
     # Reuse the reviewed initial catalogue, with stable API UUIDs and retained source IDs.

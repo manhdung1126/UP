@@ -1,3 +1,22 @@
+ScheduleImageInput:
+  type: object
+  additionalProperties: false
+  required: [jpeg, shareImage]
+  properties:
+    jpeg: {type: string, format: byte, minLength: 8, maxLength: 1000000}
+    shareImage: {type: boolean, description: Must be true to send this image to Gemini.}
+ScheduleImageOut:
+  type: object
+  additionalProperties: false
+  required: [slots, partial]
+  properties:
+    slots:
+      type: array
+      minItems: 1
+      maxItems: 80
+      items:
+        $ref: './plans.yaml#/BusySlot'
+    partial: {type: boolean}
 AIPlanInput:
   properties:
     plan:
@@ -356,6 +375,11 @@ PlanCreate:
   title: PlanCreate
 PlanGoals:
   properties:
+    busySlots:
+      type: array
+      maxItems: 80
+      items:
+        $ref: './plans.yaml#/BusySlot'
     focus:
       type: string
       maxLength: 300

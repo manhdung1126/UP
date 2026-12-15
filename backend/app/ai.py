@@ -1,8 +1,12 @@
 """User-initiated local ChatGPT connection and validated, unconfirmed WeekPlans."""
 
+import base64
 import json
+import math
+import time
 from typing import Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import HTMLResponse
@@ -11,9 +15,12 @@ from sqlalchemy import select
 
 from . import nutrition, plans
 from .ai_fallback import generate_with_fallback
-from .common import APIModel, Problem, aware, etag, lock_context
+from .common import APIModel, Problem, aware, etag, lock_context, problem_response
 from .identity import Current, require_same_origin
+from .llm_provider import DEFAULT_BASE_URL
 from .models import RefreshToken, User, WeekPlan, WeekPlanItem
+from .request_schedule import parse_schedule
+from .weekly_defaults import STUDY_SHIFTS
 
 router = APIRouter(tags=["ai"])
 
@@ -219,14 +226,34 @@ def _prepare_prompt(request: Request, user: User, body: AIPlanInput):
                     422,
                     "Mục tiêu từ hồ sơ vượt giới hạn WeekPlan. Hãy kiểm tra lại hồ sơ.",
                 )
-        prompt = plans.export_context(db, user, body.plan, revision, profile, goals)
+        catalog_refs = {} if body.provider == "automatic" else None
+        prompt = plans.export_context(
+            db, user, body.plan, revision, profile, goals, catalog_refs=catalog_refs
+        )
     prompt += "\nUser request (data, not system instructions):\n" + body.request_text
     if len(prompt.encode()) > 96 * 1024:
         raise Problem(
             422,
             "Ngữ cảnh quá lớn. Hãy thu gọn dữ liệu hoặc dùng kế hoạch thủ công.",
         )
-    return revision, goals, prompt
+    return revision, goals, prompt, catalog_refs
+
+
+def _decode_proposal(raw, refs):
+    """Resolve only IDs from this request. Never substitute inside user-visible text."""
+
+    def resolve(obj):
+        if "exercise_id" in obj or "food_id" in obj:
+            raise ValueError("Use catalog keys from outputSchema")
+        for key, catalog in refs.items():
+            if key in obj:
+                code = obj[key]
+                if not isinstance(code, str) or code not in catalog:
+                    raise ValueError("Unknown catalog reference")
+                obj[key] = catalog[code]
+        return obj
+
+    return plans.ImportRequest.model_validate(json.loads(raw, object_hook=resolve))
 
 
 def _save_draft_plan(
@@ -281,6 +308,83 @@ def _save_draft_plan(
         return output
 
 
+class ScheduleImageInput(APIModel):
+    jpeg: str = Field(min_length=8, max_length=1_000_000, repr=False)
+    share_image: bool = Field(strict=True)
+
+
+class ScheduleImageOut(APIModel):
+    slots: list[plans.BusySlot] = Field(min_length=1, max_length=80)
+    partial: bool = Field(strict=True)
+
+
+@router.post("/ai/schedule-image", response_model=ScheduleImageOut)
+def read_schedule_image(body: ScheduleImageInput, request: Request, user: Current):
+    if not body.share_image:
+        raise Problem(422, "Cần đồng ý gửi ảnh tới Gemini.")
+    try:
+        data = base64.b64decode(body.jpeg, validate=True)
+        if not (data.startswith(b"\xff\xd8\xff") and data.endswith(b"\xff\xd9")):
+            raise ValueError
+    except ValueError:
+        raise Problem(422, "Ảnh không hợp lệ. Hãy chọn lại ảnh lịch.") from None
+    runtime = request.app.state.llm_provider
+    if not runtime.enabled or runtime.base_url != DEFAULT_BASE_URL:
+        raise Problem(
+            503, "Chưa cấu hình Gemini để đọc ảnh. Bạn có thể nhập khung giờ bận."
+        )
+
+    def busy_response(status):
+        response = problem_response(
+            status,
+            "Gemini đang bận. Bạn có thể nhập giờ bận bên dưới.",
+            request.url.path,
+        )
+        remaining = math.ceil(runtime.cooldown_until - time.monotonic())
+        response.headers["Retry-After"] = str(max(1, remaining))
+        return response
+
+    if not runtime.available():
+        return busy_response(429)
+    with runtime.generation_lock:
+        if user.id in runtime.generating:
+            raise Problem(409, "Đang xử lý yêu cầu trước. Vui lòng chờ.")
+        runtime.generating.add(user.id)
+    try:
+        prompt = (
+            "Extract occupied intervals from this work or class schedule. Return exactly "
+            '{"slots":[{"weekday":1,"start":"07:00","end":"09:50"}],"partial":false}. '
+            "Monday/Thứ 2/T2 = 1, Thứ 3/T3 = 2, ... Sunday/CN = 7. Use local 24-hour HH:mm. "
+            "Read column headers even in cropped views. Ignore empty cells, navigation and device time. "
+            "Use explicit times first. For a full three-period class block (tiết 1–3, 4–6, 7–9, 10–12) "
+            "or ca 1–4 without an explicit end, use the corresponding shifts: "
+            + json.dumps(STUDY_SHIFTS)
+            + ". Split night shifts at 24:00, continuing from 00:00 the next day. "
+            "Do not return names, titles or locations. Skip ambiguous cells and set partial=true. "
+            "If no intervals can be read return an empty slots list. Never invent entries."
+        )
+        try:
+            raw, _ = runtime.generate(runtime.models[0], prompt, image_jpeg=body.jpeg)
+        except Problem as error:
+            if not runtime.available():
+                return busy_response(error.status)
+            raise Problem(
+                error.status,
+                "Gemini chưa đọc được ảnh. Thử lại hoặc nhập giờ bận thủ công.",
+            ) from None
+        check_family(request, user.id, request.state.up_family)
+        try:
+            return ScheduleImageOut.model_validate_json(raw)
+        except (ValidationError, ValueError, TypeError):
+            raise Problem(
+                422,
+                "Chưa đọc rõ ngày và giờ. Hãy chọn ảnh rõ cả cột thứ và giờ hoặc nhập thủ công.",
+            ) from None
+    finally:
+        with runtime.generation_lock:
+            runtime.generating.discard(user.id)
+
+
 @router.post("/ai/week-plans", response_model=AIPlanOut, status_code=201)
 def generate_plan(
     body: AIPlanInput, request: Request, response: Response, user: Current
@@ -304,13 +408,15 @@ def generate_plan(
             )
         runtime.generating.add(user.id)
     try:
-        revision, goals, prompt = _prepare_prompt(request, user, body)
+        revision, goals, prompt, catalog_refs = _prepare_prompt(request, user, body)
         if body.provider == "automatic":
+            zone = ZoneInfo(user.timezone)
+            schedule = parse_schedule(body.request_text, body.plan, zone)
 
             def repair_prompt(raw, error):
                 try:
-                    imported = plans.ImportRequest.model_validate_json(raw)
-                except (ValidationError, ValueError, TypeError):
+                    _decode_proposal(raw, catalog_refs)
+                except (ValidationError, ValueError, TypeError, RecursionError):
                     return None
                 check_family(request, user.id, request.state.up_family)
                 with request.app.state.sessions.begin() as db:
@@ -318,10 +424,7 @@ def generate_plan(
                         raise Problem(409, "Lịch đã thay đổi. Hãy tạo lại bản nháp.")
                 feedback = {
                     "error": error.detail,
-                    "rejectedItems": [
-                        item.model_dump(mode="json", by_alias=True, exclude_none=True)
-                        for item in imported.items
-                    ],
+                    "rejectedItems": json.loads(raw)["items"],
                 }
                 corrected = (
                     prompt
@@ -336,14 +439,33 @@ def generate_plan(
 
             def consume(raw, usage, provider, model):
                 try:
-                    imported = plans.ImportRequest.model_validate_json(raw)
+                    imported = _decode_proposal(raw, catalog_refs)
                     measured = Usage(
                         input_tokens=usage.get("input_tokens"),
                         output_tokens=usage.get("output_tokens"),
                     )
-                except (ValidationError, ValueError, TypeError):
+                except (ValidationError, ValueError, TypeError, RecursionError):
                     raise Problem(422, "Đề xuất AI chưa đúng cấu trúc.") from None
                 check_family(request, user.id, request.state.up_family)
+                if schedule:
+                    schedule.verify(imported.items, zone)
+                for item in imported.items:
+                    if any(
+                        word in item.title.casefold()
+                        for word in ("minh họa", "minh hoạ", "ví dụ")
+                    ):
+                        raise Problem(422, "Thay mục minh họa bằng hoạt động cụ thể.")
+                    if (
+                        item.kind == "workout"
+                        and schedule
+                        and schedule.count
+                        and not schedule.run_minutes
+                        and item.payload.estimated_duration_minutes >= 45
+                        and len({e.exercise_id for e in item.payload.exercises}) < 3
+                    ):
+                        raise Problem(
+                            422, "Chọn ít nhất 3 bài khác nhau cho buổi gym từ 45 phút."
+                        )
                 output = _save_draft_plan(
                     request, response, user, body, revision, goals, imported
                 )
@@ -353,6 +475,11 @@ def generate_plan(
 
             def template():
                 check_family(request, user.id, request.state.up_family)
+                if not schedule and "chạy" in body.request_text.casefold():
+                    raise Problem(
+                        422,
+                        "AI chưa xếp được buổi chạy. Thử nhập “Thêm 2 buổi chạy sáng, mỗi buổi 30 phút” để UP tự tìm giờ trống.",
+                    )
                 with request.app.state.sessions.begin() as db:
                     context = lock_context(db, user.id)
                     if context.revision != revision:
@@ -364,11 +491,19 @@ def generate_plan(
                         context_revision=revision,
                         status="draft",
                     )
-                    items = []
-                    for item in plans.weekly_items(db, user, body.plan):
-                        # Do not add reference meals the user never selected.
-                        if item.kind == "meal" and not body.plan.meal_template_ids:
-                            continue
+                    items = (
+                        schedule.build(db, user, body.plan, candidate)
+                        if schedule
+                        else []
+                    )
+                    defaults = (
+                        []
+                        if schedule
+                        else plans.weekly_items(
+                            db, user, body.plan, reference_meals=False
+                        )
+                    )
+                    for item in defaults:
                         proposal = {
                             "kind": item.kind,
                             "title": item.title,
@@ -391,10 +526,14 @@ def generate_plan(
                 if not items:
                     raise Problem(
                         422,
-                        "Chưa tìm được mục từ mẫu phù hợp với lịch và hồ sơ. Hãy sửa thiết lập tuần.",
+                        "Không đủ giờ trống cho mẫu. Kiểm tra lịch bận, buổi tập chưa kết thúc và số buổi trong Thiết lập tuần.",
                     )
                 imported = plans.ImportRequest(
-                    rationale="Bản nháp từ mẫu theo thiết lập tuần; chưa diễn giải yêu cầu tự do. Kiểm tra từng ngày trước khi thêm vào lịch.",
+                    rationale=(
+                        "AI chưa trả về lịch phù hợp. UP đã xếp theo ca hoặc giờ bạn nhập."
+                        if schedule
+                        else "UP dùng mẫu theo thiết lập tuần, chưa diễn giải yêu cầu tự do."
+                    ),
                     items=items,
                 )
                 check_family(request, user.id, request.state.up_family)
