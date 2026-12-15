@@ -1,40 +1,53 @@
 :root {
   color-scheme: dark;
 
-  /* 1. Primitive Swiss Kinetic palette */
-  --p-black-950: #050505;
-  --p-black-900: #08080a;
-  --p-zinc-900: #0e0e11;
-  --p-zinc-850: #151519;
-  --p-zinc-800: #1d1d22;
-  --p-zinc-700: #24242b;
-  --p-zinc-600: #3d3d47;
-  --p-zinc-550: #52525e;
-  --p-zinc-450: #7c7c8b;
-  --p-zinc-400: #9f9fab;
-  --p-zinc-200: #e4e4e7;
-  --p-zinc-100: #f5f5f7;
+  /* 1. Primitive Mobile-First Dark Palette */
+  --p-black-950: #0f1115;
+  --p-black-900: #12151a;
+  --p-zinc-900: #181b20;
+  --p-zinc-850: #1f232b;
+  --p-zinc-800: #262a33;
+  --p-zinc-700: #262a33;
+  --p-zinc-600: #363c48;
+  --p-zinc-550: #4b5263;
+  --p-zinc-450: #6b7280;
+  --p-zinc-400: #9ca3af;
+  --p-zinc-200: #e5e7eb;
+  --p-zinc-100: #f3f4f6;
   --p-white: #ffffff;
   --p-ink-muted-light: #3f3f46;
   --p-signal-red: #ff2d20;
+  --p-red-600: #dc2626;
+  --p-indigo-600: #4f46e5;
+  --p-indigo-500: #6366f1;
+  --p-indigo-400: #818cf8;
+  --p-indigo-soft: rgb(99 102 241 / 0.16);
+  --p-orange-500: #f97316;
+  --p-orange-400: #fb923c;
+  --p-orange-soft: rgb(249 115 22 / 0.16);
+  --p-green-500: #22c55e;
+  --p-green-400: #4ade80;
+  --p-green-soft: rgb(34 197 94 / 0.16);
+  --p-blue-500: #3b82f6;
+  --p-amber-500: #f59e0b;
+  --p-pink-500: #ec4899;
   --p-red-400: #f87171;
   --p-red-950: #2a1416;
   --p-red-925: #3a191c;
   --p-red-900: #7f1d1d;
-  --p-green-400: #4ade80;
   --p-green-950: #0c2618;
   --p-green-800: #166534;
   --p-amber-400: #fbbf24;
   --p-amber-950: #261b07;
   --p-amber-800: #854d0e;
 
-  /* 2. Semantic surface & ink tokens */
+  /* 2. Semantic surface, ink & domain accent tokens */
   --bg-canvas: var(--p-black-950);
   --bg-rail: var(--p-black-900);
   --bg-surface: var(--p-zinc-900);
   --bg-elevated: var(--p-zinc-850);
   --bg-hover: var(--p-zinc-800);
-  --bg-backdrop: rgb(5 5 5 / 0.84);
+  --bg-backdrop: rgb(10 12 16 / 0.76);
   --border-subtle: var(--p-zinc-700);
   --border-strong: var(--p-zinc-600);
   --border-control: var(--p-zinc-550);
@@ -45,7 +58,21 @@
   --accent-fill: var(--p-white);
   --accent-fill-hover: var(--p-zinc-200);
   --accent-ink: var(--p-black-950);
+  --accent-planner: var(--p-indigo-500);
+  --accent-planner-fill: var(--p-indigo-600);
+  --accent-planner-text: var(--p-indigo-400);
+  --accent-planner-soft: var(--p-indigo-soft);
+  --accent-fitness: var(--p-orange-500);
+  --accent-fitness-text: var(--p-orange-400);
+  --accent-fitness-soft: var(--p-orange-soft);
+  --accent-nutrition: var(--p-green-500);
+  --accent-nutrition-text: var(--p-green-400);
+  --accent-nutrition-soft: var(--p-green-soft);
+  --macro-protein: var(--p-blue-500);
+  --macro-carbs: var(--p-amber-500);
+  --macro-fat: var(--p-pink-500);
   --signal-live: var(--p-signal-red);
+  --signal-live-badge: var(--p-red-600);
   --signal-live-soft: rgb(255 45 32 / 0.14);
   --grid-hairline: rgb(255 255 255 / 0.04);
   --danger-text: var(--p-red-400);
@@ -64,8 +91,8 @@
     "SF Pro Display", "Helvetica Neue", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "SF Mono", Menlo, ui-monospace, monospace;
-  --radius-card: 12px;
-  --radius-control: 8px;
+  --radius-card: 16px;
+  --radius-control: 10px;
   --radius-pill: 999px;
   --space-1: 4px;
   --space-2: 8px;
@@ -3679,4 +3706,1414 @@ dialog::backdrop {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* ==========================================================================
+   MOBILE-FIRST REDESIGN (FOUNDATION + TODAY + NUTRITION + FITNESS)
+   Isolated append-only block to avoid merge conflicts with WeekPlan / AI.
+   ========================================================================== */
+
+/* 1. Topbar & Avatar Dropdown */
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.topbar-page-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.avatar-menu-wrap {
+  position: relative;
+}
+
+.avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.avatar-btn:hover {
+  border-color: var(--accent-planner);
+  background: var(--bg-hover);
+}
+
+.avatar-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 210px;
+  padding: 8px;
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 18px 42px rgb(0 0 0 / 0.55);
+  z-index: 60;
+  display: grid;
+  gap: 4px;
+}
+
+.avatar-dropdown-head {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 4px;
+}
+
+.avatar-dropdown-head strong {
+  display: block;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.avatar-dropdown-head span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.avatar-dropdown button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 8px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.avatar-dropdown button:hover {
+  background: var(--bg-elevated);
+}
+
+.avatar-dropdown button#logout {
+  color: var(--danger-text);
+}
+
+/* Hide static inline status messages on refactored screens (Toast handles them) */
+#global-message,
+#planner-message,
+#timeline-message,
+#fitness-message,
+#nutrition-message {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  margin: 0;
+  padding: 0;
+}
+
+/* Domain-colored navigation active states */
+.side-nav > button[data-page="planner"][aria-current="page"] {
+  background: var(--accent-planner-soft);
+  color: var(--accent-planner-text);
+  border-color: var(--accent-planner);
+}
+
+.side-nav > button[data-page="fitness"][aria-current="page"] {
+  background: var(--accent-fitness-soft);
+  color: var(--accent-fitness-text);
+  border-color: var(--accent-fitness);
+}
+
+.side-nav > button[data-page="nutrition"][aria-current="page"] {
+  background: var(--accent-nutrition-soft);
+  color: var(--accent-nutrition-text);
+  border-color: var(--accent-nutrition);
+}
+
+.side-nav > button[data-page="weekplan"][aria-current="page"] {
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+  border-color: var(--accent-fill);
+}
+
+/* Domain Accent Buttons */
+.btn-indigo {
+  background: var(--accent-planner-fill);
+  border-color: var(--accent-planner-fill);
+  color: var(--p-white);
+}
+
+.btn-indigo:hover {
+  filter: brightness(1.1);
+}
+
+.btn-orange {
+  background: var(--accent-fitness);
+  border-color: var(--accent-fitness);
+  color: var(--p-black-950);
+  font-weight: 700;
+}
+
+.btn-orange:hover {
+  filter: brightness(1.08);
+}
+
+.btn-green {
+  background: var(--accent-nutrition);
+  border-color: var(--accent-nutrition);
+  color: var(--p-black-950);
+  font-weight: 700;
+}
+
+.btn-green:hover {
+  filter: brightness(1.08);
+}
+
+/* 2. Reusable Mobile-First Bottom Sheet / Desktop Modal */
+dialog.bottom-sheet {
+  width: min(560px, 100%);
+  max-width: 100%;
+  max-height: min(88dvh, 760px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+dialog.bottom-sheet::backdrop {
+  background: var(--bg-backdrop);
+  backdrop-filter: blur(4px);
+}
+
+dialog.bottom-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border-control);
+  margin: 10px auto 2px;
+  flex-shrink: 0;
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5) var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.sheet-header h2 {
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+
+.sheet-body {
+  padding: var(--space-4) var(--space-5) var(--space-6);
+  overflow-y: auto;
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+/* 3. TODAY SCREEN: 7-Day Strip + 2 Summary Cards + Clean Timeline & Tasks */
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: var(--space-4);
+}
+
+.day-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 58px;
+  padding: 6px 4px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.day-chip strong {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.day-chip.is-today {
+  border-color: var(--border-strong);
+}
+
+.day-chip[aria-pressed="true"] {
+  background: var(--accent-planner-fill);
+  border-color: var(--accent-planner-fill);
+  color: var(--p-white);
+}
+
+.day-chip[aria-pressed="true"] strong {
+  color: var(--p-white);
+}
+
+.today-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.summary-tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  text-align: left;
+}
+
+.summary-tile-nutrition {
+  cursor: pointer;
+}
+
+.summary-tile-nutrition:hover {
+  border-color: var(--accent-nutrition);
+}
+
+.summary-tile-fitness:hover {
+  border-color: var(--accent-fitness);
+}
+
+.summary-tile-copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.summary-tile-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.summary-tile-value {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.summary-tile-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mini-ring-svg {
+  width: 48px;
+  height: 48px;
+  transform: rotate(-90deg);
+  flex-shrink: 0;
+}
+
+.mini-ring-track {
+  fill: none;
+  stroke: var(--bg-elevated);
+  stroke-width: 6;
+}
+
+.mini-ring-fill {
+  fill: none;
+  stroke: var(--accent-nutrition);
+  stroke-width: 6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 260ms var(--ease-out);
+}
+
+.summary-start-btn {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+/* Task Quick Capture & Tactile Check Rows */
+.task-quick-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.task-quick-row > .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-opt-toggle {
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  padding: 0;
+  border-radius: var(--radius-control);
+  flex-shrink: 0;
+}
+
+.task-opt-toggle[aria-expanded="true"] {
+  border-color: var(--accent-planner);
+  color: var(--accent-planner-text);
+  background: var(--accent-planner-soft);
+}
+
+.task-card-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.item button.task-check-btn {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 2px solid var(--border-control);
+  background: transparent;
+  color: var(--p-white);
+  font-size: 13px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.item button.task-check-btn::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+.item button.task-check-btn:hover {
+  border-color: var(--accent-planner);
+}
+
+.item button.task-check-btn.is-done {
+  background: var(--accent-planner-fill);
+  border-color: var(--accent-planner-fill);
+}
+
+.task-card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-card-body.is-done .task-title-text {
+  text-decoration: line-through;
+  color: var(--text-secondary);
+}
+
+/* Timeline color badges */
+.pill.domain-planner {
+  background: var(--accent-planner-soft);
+  border-color: var(--accent-planner);
+  color: var(--accent-planner-text);
+}
+
+.pill.domain-fitness {
+  background: var(--accent-fitness-soft);
+  border-color: var(--accent-fitness);
+  color: var(--accent-fitness-text);
+}
+
+.pill.domain-nutrition {
+  background: var(--accent-nutrition-soft);
+  border-color: var(--accent-nutrition);
+  color: var(--accent-nutrition-text);
+}
+
+/* 4. NUTRITION SCREEN: Green Donut + 3 Colored Macro Bars + 4 Collapsible Meals */
+.nutrition-overview-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: center;
+}
+
+.kcal-donut-wrap {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.kcal-donut-svg {
+  width: 132px;
+  height: 132px;
+  transform: rotate(-90deg);
+}
+
+.kcal-donut-track {
+  fill: none;
+  stroke: var(--bg-elevated);
+  stroke-width: 11;
+}
+
+.kcal-donut-fill {
+  fill: none;
+  stroke: var(--accent-nutrition);
+  stroke-width: 11;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 280ms var(--ease-out);
+}
+
+.kcal-donut-fill.is-over {
+  stroke: var(--danger-text);
+}
+
+.macro-progress-list {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.macro-thick-track {
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+
+.macro-thick-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  transition: width 240ms var(--ease-out);
+}
+
+.macro-thick-fill.is-protein {
+  background: var(--macro-protein);
+}
+
+.macro-thick-fill.is-carbs {
+  background: var(--macro-carbs);
+}
+
+.macro-thick-fill.is-fat {
+  background: var(--macro-fat);
+}
+
+.meal-slots-stack {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.meal-slot-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.meal-slot-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.meal-slot-toggle {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  gap: var(--space-3);
+}
+
+.meal-slot-toggle:hover {
+  background: transparent;
+}
+
+.meal-slot-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.meal-slot-meta strong {
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.meal-slot-meta span {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent-nutrition-text);
+}
+
+.meal-slot-add {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--accent-nutrition-soft);
+  border: 1px solid var(--accent-nutrition);
+  color: var(--accent-nutrition-text);
+  font-size: 22px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.meal-slot-add:hover {
+  background: var(--accent-nutrition);
+  color: var(--p-black-950);
+}
+
+.meal-slot-body {
+  padding: 0 var(--space-4) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.meal-slot-body:empty {
+  display: none;
+}
+
+#meal-sheet-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+}
+
+#meal-sheet-tabs button {
+  min-height: 40px;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+
+.servings-compact {
+  width: 78px;
+  flex-shrink: 0;
+}
+
+.quick-food-list {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 46dvh;
+  overflow-y: auto;
+}
+
+.quick-food-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.quick-food-info {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.quick-food-info strong {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.quick-food-info span {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+}
+
+.quick-add-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--accent-nutrition);
+  border-color: var(--accent-nutrition);
+  color: var(--p-black-950);
+  font-size: 20px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* 5. FITNESS SCREEN: Orange CTA + Routine Cards + Clickable History + 1-Hand Set Table */
+.fitness-hero-bar {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.fitness-start-cta {
+  width: 100%;
+  min-height: 52px;
+  font-size: 15px;
+  border-radius: 14px;
+}
+
+.routine-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+
+.routine-quick-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  text-align: left;
+  cursor: pointer;
+}
+
+.routine-quick-card:hover {
+  border-color: var(--accent-fitness);
+  background: var(--bg-elevated);
+}
+
+.routine-quick-card strong {
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.routine-quick-card span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.session-history-card {
+  cursor: pointer;
+  transition:
+    border-color var(--dur-ui) var(--ease-out),
+    background var(--dur-ui) var(--ease-out);
+}
+
+.session-history-card:hover {
+  border-color: var(--accent-fitness);
+  background: var(--bg-elevated);
+}
+
+/* 1-Hand Active Workout Set Table (Hiệp | Trước đó | Kg | Reps | ✓) */
+.onehand-set-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.onehand-set-table th {
+  text-align: left;
+  padding: 8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.onehand-set-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+.onehand-set-table .col-num {
+  font-family: var(--font-mono);
+  text-align: center;
+  width: 36px;
+}
+
+.onehand-set-table .col-prev {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.onehand-input {
+  width: 68px;
+  min-height: 40px;
+  padding: 6px 8px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 8px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-control);
+  color: var(--text-primary);
+}
+
+.onehand-check-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 10px;
+  background: var(--accent-fitness);
+  border-color: var(--accent-fitness);
+  color: var(--p-black-950);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.onehand-done-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--accent-nutrition-soft);
+  color: var(--accent-nutrition-text);
+  font-weight: 700;
+}
+
+/* Sticky Rest Timer Floating Bar at bottom of screen/sheet */
+.rest-timer-sticky {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: 14px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--accent-fitness);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.65);
+}
+
+/* 6. Mobile Breakpoint (< 768px): Bottom Sheet slides to bottom, Bottom Nav safe area */
+@media (max-width: 767px) {
+  .topbar {
+    height: 56px;
+    padding: 6px 14px;
+    justify-content: space-between;
+  }
+
+  .topbar-left .brand {
+    order: 0;
+  }
+
+  .topbar-left:has(#topbar-title:not([hidden])) .brand {
+    display: none;
+  }
+
+  .side-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    height: auto;
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    background: var(--bg-rail);
+    border-right: 0;
+    border-top: 1px solid var(--border-subtle);
+    z-index: 45;
+  }
+
+  .side-nav > button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 6px 2px;
+    font-size: 11px;
+    border-radius: 12px;
+  }
+
+  .content {
+    padding: var(--space-4) var(--space-4)
+      calc(88px + env(safe-area-inset-bottom));
+  }
+
+  .page-heading {
+    display: none;
+  }
+
+  #page-weekplan .page-heading {
+    display: flex;
+  }
+
+  .today-summary-grid {
+    gap: 10px;
+  }
+
+  .summary-tile {
+    padding: 12px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .nutrition-overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  dialog.bottom-sheet {
+    margin: auto 0 0;
+    width: 100%;
+    max-height: 90dvh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* 7. Google Calendar-style Full-Day Timeline (24h Grid + Live Time Bar) */
+.daycal-shell {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.daycal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.daycal-status {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.daycal-now-jump {
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.daycal-now-jump:hover {
+  background: var(--danger-bg-hover);
+}
+
+.daycal-scroll {
+  position: relative;
+  max-height: 540px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border-radius: 12px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  scrollbar-width: thin;
+}
+
+.daycal-grid {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.daycal-hour-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: stretch;
+}
+
+.daycal-hour-label {
+  width: 52px;
+  flex-shrink: 0;
+  padding: 0 8px 0 6px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--text-secondary);
+  text-align: right;
+  transform: translateY(-5px);
+  user-select: none;
+}
+
+.daycal-hour-row:first-child .daycal-hour-label {
+  transform: translateY(4px);
+}
+
+.daycal-hour-slot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  border-left: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.daycal-hour-row:first-child .daycal-hour-slot {
+  border-top: 0;
+}
+
+.daycal-hour-slot::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1px dashed var(--grid-hairline);
+  pointer-events: none;
+}
+
+.daycal-hour-slot:hover,
+.daycal-hour-slot:focus-visible {
+  background: var(--accent-planner-soft);
+}
+
+.daycal-events-layer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 52px;
+  right: 8px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.daycal-event {
+  position: absolute;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  overflow: hidden;
+  min-width: 0;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-ui) var(--ease-out),
+    background var(--dur-ui) var(--ease-out);
+}
+
+.daycal-event.is-planner {
+  background: rgb(99 102 241 / 0.16);
+  border-color: rgb(99 102 241 / 0.45);
+}
+
+.daycal-event.is-planner:hover {
+  background: rgb(99 102 241 / 0.24);
+  border-color: var(--accent-planner);
+}
+
+.daycal-event.is-fitness {
+  background: rgb(249 115 22 / 0.16);
+  border-color: rgb(249 115 22 / 0.45);
+}
+
+.daycal-event.is-fitness:hover {
+  background: rgb(249 115 22 / 0.24);
+  border-color: var(--accent-fitness);
+}
+
+.daycal-event.is-nutrition {
+  background: rgb(34 197 94 / 0.14);
+  border-color: rgb(34 197 94 / 0.42);
+}
+
+.daycal-event.is-nutrition:hover {
+  background: rgb(34 197 94 / 0.22);
+  border-color: var(--accent-nutrition);
+}
+
+.daycal-event.is-conflict {
+  border-color: var(--warn-text);
+}
+
+.daycal-event-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.daycal-event-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.daycal-kind {
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.daycal-event.is-planner .daycal-kind {
+  color: var(--accent-planner-text);
+}
+
+.daycal-event.is-fitness .daycal-kind {
+  color: var(--accent-fitness-text);
+}
+
+.daycal-event.is-nutrition .daycal-kind {
+  color: var(--accent-nutrition-text);
+}
+
+.daycal-time {
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.daycal-conflict-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--warn-text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.daycal-action {
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-control);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.daycal-action:hover {
+  border-color: var(--text-primary);
+  background: var(--bg-elevated);
+}
+
+.daycal-event-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.daycal-event:not(.is-compact) .daycal-event-title {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.daycal-event.is-narrow {
+  padding: 5px 7px;
+  gap: 2px;
+}
+
+.daycal-event.is-narrow .daycal-event-title {
+  font-size: 12px;
+  white-space: nowrap;
+  display: block;
+}
+
+.daycal-event.is-narrow .daycal-event-meta {
+  width: 100%;
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+
+.daycal-event.is-narrow .daycal-time {
+  flex-shrink: 0;
+}
+
+.daycal-event.is-narrow .daycal-action {
+  align-self: flex-start;
+  margin-top: 2px;
+  min-height: 20px;
+  padding: 1px 7px;
+  font-size: 11px;
+}
+
+.daycal-now-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.daycal-now-badge {
+  width: 52px;
+  flex-shrink: 0;
+  padding: 2px 4px;
+  border-radius: 6px;
+  border: 1px solid var(--bg-canvas);
+  background: var(--signal-live-badge);
+  color: var(--p-white);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.daycal-now-rule {
+  position: relative;
+  flex: 1;
+  height: 2px;
+  background: var(--signal-live);
+}
+
+.daycal-now-rule::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--signal-live);
+  transform: translateY(-50%);
+}
+
+@media (max-width: 767px) {
+  .daycal-scroll {
+    max-height: 460px;
+  }
+
+  .daycal-hour-label,
+  .daycal-now-badge {
+    width: 46px;
+  }
+
+  .daycal-events-layer {
+    left: 46px;
+    right: 6px;
+  }
+
+  .daycal-event.is-narrow .daycal-kind {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* Keep the selected day and the next action ahead of long histories. */
+.today-date-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.today-date-row .week-strip { flex: 1; min-width: 0; margin: 0; }
+.today-date-picker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+}
+.today-date-picker:focus-within { outline: 2px solid var(--accent-planner); outline-offset: 2px; }
+.today-date-picker .icon { pointer-events: none; }
+#timeline-date {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+#timeline-date::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+#summary-date { width: auto; min-width: 0; }
+.today-focus-list { display: grid; gap: 6px; }
+.timeline-focus-action {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 4px 10px;
+  border-radius: var(--radius-control);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#active-workout-title { margin: 0; }
+#active-workout-title:empty, #session-history:empty { display: none; }
+#quick-meal-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: var(--space-2) 0 var(--space-3);
+}
+#quick-meal-actions button {
+  min-height: 44px;
+  padding: 5px;
+}
+#workout-sheet .sheet-body { overflow-anchor: none; }
+#workout-sheet #set-form {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-surface);
+  padding-block: 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+#workout-sheet #set-submit { min-width: 44px; min-height: 44px; }
+#workout-sheet #set-form .actions:has(> [hidden]:only-child) { display: none; }
+
+@media (max-width: 700px) {
+  #workout-sheet.is-recording .sheet-body { gap: 8px; }
+  #workout-sheet.is-recording #session-detail .stats {
+    margin-block: 5px;
+    padding-block: 4px;
+  }
+  #workout-sheet.is-recording #set-form .set-assist-bar {
+    margin-top: 4px;
+    flex-wrap: nowrap;
+  }
+  #workout-sheet.is-recording #set-form .set-assist-bar button {
+    min-height: 44px;
+    padding: 5px 8px;
+    flex: 1;
+  }
+  #workout-sheet.is-recording #set-form .onehand-set-table { margin-top: 6px; }
+  #workout-sheet .set-table tr {
+    grid-template-columns: auto minmax(0, 1fr) repeat(3, auto);
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 0;
+    padding: 6px 9px;
+  }
+  #workout-sheet .set-table td {
+    display: block;
+    min-width: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  #workout-sheet .set-table td::before {
+    display: block;
+    font-size: 11px;
+  }
+  #workout-sheet .set-table td.col-ex::before,
+  #workout-sheet .set-table td.col-idx::before { display: none; }
+  #workout-sheet .set-table td[data-label="Thao tác"] {
+    grid-column: 2 / -1;
+    display: flex;
+    justify-content: flex-end;
+    border: 0;
+    padding: 0;
+  }
+  #workout-sheet .set-table td[data-label="Thao tác"] button { min-height: 44px; }
+  #nutrition-summary-card .nutrition-overview-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #nutrition-summary-card .nutrition-overview-grid.has-goal { grid-template-columns: 88px minmax(0, 1fr); }
+  #nutrition-summary-card .nutrition-overview-grid:not(.has-goal) .kcal-donut-wrap { display: none; }
+  #nutrition-summary-card .kcal-donut-wrap,
+  #nutrition-summary-card .kcal-donut-svg { width: 88px; height: 88px; }
+  #nutrition-summary-card .kcal-ring-value { font-size: 18px; }
+  #nutrition-summary-card .kcal-ring-sub { font-size: 10px; }
+  #nutrition-summary-card .macro-progress-list { gap: 5px; }
+  #nutrition-summary-card .macro-thick-track { height: 8px; }
+  .today-date-row .day-chip { min-height: 48px; }
+  .today-date-row .week-strip { gap: 4px; }
+  #nutrition-summary-card .macro-bar-head { margin-bottom: 2px; }
+  #nutrition-summary-card .macro-summary-head { flex-wrap: wrap; gap: 4px 10px; }
+  #nutrition-summary-card .nutrition-goal-action { margin-top: 5px; }
+  .meal-slot-header { padding: 6px 10px; }
+  .meal-slot-toggle { min-height: 44px; }
 }

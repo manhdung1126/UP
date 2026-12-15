@@ -27,6 +27,9 @@ let browser;
     if (subpanel) document.querySelector(`[data-subtab="${subpanel.dataset.subpanel}"]`)?.click();
     if (el.closest('#plan-manual-fields')) document.getElementById('wp-mode-template')?.click();
     if (el.closest('#weekplan-ai-panel')) document.getElementById('wp-mode-ai')?.click();
+    if (el.closest('#meal-detail-panel')) document.getElementById('meal-tab-detail')?.click();
+    const dlg = el.closest('dialog');
+    if (dlg && !dlg.open) dlg.showModal();
     for (let parent = el.parentElement; parent; parent = parent.parentElement) if (parent.tagName === 'DETAILS') parent.open = true;
   });
   const fill = async (id, fields) => { for (const [key, value] of Object.entries(fields)) { const field = page.locator(`#${id} [name=${key}]`); await reveal(field); await field.fill(String(value)); } };
@@ -179,6 +182,7 @@ let browser;
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${tab} mobile overflow`);
     await shot('03-mobile-' + tab);
   }
+  await page.locator('#avatar-trigger').click();
   await page.locator('#logout').click();
   await page.locator('#auth-view').waitFor({state: 'visible'});
   assert.equal(await page.locator('#rescue-preview').textContent(), '');

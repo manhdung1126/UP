@@ -227,7 +227,7 @@
     $("feedback-toast").setAttribute("role", detail.error ? "alert" : "status");
     $("feedback-toast").classList.toggle("is-error", detail.error);
     $("feedback-toast").hidden = false;
-    toastTimer = setTimeout(hideToast, detail.error ? 7000 : 4500);
+    toastTimer = setTimeout(hideToast, detail.error ? 5000 : 3000);
   });
   window.addEventListener("up:page-changed", hideToast);
   window.addEventListener("up:account-cleared", () => {
