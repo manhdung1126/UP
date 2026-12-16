@@ -1,0 +1,25 @@
+✔ downloadable Vietnamese CSV imports weekdays, study/work and full-day rest (2.792ms)
+✔ Excel BOM and semicolons preserve quoted delimiters, escaped quotes and line breaks (0.160791ms)
+✔ date-based exports select only the chosen week and support local formatted dates (0.2055ms)
+✔ ISO weekday header differs from Vietnamese Thứ numbers; CN stays Sunday (0.219417ms)
+✔ malformed or impossible input is rejected before any partial import (0.362584ms)
+✔ oversized imports and excessive weekly intervals are bounded (0.24025ms)
+✔ mobile overview separates classes, scheduled tasks, training and rest (1.93225ms)
+✔ study shifts use local half-open boundaries, keeping lunch and evening (15.889916ms)
+✔ cross-shift and overnight entries never leave a false empty cell (0.586666ms)
+✔ week navigation includes seven dates across month and year boundaries (0.137458ms)
+✔ account timezone determines the day and exact vertical position (0.097541ms)
+✔ overnight events are clipped and midnight does not create phantom next-day blocks (0.1165ms)
+✔ overlapping existing events get separate lanes without shifting times (0.116125ms)
+✔ events outside a selected empty day remain absent (0.093875ms)
+✔ imported items are selected when an awaiting-input plan gains its first items (0.129917ms)
+✔ reload keeps deselected items deselected and removes accepted items (0.119917ms)
+✔ opening another plan selects its remaining activities (0.064167ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 97.579834

@@ -1,0 +1,155 @@
+{
+  "status": "PASS",
+  "protocol": "UP mixed HTTP smoke v1",
+  "startedAt": "2026-12-16T02:01:16.615519+00:00",
+  "platform": "Linux-7.0.14-linuxkit-aarch64-with-glibc2.41",
+  "libraryVersions": {
+    "fastapi": "0.141.1",
+    "SQLAlchemy": "2.0.44",
+    "psycopg": "3.2.13",
+    "httpx": "0.28.1"
+  },
+  "sourceFingerprints": {
+    "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ai.py": "21a7403bbdec991985801b90fa03c521c300c3c493d24fe458611444058933bd",
+    "ai_fallback.py": "b2de2377346b9e77175463cf7a9d58e2db910c35284a6fcddb26cbe7bcfbd041",
+    "ai_queue.py": "4e0dc1718b0340b10e82add9dda1e846736121482a50286c7b2b0ec6956b3c49",
+    "ai_store.py": "8b4f723a95c89023d63eaa69f227eee2aee7e172fb7735633f5840ef4bd347b7",
+    "asgi.py": "ae2f73534007c801e72250e2db9bbe7dde78448c36f7c355e919c8c12c8a9566",
+    "catalog.py": "f9c9269655b35de854529ec2e39f540bba98116b59fe48e1a1efe5334c034a18",
+    "changes.py": "66c6902a5811759168873c4d50631f3501e5b19c863702c38440fafe24cf78ce",
+    "chatgpt.py": "f5040234dd350634ce48620ea99fb5749982b0e50f6a2a7dc77db603f98e236a",
+    "common.py": "638247a82cbe9eb84840714c8b476a833978df320366a9a7455f8531e99a4259",
+    "compatibility.py": "68a647058bca565bd8f18876268ec2200c96fadcab70a5b6d4aca609a1671d29",
+    "demo_membership.py": "936707925e9afb00d229f0f2a1d9c68bcea66f96e418d2e3c80f52b75e467fb8",
+    "fitness.py": "68b3bb1c0b09a2c79128fdd9d108982ffe1fcdac9dc20e56c5d9c2d6449ec66c",
+    "gemini_models.py": "58053482dccc1cdece4c8bebcbc1d7262decce98dfb9a9da063079064cc7da9e",
+    "identity.py": "a2b0713112671e570d992ce488e190f6c97227e3dd28ab2bf3ee607d8e079906",
+    "llm_provider.py": "7043fa63be19ecd6b4d0d001f840d188ff9dbdfd7b0d28c82d528f974aadd7c6",
+    "main.py": "66e38735c69f12b2ab5cc5d991571d420bb3c8852796b1c1c79f8d8834cf631a",
+    "models.py": "f3f7e4e3648d354261d83fc850f58bdb99abe5adbd5158956b96832db5446dcb",
+    "nutrition.py": "ec7fd70ac49e8df007c2626fc19d197bfcd32e543b14ac05980ec9adbe99b868",
+    "observability.py": "77f06b4f9c30302c732de7fd7d89f607b5fa6e4460d0b3b5113e0c0839eb7a4c",
+    "planner.py": "0f5b2e7bcf30cfd91c9c1800204bf456b10c53f52f39d898ddb5b8ea9ccdda4d",
+    "plans.py": "77412a0792ce7c0902d08849d0c74a80d6889face538df6a3deac04666b3e720",
+    "repair.py": "e77093efc5ade29abc24d4334c5d8c79040e1ce3edc2e1e8ad0089a6500972c3",
+    "request_schedule.py": "f184f3ff8a66561449ad0ad262ac2b50f959baa39690eb4629c0681d879de10b",
+    "rescue.py": "1985873e87f19ab9aa4bf3899b57682ddba493ac3241ff003cf2244fae64b75f",
+    "reusable.py": "2aa067230aeb39283ec0ead25393e37f9d39075b42c599373df5647e19ebd93a",
+    "rsa_jwt.py": "7e79bfed2267590e5cd1254390cfc368cef8f6a8a68c9eaf3ed96a9e8b0032e6",
+    "scheduling.py": "77ba5ac022e42f21ffcfa173e0fd3b3482e6bb7577c95f603a2bce39cfc9b817",
+    "seed.py": "c23776b1d7a56ac9f42e7df829656047cbfb04eaec07b332fea9eab15b0d8f8e",
+    "timeline.py": "4f00237b39c33ffa32b42434bc0754fcc53bf697122330148fb622679747692c",
+    "week_schedule.py": "ff7d050badece786c1ba2445d8b146f45b1b87f01e9ba77fb4ef290cf0fdfc8c",
+    "weekly_defaults.py": "7109c6c525716a720db102aae6564db19deb8cfcf929df8f776a3a0e9644e71f"
+  },
+  "python": "3.13.18",
+  "apiWorkers": 1,
+  "repetitions": 1,
+  "secondsPerCase": 5,
+  "pacingSeconds": 0.2,
+  "p95BudgetMs": 1500,
+  "workload": "Each cycle: GET tasks, GET timeline, GET nutrition-summary, POST tasks. Each owner starts with 10 tasks and a confirmed three-domain mock plan. Warmup per endpoint excluded.",
+  "cases": [
+    {
+      "clients": 1,
+      "elapsedSeconds": 5.109,
+      "initialTaskCounts": [
+        12
+      ],
+      "samples": 84,
+      "p50Ms": 8.113,
+      "p95Ms": 15.981,
+      "requestsPerSecondIncludingPacing": 16.443,
+      "unexpectedErrors": 0,
+      "errorRate": 0.0,
+      "byOperation": {
+        "GET nutrition-summary": {
+          "samples": 21,
+          "p50Ms": 7.568,
+          "p95Ms": 8.677,
+          "statuses": {
+            "200": 21
+          }
+        },
+        "GET tasks": {
+          "samples": 21,
+          "p50Ms": 14.344,
+          "p95Ms": 16.451,
+          "statuses": {
+            "200": 21
+          }
+        },
+        "GET timeline": {
+          "samples": 21,
+          "p50Ms": 13.483,
+          "p95Ms": 16.23,
+          "statuses": {
+            "200": 21
+          }
+        },
+        "POST tasks": {
+          "samples": 21,
+          "p50Ms": 7.739,
+          "p95Ms": 8.641,
+          "statuses": {
+            "201": 21
+          }
+        }
+      },
+      "withinDevelopmentBudget": true
+    },
+    {
+      "clients": 3,
+      "elapsedSeconds": 5.106,
+      "initialTaskCounts": [
+        12,
+        12,
+        12
+      ],
+      "samples": 228,
+      "p50Ms": 13.876,
+      "p95Ms": 27.827,
+      "requestsPerSecondIncludingPacing": 44.651,
+      "unexpectedErrors": 0,
+      "errorRate": 0.0,
+      "byOperation": {
+        "GET nutrition-summary": {
+          "samples": 57,
+          "p50Ms": 11.785,
+          "p95Ms": 23.794,
+          "statuses": {
+            "200": 57
+          }
+        },
+        "GET tasks": {
+          "samples": 57,
+          "p50Ms": 23.901,
+          "p95Ms": 30.823,
+          "statuses": {
+            "200": 57
+          }
+        },
+        "GET timeline": {
+          "samples": 57,
+          "p50Ms": 20.589,
+          "p95Ms": 28.095,
+          "statuses": {
+            "200": 57
+          }
+        },
+        "POST tasks": {
+          "samples": 57,
+          "p50Ms": 10.281,
+          "p95Ms": 14.956,
+          "statuses": {
+            "201": 57
+          }
+        }
+      },
+      "withinDevelopmentBudget": true
+    }
+  ],
+  "limits": "Small synthetic dataset and low concurrency; development regression budget only. No production SLO or capacity claim.",
+  "finishedAt": "2026-12-16T02:01:28.784257+00:00"
+}
