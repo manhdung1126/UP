@@ -111,7 +111,7 @@ def test_binary_backup_restores_private_relations_and_fresh_login(
     app.state.engine.dispose()
     archive = tmp_path / "source.zip"
     saved = backup(url, archive)
-    assert saved["tables"] == 21
+    assert saved["tables"] == 23
     assert archive.stat().st_mode & 0o777 == 0o600
     assert Path(str(archive) + ".sha256").stat().st_mode & 0o777 == 0o600
     assert rehearse(url, archive)["allTableHashesMatch"] is True

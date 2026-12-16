@@ -271,13 +271,13 @@ def test_last_set_is_private_and_ignores_deleted_sets(client, auth):
 
 
 def test_unfinished_session_does_not_fill_future_weeks(client, auth, db):
+    import json
     from datetime import timedelta
 
+    import httpx
     from app.llm_provider import APIKeyProvider
     from app.models import now
 
-    client.app.state.llm_provider = APIKeyProvider()
-    client.app.state.groq_provider = APIKeyProvider()
     start = now() - timedelta(hours=2)
     session = client.post(
         "/api/v1/workout-sessions",
@@ -286,6 +286,48 @@ def test_unfinished_session_does_not_fill_future_weeks(client, auth, db):
     )
     assert session.status_code == 201
     monday = now().date() + timedelta(days=14 - now().weekday())
+    tue = monday + timedelta(days=1)
+    thu = monday + timedelta(days=3)
+
+    def handler(request):
+        body = json.loads(request.content)
+        prompt = body["messages"][-1]["content"]
+        raw_context = prompt.split("\nUser request", 1)[0].rsplit("\n", 1)[-1]
+        catalog = json.loads(raw_context)["exerciseCatalog"]
+        assert len(catalog) == 1 and catalog[0]["name"] == "Chạy bộ"
+        run_code = catalog[0]["exerciseId"]
+        run_draft = {
+            "rationale": "Hai buổi chạy sáng nhẹ tránh ngày thứ Hai bận.",
+            "items": [
+                {
+                    "kind": "workout",
+                    "title": "Chạy bộ",
+                    "dayDate": day.isoformat(),
+                    "startAt": f"{day.isoformat()}T00:00:00Z",
+                    "endAt": f"{day.isoformat()}T00:30:00Z",
+                    "payload": {
+                        "estimatedDurationMinutes": 30,
+                        "exercises": [
+                            {"exerciseId": run_code, "sets": 1, "reps": 30}
+                        ],
+                    },
+                }
+                for day in (tue, thu)
+            ],
+        }
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": json.dumps(run_draft)}}]},
+        )
+
+    client.app.state.llm_provider = APIKeyProvider(
+        api_key="synthetic-key",
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+        models=("gemini-2.5-flash",),
+        transport=httpx.MockTransport(handler),
+    )
+    client.app.state.groq_provider = APIKeyProvider()
+    client.app.state.openrouter_provider = APIKeyProvider()
     path = f"/api/v1/timeline?fromDate={monday}&toDate={monday + timedelta(days=7)}"
     assert not client.get(path, headers=auth).json()["blocks"]
     result = client.post(

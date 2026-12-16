@@ -161,6 +161,7 @@ def test_replacement_ai_draft_reuses_old_times_without_deleting(engine, monkeypa
 
 
 def test_provider_status_auth_and_url_validation(client, auth):
+    client.app.state.llm_provider = APIKeyProvider()
     assert client.get("/api/v1/ai/provider").status_code == 401
     tool = client.post(
         "/api/v1/auth/tool-token",

@@ -86,7 +86,6 @@
         "nullable": true
       },
       "calendarType": {
-        "default": null,
         "title": "Calendartype",
         "enum": [
           "study",
@@ -606,7 +605,6 @@
     "additionalProperties": false,
     "properties": {
       "calendarType": {
-        "default": null,
         "title": "Calendartype",
         "enum": [
           "study",

@@ -4,7 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, or_, select
 from sqlalchemy.orm import Session
 
 from .catalog import reference_foods
@@ -16,7 +16,23 @@ EXERCISE_ID = UUID("5af44b30-3f2e-4c55-86d1-64df1c89bc01")
 
 
 def seed(db):
-    if not db.get(Exercise, RUN_ID):
+    text = (ROOT / "docs/data/exercises.js").read_text()
+    records = json.loads(text[text.index("[") : text.rindex("]") + 1])
+    # Reuse the reviewed initial catalogue, with stable API UUIDs and retained source IDs.
+    records = [r for r in records if not r["id"].startswith("WGER_")][:24]
+    existing_exercises = list(
+        db.execute(
+            select(Exercise.id, Exercise.source_id).where(
+                or_(
+                    Exercise.id == RUN_ID,
+                    Exercise.source_id.in_(["UP_RUNNING", *(r["id"] for r in records)]),
+                )
+            )
+        )
+    )
+    existing_ids = {row[0] for row in existing_exercises}
+    existing_sources = {row[1] for row in existing_exercises}
+    if RUN_ID not in existing_ids and "UP_RUNNING" not in existing_sources:
         db.add(
             Exercise(
                 id=RUN_ID,
@@ -28,17 +44,6 @@ def seed(db):
                 source="UP",
             )
         )
-    text = (ROOT / "docs/data/exercises.js").read_text()
-    records = json.loads(text[text.index("[") : text.rindex("]") + 1])
-    # Reuse the reviewed initial catalogue, with stable API UUIDs and retained source IDs.
-    records = [r for r in records if not r["id"].startswith("WGER_")][:24]
-    existing_sources = set(
-        db.scalars(
-            select(Exercise.source_id).where(
-                Exercise.source_id.in_([r["id"] for r in records])
-            )
-        )
-    )
     for record in records:
         source_id = record["id"]
         if source_id in existing_sources:

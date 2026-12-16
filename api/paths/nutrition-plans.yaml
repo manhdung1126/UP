@@ -820,6 +820,7 @@
     tags: [week-plans]
     operationId: previewWeekSchedule
     summary: Xem số lịch sẽ xóa trong tuần
+    description: Đếm số sự kiện, buổi tập và bữa ăn dự kiến bắt đầu trong tuần đã chọn theo múi giờ tài khoản trước khi xác nhận xóa lịch tuần.
     responses:
       '200':
         description: Số lịch bắt đầu trong tuần theo múi giờ tài khoản.

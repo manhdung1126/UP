@@ -399,6 +399,7 @@
     tags: [ai]
     operationId: enqueueAIWeekPlan
     summary: Lưu yêu cầu AI và tự thử lại khi dịch vụ bận
+    description: Lưu yêu cầu lập kế hoạch tuần bằng AI vào hàng chờ PostgreSQL và tự thử lại có giới hạn khi nhà cung cấp bận; chưa ghi hoạt động vào lịch.
     requestBody:
       required: true
       content:
@@ -428,6 +429,7 @@
     tags: [ai]
     operationId: listAIWeekPlanRequests
     summary: Khôi phục yêu cầu AI của tài khoản hiện tại
+    description: Trả danh sách tối đa 10 yêu cầu lập kế hoạch AI chưa bị đóng của tài khoản hiện tại để tiếp tục theo dõi sau khi tải lại trang.
     responses:
       '200':
         description: Tối đa 10 yêu cầu chưa được đóng.
@@ -447,6 +449,7 @@
     tags: [ai]
     operationId: getAIWeekPlanRequest
     summary: Xem trạng thái xử lý yêu cầu AI
+    description: Kiểm tra tiến độ thử lại và lấy bản nháp WeekPlan do AI tạo ra khi yêu cầu hoàn tất.
     responses:
       '200':
         description: Trạng thái và kết quả AI nếu đã sẵn sàng.
@@ -464,6 +467,7 @@
     tags: [ai]
     operationId: cancelAIWeekPlanRequest
     summary: Hủy yêu cầu đang chờ hoặc đóng kết quả đã xem
+    description: Hủy yêu cầu AI đang chờ xử lý hoặc ẩn kết quả đã hoàn tất khỏi hàng chờ mà vẫn giữ nguyên bản nháp WeekPlan đã lưu.
     responses:
       '204':
         description: Yêu cầu đã hủy hoặc đã đóng, giữ kế hoạch AI đã hoàn tất.
