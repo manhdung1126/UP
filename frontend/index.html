@@ -14,13 +14,13 @@
       rel="icon"
     />
     <title>UP — Một nhịp sống chủ động</title>
-    <link href="/styles.css?v=weekly-flow-1" rel="stylesheet" />
+    <link href="/styles.css?v=pose-focus-1" rel="stylesheet" />
     <script defer="" src="/weekplan-timeline.js?v=mobile-overview-1"></script>
     <script defer="" src="/exercise-media.js?v=ai-queue-20261216.2"></script>
     <script defer="" src="/schedule-import.js?v=weekly-steps-20261216.2"></script>
     <link href="/membership.css?v=demo-premium-1" rel="stylesheet" />
     <script defer="" src="/membership.js?v=demo-premium-1"></script>
-    <script defer="" src="/app.js?v=weekly-flow-1"></script>
+    <script defer="" src="/app.js?v=pose-focus-1"></script>
     <script defer="" src="/experience.js?v=ai-queue-20261216.2"></script>
   </head>
   <body>
@@ -1028,24 +1028,35 @@
               id="subpanel-nutrition-today"
               role="tabpanel"
             >
-              <section class="card" id="nutrition-summary-card">
-                <div class="section-title">
-                  <h2>Nhật ký ngày</h2>
-                  <label class="compact"
-                    ><span class="sr-only">Ngày</span>
-                    <input id="summary-date" required type="date" />
+              <div class="nutrition-day">
+                <div aria-live="polite" class="nutrition-day-label">
+                  <h2 id="nutrition-day-title">Hôm nay</h2>
+                  <p id="nutrition-day-date"></p>
+                </div>
+                <div aria-label="Đổi ngày nhật ký" class="nutrition-day-controls" role="group">
+                  <button aria-label="Ngày trước" id="nutrition-prev-day" type="button">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+                  </button>
+                  <label class="nutrition-date-picker">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="15" rx="3"/><path d="M8 3v5m8-5v5M4 11h16m-11 5h2m3 0h2"/></svg>
+                    <input aria-label="Chọn ngày nhật ký" id="summary-date" type="date" />
                   </label>
+                  <button aria-label="Ngày sau" id="nutrition-next-day" type="button">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+                  </button>
                 </div>
-                <div hidden="" id="quick-meal-actions" aria-label="Ghi nhanh theo bữa">
-                  <button type="button" class="secondary" data-quick-meal="breakfast">+ Sáng</button>
-                  <button type="button" class="secondary" data-quick-meal="lunch">+ Trưa</button>
-                  <button type="button" class="secondary" data-quick-meal="dinner">+ Tối</button>
-                  <button type="button" class="secondary" data-quick-meal="snack">+ Bữa phụ</button>
-                </div>
-                <div id="daily-summary"></div>
-              </section>
-              <div class="meal-slots-stack" id="meal-list"></div>
-              <div class="pagination" id="meal-pagination"></div>
+              </div>
+              <div class="nutrition-dashboard">
+                <section aria-labelledby="nutrition-energy-title" class="card" id="nutrition-summary-card">
+                  <h2 id="nutrition-energy-title">Năng lượng</h2>
+                  <div id="daily-summary"></div>
+                </section>
+                <section aria-labelledby="nutrition-journal-title" class="nutrition-journal">
+                  <h2 id="nutrition-journal-title">Nhật ký bữa ăn</h2>
+                  <div class="meal-slots-stack" id="meal-list"></div>
+                  <div class="pagination" id="meal-pagination"></div>
+                </section>
+              </div>
             </div>
             <div
               aria-labelledby="subtab-nutrition-templates"
@@ -2144,64 +2155,60 @@
       </div>
     </dialog>
     <dialog aria-labelledby="squat-video-title" class="bottom-sheet" id="squat-video">
-      <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-header">
-        <h2 id="squat-video-title">Camera AI · Phân tích tư thế</h2>
+        <h2 id="squat-video-title">Camera AI</h2>
         <button aria-label="Đóng" class="icon-button" data-squat-close type="button">×</button>
       </div>
       <div class="sheet-body">
         <div class="pose-toolbar">
           <label class="pose-profile-field">
-            Bài tập phân tích
+            <span class="sr-only">Bài tập phân tích</span>
             <select id="pose-exercise-profile"></select>
           </label>
           <div aria-label="Nguồn phân tích" class="segmented pose-mode-tabs" role="group">
-            <button aria-pressed="true" id="pose-tab-live" type="button">
-              Camera trực tiếp
-            </button>
-            <button aria-pressed="false" id="pose-tab-upload" type="button">
-              Video có sẵn (≤ 60s)
-            </button>
+            <button aria-pressed="true" id="pose-tab-live" type="button">Trực tiếp</button>
+            <button aria-pressed="false" id="pose-tab-upload" type="button">Video có sẵn</button>
           </div>
         </div>
-        <p class="small muted" id="pose-camera-hint"></p>
-
         <div id="pose-live-panel">
-          <div class="pose-live-hud">
-            <div class="pose-hud-metric">
-              <strong class="mono-num" id="pose-hud-reps">0</strong>
-              <span>Rep</span>
-            </div>
-            <div class="pose-hud-metric">
-              <strong class="mono-num" id="pose-hud-angle">—</strong>
-              <span>Góc 2D</span>
-            </div>
-            <div class="pose-hud-metric pose-hud-phase-wrap">
-              <strong id="pose-hud-phase">Vào khung hình</strong>
-              <span>Pha tập</span>
-            </div>
-          </div>
-          <p class="pose-feedback-note" id="pose-hud-cue">
-            Bấm “Bật camera trực tiếp” để đếm rep và kiểm tra tư thế liên tục.
-          </p>
           <div class="squat-player pose-live-stage" id="pose-live-stage">
             <video autoplay id="pose-live-video" muted playsinline></video>
             <canvas aria-hidden="true" id="pose-live-canvas"></canvas>
+            <div class="pose-guide">
+              <svg aria-hidden="true" viewBox="0 0 160 160" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 44V24q0-10 10-10h20m72 0h20q10 0 10 10v20m0 72v20q0 10-10 10h-20m-72 0H24q-10 0-10-10v-20"/>
+                <circle cx="80" cy="37" r="11"/>
+                <path d="M80 48v42M40 85l16-20 24-8 24 8 16 20M80 90l-15 18-7 24m22-42 15 18 7 24"/>
+                <g fill="currentColor"><circle cx="56" cy="65" r="3"/><circle cx="104" cy="65" r="3"/><circle cx="80" cy="90" r="3"/><circle cx="65" cy="108" r="3"/><circle cx="95" cy="108" r="3"/></g>
+              </svg>
+              <p id="pose-camera-hint"></p>
+              <p class="small muted">Xử lý trên thiết bị · Không tải video lên</p>
+            </div>
+            <div class="pose-live-hud">
+              <div class="pose-hud-rep"><strong class="mono-num" id="pose-hud-reps">0</strong> rep</div>
+              <div class="pose-hud-detail">
+                <span id="pose-angle-label">Góc 2D</span>
+                <strong class="mono-num" id="pose-hud-angle">—</strong>
+                <span id="pose-hud-phase"></span>
+              </div>
+            </div>
+            <p id="pose-hud-cue" role="status"></p>
           </div>
           <div class="pose-live-controls">
-            <button class="primary" id="pose-cam-toggle" type="button">
-              Bật camera trực tiếp
+            <button class="primary" id="pose-cam-toggle" type="button">Bật camera</button>
+            <button class="secondary" id="pose-cam-flip" type="button" aria-label="Đổi camera">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 10a9 9 0 0 0-16-4L3 9m0-6v6h6m-6 5a9 9 0 0 0 16 4l2-3m0 6v-6h-6"/></svg>
+              Đổi
             </button>
-            <button class="secondary" id="pose-cam-flip" type="button">
-              Đổi camera
-            </button>
-            <button class="secondary" id="pose-cam-reset" type="button">
-              Đặt lại 0
+            <button class="secondary" id="pose-cam-reset" type="button" aria-label="Đặt lại bộ đếm">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/></svg>
+              Đặt lại
             </button>
           </div>
         </div>
 
         <div hidden id="pose-upload-panel">
+          <p id="pose-upload-hint" class="small"></p>
           <p class="small muted">
             Video tối đa 60 giây, 150 MB · Xử lý 100% trên thiết bị (cần mạng lần đầu tải mô hình).
           </p>
@@ -2236,7 +2243,10 @@
     >
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-header">
-        <h2 id="meal-sheet-title">Thêm món ăn</h2>
+        <div>
+          <h2 id="meal-sheet-title">Thêm món ăn</h2>
+          <p class="small muted" hidden id="meal-sheet-date"></p>
+        </div>
         <button
           aria-label="Đóng"
           class="icon-button"
@@ -2286,7 +2296,9 @@
             Chi tiết
           </button>
         </div>
+        <p aria-live="polite" class="message" id="meal-sheet-message" role="status"></p>
         <div aria-labelledby="meal-tab-quick" id="meal-quick-panel" role="tabpanel">
+          <p class="small muted meal-quick-hint">Bấm + cạnh món để ghi vào nhật ký.</p>
           <div class="inline-pair">
             <label class="grow"
               ><span class="sr-only">Tìm món ăn</span
@@ -2294,7 +2306,7 @@
                 autocomplete="off"
                 id="quick-food-search"
                 maxlength="100"
-                placeholder="Tìm nhanh món ăn (ức gà, cơm, trứng…)"
+                placeholder="Tìm món ăn…"
                 type="search"
             /></label>
             <label class="servings-compact"

@@ -497,6 +497,7 @@ async function createPoseDetector(signal) {
         minPoseDetectionConfidence: 0.55,
         minTrackingConfidence: 0.55,
       });
+      if (signal.aborted) detector.close();
       signal.throwIfAborted();
       return { detector, delegate };
     } catch (error) {
@@ -752,22 +753,20 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
   profileSelect.value = currentProfile.id;
 
   function syncProfileCopy() {
-    titleEl.textContent = requestedExerciseName
-      ? `Camera AI · ${requestedExerciseName}`
-      : `Camera AI · ${currentProfile.label}`;
-    if (requestedExerciseName && !initialMatched) {
-      hintEl.textContent = `Chưa có mẫu đo riêng cho “${requestedExerciseName}” — hãy chọn nhóm động tác phù hợp ở trên. ${currentProfile.cameraHint}`;
-    } else if (requestedExerciseName) {
-      hintEl.textContent = `Đã đồng bộ kiểu đo: ${currentProfile.label} · ${currentProfile.cameraHint}`;
-    } else {
-      hintEl.textContent = currentProfile.cameraHint;
-    }
+    titleEl.textContent = requestedExerciseName ? `Camera AI · ${requestedExerciseName}` : "Camera AI";
+    hintEl.textContent = (requestedExerciseName && !initialMatched
+      ? "Chưa có mẫu đo riêng. Hãy chọn nhóm động tác phù hợp. " : "")
+      + currentProfile.cameraHint.replace(" (side view)", "");
+    get("pose-upload-hint").textContent = hintEl.textContent;
+    get("pose-angle-label").textContent = currentProfile.jointLabel;
+    if (mode === "live" && !camRunning) status.textContent = "";
     if (!result) angleLabel.textContent = `${currentProfile.jointLabel} · —`;
-    if (!camRunning) {
-      hudAngle.textContent = "—";
-      hudPhase.textContent = currentProfile.phaseLabels.waiting;
-      hudCue.textContent = "Bấm “Bật camera” để đếm rep và kiểm tra tư thế trực tiếp.";
-    }
+  }
+
+  function showCue(text, tone = "") {
+    if (hudCue.textContent !== text) hudCue.textContent = text;
+    hudCue.classList.toggle("is-warn", tone === "warn");
+    hudCue.classList.toggle("is-good", tone === "good");
   }
 
   function syncApplyButton(repsCount) {
@@ -777,7 +776,7 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
       return;
     }
     use.hidden = false;
-    use.textContent = `Điền ${repsCount} reps vào hiệp`;
+    use.textContent = `Điền ${repsCount} lần vào hiệp`;
   }
 
   function stopCamera() {
@@ -800,8 +799,8 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
     camSideIdx = null;
     camCtx.clearRect(0, 0, camCanvas.width || 1, camCanvas.height || 1);
     camStage.classList.remove("is-active");
-    camStage.style.removeProperty("aspect-ratio");
-    camToggle.textContent = "Bật camera trực tiếp";
+    camFlip.disabled = false;
+    camToggle.textContent = "Bật camera";
     camToggle.classList.add("primary");
     camToggle.classList.remove("btn-orange", "danger");
     camToggle.disabled = false;
@@ -812,14 +811,12 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
     hudReps.textContent = "0";
     hudPhase.textContent = currentProfile.phaseLabels.waiting;
     hudAngle.textContent = "—";
-    hudCue.textContent = camRunning
-      ? "Vào khung hình để bắt đầu đếm rep."
-      : "Bấm “Bật camera” để đếm rep và kiểm tra tư thế trực tiếp.";
-    hudCue.classList.remove("is-warn", "is-good");
+    showCue(camRunning ? "Vào khung hình để bắt đầu đếm rep." : "");
+    if (!camRunning && mode === "live") status.textContent = "";
     if (mode === "live") syncApplyButton(0);
   }
 
-  async function startCamera() {
+  async function startCamera(keepReps = false) {
     stopCamera();
     if (!navigator.mediaDevices?.getUserMedia) {
       status.textContent =
@@ -828,55 +825,43 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
     }
     camAbort = new AbortController();
     const liveSignal = camAbort.signal;
-    camToggle.disabled = true;
-    camToggle.textContent = "Đang bật camera…";
+    camFlip.disabled = camToggle.disabled = true;
+    camToggle.textContent = "Đang bật…";
     status.textContent = "Đang xin quyền camera và tải mô hình AI…";
-    let acquiredStream = null;
     try {
+      const portrait = matchMedia("(orientation: portrait)").matches;
       const streamPromise = navigator.mediaDevices
         .getUserMedia({
           video: {
             facingMode: { ideal: camFacing },
-            width: { ideal: 640 },
-            height: { ideal: 480 },
+            width: { ideal: portrait ? 480 : 640 },
+            height: { ideal: portrait ? 640 : 480 },
           },
           audio: false,
         })
         .then((stream) => {
-          acquiredStream = stream;
           if (liveSignal.aborted) {
-            for (const t of stream.getTracks()) t.stop();
-            acquiredStream = null;
-          }
-          return stream;
+            for (const track of stream.getTracks()) track.stop();
+          } else camStream = stream;
         });
-      const [stream, created] = await Promise.all([
+      // Register each resource as soon as it arrives so closing can release it
+      // even while the other permission/model promise is pending.
+      await Promise.all([
         streamPromise,
-        createPoseDetector(liveSignal),
+        createPoseDetector(liveSignal).then(({ detector }) => {
+          if (liveSignal.aborted) detector.close();
+          else camDetector = detector;
+        }),
       ]);
-      if (liveSignal.aborted) {
-        if (acquiredStream) {
-          for (const t of acquiredStream.getTracks()) t.stop();
-          acquiredStream = null;
-        }
-        created.detector.close();
-        return;
-      }
-      camStream = stream;
-      acquiredStream = null;
-      camDetector = created.detector;
-      camVideo.srcObject = stream;
+      if (liveSignal.aborted) return;
+      camVideo.srcObject = camStream;
       camVideo.muted = true;
       await camVideo.play();
-      if (liveSignal.aborted) {
-        stopCamera();
-        return;
-      }
+      if (liveSignal.aborted) return;
       const vw = camVideo.videoWidth || 640;
       const vh = camVideo.videoHeight || 480;
       camCanvas.width = vw;
       camCanvas.height = vh;
-      camStage.style.aspectRatio = `${vw} / ${vh}`;
       const mirrored = camFacing === "user";
       camStage.classList.toggle("is-mirrored", mirrored);
       camStage.classList.add("is-active");
@@ -884,12 +869,19 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
       camLastVideoTime = -1;
       camLastTs = 0;
       camSideIdx = null;
-      resetLiveTracker();
-      camToggle.textContent = "Dừng camera";
+      if (!keepReps) resetLiveTracker();
+      else {
+        hudAngle.textContent = "—";
+        hudPhase.textContent = currentProfile.phaseLabels.waiting;
+        showCue("");
+      }
+      camToggle.textContent = "Dừng";
+      camFlip.disabled = false;
       camToggle.classList.remove("primary", "btn-orange");
       camToggle.classList.add("danger");
       camToggle.disabled = false;
-      status.textContent = `Camera trực tiếp (${created.delegate}) · Đang phân tích liên tục.`;
+      status.textContent = "";
+      let resultUntil = 0;
 
       const loop = () => {
         if (!camRunning || liveSignal.aborted || !camDetector) return;
@@ -941,20 +933,14 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
             if (tick.completedRep) {
               syncApplyButton(tick.count);
               const rep = tick.completedRep;
-              hudCue.textContent = rep.cue
-                ? `Rep #${rep.index}: ${rep.cue}`
-                : rep.good
-                  ? `Rep #${rep.index} · ${currentProfile.goodLabel} (${rep.peakAngle}°)`
-                  : `Rep #${rep.index} · ${currentProfile.shallowLabel} (${rep.peakAngle}°)`;
-              hudCue.classList.toggle("is-warn", Boolean(rep.cue) || !rep.good);
-              hudCue.classList.toggle("is-good", !rep.cue && rep.good);
-            } else if (measured.cue) {
-              hudCue.textContent = measured.cue;
-              hudCue.classList.add("is-warn");
-              hudCue.classList.remove("is-good");
-            } else if (measured.angle == null) {
-              hudCue.textContent = "Đứng lùi lại để camera thấy rõ toàn bộ khớp tập.";
-              hudCue.classList.remove("is-warn", "is-good");
+              const feedback = rep.cue || `${rep.good ? currentProfile.goodLabel : currentProfile.shallowLabel} (${rep.peakAngle}°)`;
+              showCue(`Rep ${rep.index} · ${feedback}`, rep.cue || !rep.good ? "warn" : "good");
+              resultUntil = ts + 2000;
+            } else if (measured.cue || measured.angle == null) {
+              resultUntil = 0;
+              showCue(measured.cue || "Lùi lại để camera thấy rõ các khớp.", "warn");
+            } else if (ts > resultUntil) {
+              showCue("");
             }
           } catch {
             // Skip transient frame decode glitch without dropping the live camera stream.
@@ -964,12 +950,8 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
       };
       camRaf = requestAnimationFrame(loop);
     } catch (error) {
-      if (acquiredStream) {
-        for (const t of acquiredStream.getTracks()) t.stop();
-        acquiredStream = null;
-      }
-      stopCamera();
       if (liveSignal.aborted) return;
+      stopCamera();
       if (error?.name === "NotAllowedError") {
         status.textContent = "Bạn đã từ chối quyền camera. Hãy cấp quyền camera cho trình duyệt hoặc chuyển sang tab Video có sẵn.";
       } else if (error?.name === "NotFoundError") {
@@ -1013,7 +995,11 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
       stopCamera();
       syncApplyButton(result?.summary.count || 0);
     } else {
-      analysis?.abort();
+      if (analysis && !result) {
+        resetVideo();
+        fileInput.value = "";
+      }
+      video.pause();
       syncApplyButton(camTracker.summary().count);
     }
   }
@@ -1064,7 +1050,7 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
   );
 
   tabLive.addEventListener("click", () => setMode("live"), options);
-  tabUpload.textContent = premium ? "Video có sẵn (≤ 60s)" : "Video có sẵn · Premium";
+  tabUpload.textContent = premium ? "Video có sẵn" : "Video · Premium";
   tabUpload.addEventListener("click", () => {
     if (!premium) { stopCamera(); onPremium("video"); return; }
     setMode("upload");
@@ -1084,10 +1070,10 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
       currentProfile = getExerciseProfile(profileSelect.value);
       syncProfileCopy();
       resetLiveTracker();
-      if (mode === "upload" && result) {
+      if (result || analysis) {
         resetVideo();
         fileInput.value = "";
-        status.textContent = `Đã đổi sang ${currentProfile.label}. Chọn lại video để phân tích theo bài mới.`;
+        if (mode === "upload") status.textContent = `Đã đổi sang ${currentProfile.label}. Chọn lại video để phân tích theo bài mới.`;
       }
     },
     options,
@@ -1110,7 +1096,7 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
     "click",
     () => {
       camFacing = camFacing === "user" ? "environment" : "user";
-      if (camRunning) startCamera();
+      if (camRunning) startCamera(true);
       else {
         status.textContent =
           camFacing === "user" ? "Đã chọn camera trước." : "Đã chọn camera sau.";
@@ -1247,6 +1233,7 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
   );
 
   syncProfileCopy();
+  resetLiveTracker();
   setMode("live");
   dialog.showModal();
 }

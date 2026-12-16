@@ -42,7 +42,7 @@
     routinesCache: [],
     templatesCache: [],
     recentFoodIds: [],
-    openMealSlots: { breakfast: true, lunch: true, dinner: true, snack: false },
+    openMealSlots: {},
     todayWorkout: null,
     activeWorkout: null,
     todaySummaryRequest: 0,
@@ -927,7 +927,7 @@
   function setDefaults() {
     activateSubTab(matchMedia("(max-width: 760px)").matches ? "planner-shifts" : "planner-today");
     $("timeline-date").value = localDate();
-    $("summary-date").value = nutritionDate();
+    setNutritionDay(nutritionDate());
     field($("session-form"), "startedAt").value = localInput();
     setMealFormDefaults();
     const monday = new Date();
@@ -4471,7 +4471,7 @@
     openMealSheet(meal.mealType, "detail");
     field(form, "mealType").focus();
   }
-  formAction("meal-form", "nutrition-message", async (form) => {
+  formAction("meal-form", "meal-sheet-message", async (form) => {
     if (!state.mealItems.length) {
       const quickFood = state.foods.find(
         (item) => item.id === $("meal-food").value,
@@ -4530,6 +4530,13 @@
     );
   });
   function setMealSheetTab(tab) {
+    const type = labels[state.quickMealType] || "bữa ăn";
+    $("meal-sheet-title").textContent = tab === "detail"
+      ? state.mealEdit ? "Sửa bữa ăn" : "Chi tiết bữa ăn"
+      : `Thêm vào ${type.toLowerCase()}`;
+    const date = $("summary-date").value;
+    $("meal-sheet-date").hidden = !date || tab === "detail";
+    $("meal-sheet-date").textContent = date ? nutritionDayLabel(date).date : "";
     const tabs = {
       quick: ["meal-tab-quick", "meal-quick-panel"],
       templates: ["meal-tab-templates", "meal-template-panel"],
@@ -4548,11 +4555,8 @@
   }
   function openMealSheet(mealType, tab = "quick") {
     state.quickMealType = mealType || "breakfast";
-    $("meal-sheet-title").textContent =
-      tab === "detail" && state.mealEdit
-        ? `Sửa ${labels[state.quickMealType] || "bữa ăn"}`
-        : `Thêm vào ${labels[state.quickMealType] || "bữa ăn"}`;
     if (tab === "detail") field($("meal-form"), "mealType").value = state.quickMealType;
+    message("meal-sheet-message");
     setMealSheetTab(tab);
     openSheet("meal-sheet");
     if (tab === "quick") {
@@ -4609,8 +4613,8 @@
     await loadTogether([loadMeals, loadDaySummary]);
     renderQuickFoodList();
     message(
-      "nutrition-message",
-      `Đã thêm ${displayFoodName(food.name)} vào ${labels[mealType]}.`,
+      "meal-sheet-message",
+      `Đã thêm ${displayFoodName(food.name)} vào ${labels[mealType].toLowerCase()}.`,
     );
   }
   async function quickAddTemplate(tpl) {
@@ -4671,10 +4675,10 @@
         );
         const addBtn = button(
           "+",
-          () => run("nutrition-message", $("meal-quick-panel"), () => quickAddFood(food)),
+          () => run("meal-sheet-message", $("meal-quick-panel"), () => quickAddFood(food)),
           "quick-add-btn",
         );
-        addBtn.setAttribute("aria-label", `Thêm ${displayFoodName(food.name)}`);
+        addBtn.setAttribute("aria-label", `Ghi ${displayFoodName(food.name)} vào nhật ký`);
         row.append(info, addBtn);
         return row;
       }),
@@ -4702,7 +4706,7 @@
         );
         const addBtn = button(
           "+",
-          () => run("nutrition-message", $("meal-template-panel"), () => quickAddTemplate(tpl)),
+          () => run("meal-sheet-message", $("meal-template-panel"), () => quickAddTemplate(tpl)),
           "quick-add-btn",
         );
         addBtn.setAttribute("aria-label", `Thêm mẫu ${tpl.title}`);
@@ -4717,6 +4721,23 @@
   async function loadRecentFoods() {
     const { data } = await api("/meal-logs?page=1&size=10");
     rememberFoods(data.items.flatMap((meal) => meal.items.map((item) => item.foodId)));
+  }
+  const mealIcons = {
+    breakfast: "M3 18h18M5 14h2m10 0h2m-7-9v2M6.5 8.5 8 10m8 0 1.5-1.5M8 16a4 4 0 0 1 8 0",
+    lunch: "M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0",
+    dinner: "M19 15a8 8 0 0 1-10-10 8 8 0 1 0 10 10ZM17 3v6m-3-3h6",
+    snack: "M12 9c-4-5-9 0-7 6 1 5 4 7 7 5 3 2 6 0 7-5 2-6-3-11-7-6Zm0 0c0-4 2-6 5-6",
+  };
+  function mealIcon(type) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(svg.namespaceURI, "path");
+    path.setAttribute("d", mealIcons[type]);
+    svg.append(path);
+    const icon = node("span", null, "meal-slot-icon");
+    icon.append(svg);
+    return icon;
   }
   async function loadMeals() {
     const request = ++state.mealsRequest;
@@ -4745,40 +4766,38 @@
         const slot = node("section", null, "meal-slot-card");
         slot.dataset.mealSlot = type;
         const header = node("div", null, "meal-slot-header");
-        const toggle = node("button", null, "meal-slot-toggle");
-        toggle.type = "button";
-        toggle.setAttribute("aria-expanded", String(isOpen));
-        const meta = node("div", null, "meal-slot-meta");
-        meta.append(
-          node("strong", labels[type]),
-          node(
-            "span",
-            meals.length
-              ? `${num(Math.round(slotKcal))} kcal · ${meals.length} lượt`
-              : data.total > pageSize
-                ? "Chưa ghi trên trang này"
-                : "Chưa ghi",
-            meals.length ? "meal-slot-value mono-num" : "meal-slot-empty is-empty",
-          ),
-        );
-        toggle.append(meta);
-        const addBtn = button(
-          "+",
-          () => openMealSheet(type, "quick"),
-          "meal-slot-add",
-        );
-        addBtn.setAttribute("aria-label", `Thêm món vào ${labels[type]}`);
+        const label = node("span", null, "meal-slot-meta");
+        const title = node("span", null, "meal-slot-title");
+        title.append(node("strong", labels[type]));
+        if (meals.length) title.append(node("span", `${num(Math.round(slotKcal))} kcal`, "meal-slot-value"));
+        const foodNames = [...new Set(meals.flatMap((meal) =>
+          meal.items.map((item) => displayFoodName(item.foodName)),
+        ))];
+        label.append(title, node(
+          "span",
+          foodNames.join(", ") || (data.total > pageSize ? "Chưa ghi trên trang này" : "Chưa ghi"),
+          "meal-slot-preview",
+        ));
+        const addBtn = button("+", () => openMealSheet(type), "meal-slot-add");
+        addBtn.setAttribute("aria-label", `Thêm món vào ${labels[type].toLowerCase()}`);
         const body = node("div", null, "meal-slot-body");
+        body.id = `meal-slot-${type}-detail`;
         body.hidden = !isOpen;
-        toggle.addEventListener("click", () => {
-          if (!meals.length) {
-            openMealSheet(type, "quick");
-            return;
-          }
-          state.openMealSlots[type] = body.hidden;
-          body.hidden = !body.hidden;
-          toggle.setAttribute("aria-expanded", String(!body.hidden));
-        });
+        if (meals.length) {
+          const toggle = button("", () => {
+            body.hidden = !body.hidden;
+            state.openMealSlots[type] = !body.hidden;
+            toggle.setAttribute("aria-expanded", String(!body.hidden));
+          }, "meal-slot-toggle");
+          toggle.setAttribute("aria-expanded", String(isOpen));
+          toggle.setAttribute("aria-controls", body.id);
+          const chevron = node("span", null, "meal-slot-chevron");
+          chevron.setAttribute("aria-hidden", "true");
+          toggle.append(mealIcon(type), label, chevron);
+          header.append(toggle);
+        } else {
+          header.append(mealIcon(type), label);
+        }
         for (const meal of meals) {
           const card = node("article", null, "item");
           card.dataset.mealId = meal.id;
@@ -4850,7 +4869,7 @@
           card.append(actions);
           body.append(card);
         }
-        header.append(toggle, addBtn);
+        header.append(addBtn);
         slot.append(header, body);
         return slot;
       }),
@@ -7726,108 +7745,90 @@
     const data = state.lastSummary;
     if (!data) return;
     const target = state.nutritionTarget;
-    const kcalGoal = data.targetCaloriesKcal;
-    const actualKcal = Number(data.totalCaloriesKcal || 0);
-    const kcalRatio = kcalGoal ? actualKcal / kcalGoal : 0;
-    const svgNS = "http://www.w3.org/2000/svg";
-
-    const deck = node("div", null, `nutrition-overview-grid${kcalGoal ? " has-goal" : ""}`);
-    const ringWrap = node("div", null, "kcal-donut-wrap");
-    const svg = document.createElementNS(svgNS, "svg");
-    svg.setAttribute("class", "kcal-donut-svg");
-    svg.setAttribute("viewBox", "0 0 132 132");
-    svg.setAttribute("aria-hidden", "true");
-    const radius = 54;
-    const circ = 2 * Math.PI * radius;
-    const track = document.createElementNS(svgNS, "circle");
-    track.setAttribute("class", "kcal-donut-track");
-    track.setAttribute("cx", "66");
-    track.setAttribute("cy", "66");
-    track.setAttribute("r", String(radius));
-    const fill = document.createElementNS(svgNS, "circle");
-    fill.setAttribute(
-      "class",
-      `kcal-donut-fill${kcalRatio > 1 ? " is-over" : ""}`,
-    );
-    fill.setAttribute("cx", "66");
-    fill.setAttribute("cy", "66");
-    fill.setAttribute("r", String(radius));
-    fill.setAttribute("stroke-dasharray", circ.toFixed(2));
-    fill.setAttribute(
-      "stroke-dashoffset",
-      (circ * (1 - Math.min(1, Math.max(0, kcalRatio)))).toFixed(2),
-    );
-    svg.append(track);
-    if (kcalGoal && actualKcal > 0) svg.append(fill);
-    const center = node("div", null, "kcal-ring-center");
-    center.append(
-      node("strong", `${num(actualKcal)}`, "kcal-ring-value"),
-      node(
-        "span",
-        kcalGoal ? `/ ${num(kcalGoal)} kcal` : "kcal",
-        "kcal-ring-sub",
-      ),
-    );
-    ringWrap.append(svg, center);
-
+    const goal = Number(data.targetCaloriesKcal) || 0;
+    const actual = Number(data.totalCaloriesKcal) || 0;
+    const ratio = goal ? actual / goal : 0;
+    const overview = node("div", null, "nutrition-overview-grid");
+    const energy = node("div", null, goal ? "kcal-donut-wrap" : "nutrition-actual");
+    const measure = node("div", null, "nutrition-kcal-reading");
+    measure.append(node("strong", num(actual)), " ", node("span", "kcal đã ghi"));
+    if (goal) {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("class", "kcal-donut-svg");
+      svg.setAttribute("viewBox", "0 0 132 132");
+      svg.setAttribute("aria-hidden", "true");
+      const circle = document.createElementNS(svg.namespaceURI, "circle");
+      circle.setAttribute("cx", "66");
+      circle.setAttribute("cy", "66");
+      circle.setAttribute("r", "56");
+      circle.setAttribute("pathLength", "100");
+      circle.setAttribute("class", "kcal-donut-track");
+      svg.append(circle);
+      if (actual > 0) {
+        const fill = circle.cloneNode();
+        fill.setAttribute("class", "kcal-donut-fill");
+        fill.setAttribute("stroke-dasharray", `${Math.min(100, ratio * 100)} 100`);
+        svg.append(fill);
+      }
+      energy.append(svg);
+    }
+    energy.append(measure);
     const rightCol = node("div", null, "macro-progress-list");
-    const head = node("div", null, "macro-summary-head");
-    head.append(
-      node(
-        "strong",
-        kcalGoal
-          ? `${num(actualKcal)} kcal / ${num(kcalGoal)} kcal`
-          : `${num(actualKcal)} kcal`,
-        "mono-num",
-      ),
-      node("span", kcalGoal ? calorieBalance(actualKcal, kcalGoal) : "Chưa có mục tiêu", "small muted"),
-      node("span", `${data.mealCount} bữa đã ghi`, "small muted"),
-    );
-    rightCol.append(head);
-
     const rows = [
       ["Đạm", data.totalProteinG, target?.proteinG || 0, "g", "is-protein"],
       ["Tinh bột", data.totalCarbsG, target?.carbsG || 0, "g", "is-carbs"],
       ["Chất béo", data.totalFatG, target?.fatG || 0, "g", "is-fat"],
     ];
-    for (const [labelText, actual, goal, unit, colorClass] of rows) {
+    for (const [labelText, amount, targetGrams, unit, colorClass] of rows) {
       const col = node("div", null, "macro-bar");
       const rowHead = node("div", null, "macro-bar-head");
       rowHead.append(
         node("span", labelText),
-        node(
-          "span",
-          kcalGoal && goal > 0
-            ? `${num(actual)} / ${num(goal)} ${unit}`
-            : `${num(actual)} ${unit}`,
-          "mono-num",
-        ),
+        node("span", goal && targetGrams > 0
+          ? `${num(amount)} / ${num(targetGrams)} ${unit}`
+          : `${num(amount)} ${unit}`),
       );
       col.append(rowHead);
-      if (kcalGoal && goal > 0) {
-        const trackBar = node("div", null, "macro-thick-track");
-        const fillBar = node("div", null, `macro-thick-fill ${colorClass}`);
-        fillBar.style.width = `${Math.min(100, Math.max(0, actual / goal * 100))}%`;
-        trackBar.append(fillBar);
-        col.append(trackBar);
+      if (goal && targetGrams > 0) {
+        const track = node("div", null, "macro-thick-track");
+        const fill = node("div", null, `macro-thick-fill ${colorClass}`);
+        fill.style.width = `${Math.min(100, Math.max(0, amount / targetGrams * 100))}%`;
+        track.append(fill);
+        col.append(track);
       }
       rightCol.append(col);
     }
+    overview.append(energy, rightCol);
 
-    deck.append(ringWrap, rightCol);
-    const items = [deck];
-    if (!kcalGoal) {
-      const prompt = node("div", null, "actions below-sm nutrition-goal-action");
-      prompt.append(
-        button("Đặt mục tiêu ngày", () => {
+    const caption = node("div", null, "nutrition-energy-caption");
+    if (goal) {
+      caption.append(
+        node("strong", calorieBalance(actual, goal), actual > goal ? "is-over" : ""),
+        node("span", `Mục tiêu ${num(goal)} kcal`),
+      );
+    } else {
+      caption.append(
+        node("span", "Chưa đặt mục tiêu"),
+        button("Đặt mục tiêu", () => {
           activateSubTab("nutrition-profile");
-          $("profile-panel")?.scrollIntoView({ block: "center" });
           field($("profile-form"), "age").focus();
         }),
       );
-      items.push(prompt);
     }
-    $("daily-summary").replaceChildren(...items);
+    $("daily-summary").replaceChildren(overview, caption);
+  }
+
+  function nutritionDayLabel(day) {
+    const date = new Date(`${day}T00:00:00Z`);
+    const labels = new Intl.DateTimeFormat("vi-VN", {
+      dateStyle: "full", timeZone: "UTC",
+    }).formatToParts(date);
+    return {
+      weekday: labels.find(({ type }) => type === "weekday").value,
+      date: new Intl.DateTimeFormat("vi-VN", {
+        day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC",
+      }).format(date),
+    };
   }
   async function loadDaySummary() {
     const request = ++state.daySummaryRequest;
@@ -7845,9 +7846,10 @@
     state.lastSummary = null;
     $("summary-date").value = date;
     $("meal-pagination").replaceChildren();
-    document.querySelectorAll("#quick-meal-actions button").forEach((button) => {
-      button.disabled = !date;
-    });
+    const label = date ? nutritionDayLabel(date) : null;
+    $("nutrition-day-title").textContent = label?.weekday || "Chọn ngày";
+    $("nutrition-day-date").textContent = date === nutritionDate()
+      ? `Hôm nay · ${label.date}` : label?.date || "";
     if (date) {
       loading("daily-summary");
       loading("meal-list");
@@ -7856,13 +7858,27 @@
       empty("meal-list", "Chọn ngày để xem nhật ký.");
     }
   }
-  $("summary-date").addEventListener("change", () => {
-    setNutritionDay($("summary-date").value);
+  function selectNutritionDay(date) {
+    setNutritionDay(date);
     run("nutrition-message", null, () => loadTogether([loadDaySummary, loadMeals]));
+  }
+  function stepNutritionDay(amount) {
+    const date = new Date(`${$("summary-date").value || nutritionDate()}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + amount);
+    selectNutritionDay(date.toISOString().slice(0, 10));
+  }
+  $("nutrition-prev-day").addEventListener("click", () => stepNutritionDay(-1));
+  $("nutrition-next-day").addEventListener("click", () => stepNutritionDay(1));
+  $("summary-date").addEventListener("change", (event) => selectNutritionDay(event.target.value));
+  $("summary-date").addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    try {
+      event.currentTarget.showPicker?.();
+      if (event.currentTarget.showPicker) event.preventDefault();
+    } catch {
+      // The native date field remains available.
+    }
   });
-  document.querySelectorAll("[data-quick-meal]").forEach((button) =>
-    button.addEventListener("click", () => openMealSheet(button.dataset.quickMeal)),
-  );
   async function loadWeeklyChoices() {
     const r = await api("/workout-routines?page=1&size=100"),
       m = await api("/meal-templates?page=1&size=100");
@@ -8030,7 +8046,7 @@
     };
     squatVideo = { controller, isCurrent };
     try {
-      const { openSquatVideo } = await import("/squat-video.js?v=demo-premium-1");
+      const { openSquatVideo } = await import("/squat-video.js?v=pose-focus-1");
       if (!isCurrent()) return;
       openSquatVideo(
         controller.signal,
@@ -8888,6 +8904,19 @@
       };
     }
     setMealSheetTab("detail");
+  });
+  $("meal-sheet-tabs").addEventListener("keydown", (event) => {
+    const tabs = [...event.currentTarget.querySelectorAll("[role=tab]")];
+    const index = tabs.indexOf(event.target);
+    if (index < 0) return;
+    const offset = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    const next = event.key === "Home" ? tabs[0]
+      : event.key === "End" ? tabs.at(-1)
+      : offset ? tabs[(index + offset + tabs.length) % tabs.length] : null;
+    if (!next) return;
+    event.preventDefault();
+    next.click();
+    next.focus();
   });
   let quickFoodTimer;
   let quickFoodReq = 0;
