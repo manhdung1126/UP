@@ -23,7 +23,7 @@ def normalize(value):
     return result
 
 
-def test_all_33_implemented_operations_return_contract_responses(client, db):
+def test_all_62_implemented_operations_return_contract_responses(client, db):
     contract = normalize(json.loads((ROOT / "api/openapi.bundle.json").read_text()))
     registry = Registry().with_resource(
         "urn:up", Resource.from_contents(contract, default_specification=DRAFT4)
@@ -230,4 +230,168 @@ def test_all_33_implemented_operations_return_contract_responses(client, db):
         headers={**auth, "If-Match": imported.headers["etag"]},
         route="/week-plans/{id}:reject",
     )
-    assert len(checked) == 33
+    # Seven UX operations, validated against the published response contract.
+    changed_event = call(
+        "PATCH",
+        event.headers["location"],
+        {"title": "Corrected event"},
+        {**auth, "If-Match": '"2"'},
+        "/events/{id}",
+    )
+    call(
+        "DELETE",
+        event.headers["location"],
+        headers={**auth, "If-Match": changed_event.headers["etag"]},
+        route="/events/{id}",
+    )
+    saved_set = client.get(session_path, headers=auth).json()["sets"][0]
+    set_path = session_path + "/sets/" + saved_set["id"]
+    corrected_set = call(
+        "PATCH",
+        set_path,
+        {"reps": 8},
+        {**auth, "If-Match": '"3"'},
+        "/workout-sessions/{id}/sets/{setId}",
+    )
+    call(
+        "DELETE",
+        set_path,
+        headers={**auth, "If-Match": corrected_set.headers["etag"]},
+        route="/workout-sessions/{id}/sets/{setId}",
+    )
+    corrected_meal = call(
+        "PUT",
+        meal.headers["location"],
+        {
+            "mealType": "lunch",
+            "loggedAt": "2026-12-07T05:30:00Z",
+            "items": [
+                {"foodId": "1a2b3c4d-1111-4a2b-8c3d-000000000101", "servings": 1}
+            ],
+        },
+        {**auth, "If-Match": '"1"'},
+        "/meal-logs/{id}",
+    )
+    call(
+        "DELETE",
+        meal.headers["location"],
+        headers={**auth, "If-Match": corrected_meal.headers["etag"]},
+        route="/meal-logs/{id}",
+    )
+    call("GET", "/api/v1/week-plans", headers=auth)
+    from test_reusable import ROUTINE, TEMPLATE
+
+    call(
+        "POST",
+        "/api/v1/foods",
+        {
+            "name": "User food",
+            "servingSize": 100,
+            "servingUnit": "g",
+            "caloriesKcal": 123,
+            "proteinG": 10,
+            "carbsG": 12,
+            "fatG": 4,
+            "source": "Label",
+        },
+        auth,
+    )
+    call(
+        "GET",
+        "/api/v1/nutrition-summary?date=2026-12-07",
+        headers=auth,
+        route="/nutrition-summary",
+    )
+    call(
+        "GET",
+        f"/api/v1/exercises/{EXERCISE_ID}/last-set",
+        headers=auth,
+        route="/exercises/{id}/last-set",
+    )
+    for resource, payload in [
+        ("workout-routines", ROUTINE),
+        ("meal-templates", TEMPLATE),
+    ]:
+        created = call("POST", "/api/v1/" + resource, payload, auth)
+        uri = created.headers["location"]
+        call("GET", "/api/v1/" + resource, headers=auth)
+        call("GET", uri, headers=auth, route="/" + resource + "/{id}")
+        changed = call(
+            "PUT",
+            uri,
+            {**payload, "title": "Edited library"},
+            {**auth, "If-Match": '"1"'},
+            "/" + resource + "/{id}",
+        )
+        call(
+            "POST",
+            uri + ":schedule",
+            {"scheduledAt": "2027-01-04T10:00:00Z"},
+            {**auth, "If-Match": changed.headers["etag"]},
+            "/" + resource + "/{id}:schedule",
+        )
+        call(
+            "DELETE",
+            uri,
+            headers={**auth, "If-Match": changed.headers["etag"]},
+            route="/" + resource + "/{id}",
+        )
+    edit_plan = call(
+        "POST",
+        "/api/v1/week-plans",
+        {
+            "weekStart": "2027-02-01",
+            "goals": {"focus": "Edit", "workoutDaysPerWeek": 1},
+        },
+        auth,
+    )
+    item = edit_plan.json()["items"][0]
+    body = {
+        k: v for k, v in item.items() if k not in {"id", "accepted", "createdResources"}
+    }
+    call(
+        "PATCH",
+        edit_plan.headers["location"] + "/items/" + item["id"],
+        {**body, "title": "Edited draft"},
+        {**auth, "If-Match": '"1"'},
+        "/week-plans/{id}/items/{item_id}",
+    )
+    from test_rescue import golden
+    from test_reusable import other_auth
+
+    rescue_auth = other_auth(client)
+
+    rescue_body, _, _, _ = golden(client, rescue_auth)
+    first = call("POST", "/api/v1/rescue-proposals", rescue_body, rescue_auth)
+    second = call("POST", "/api/v1/rescue-proposals", rescue_body, rescue_auth)
+    call(
+        "GET",
+        first.headers["location"],
+        headers=rescue_auth,
+        route="/rescue-proposals/{id}",
+    )
+    call(
+        "POST",
+        second.headers["location"] + ":reject",
+        headers={**rescue_auth, "If-Match": second.headers["etag"]},
+        route="/rescue-proposals/{id}:reject",
+    )
+    call(
+        "POST",
+        first.headers["location"] + ":apply",
+        {"optionId": first.json()["proposal"]["options"][0]["id"]},
+        {
+            **rescue_auth,
+            "If-Match": first.headers["etag"],
+            "Idempotency-Key": "contract-rescue",
+        },
+        "/rescue-proposals/{id}:apply",
+    )
+    call(
+        "POST",
+        "/api/v1/auth/login",
+        {"email": credentials["email"], "password": credentials["password"]},
+    )
+    call("POST", "/api/v1/auth/session", headers={"Origin": "http://testserver"})
+    call("POST", "/api/v1/auth/logout", headers={"Origin": "http://testserver"})
+    assert len(checked) == 62

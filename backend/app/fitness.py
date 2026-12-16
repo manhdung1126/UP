@@ -1,15 +1,17 @@
 from copy import deepcopy
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from itertools import groupby
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 from pydantic import AwareDatetime, Field, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import aliased
 
+from .changes import record_change, snapshot
 from .common import (
     DB,
     APIModel,
@@ -21,17 +23,27 @@ from .common import (
     lock_context,
     owned,
     page_query,
+    page_slice,
     touch,
 )
 from .identity import Current
-from .models import Exercise, WorkoutSession, WorkoutSet
+from .models import Exercise, ResourceChange, User, WorkoutSession, WorkoutSet, now
 from .scheduling import ScheduleBlock
 
 router = APIRouter(tags=["fitness"])
+RUN_ID = UUID("87949f8f-2fdb-4f9e-85b7-2b919d3494a1")
+
+
+def ongoing_boundary(db, user_id):
+    """Project an open session through today without closing or recording it."""
+    zone = ZoneInfo(db.get(User, user_id).timezone)
+    tomorrow = now().astimezone(zone).date() + timedelta(days=1)
+    return aware(datetime.combine(tomorrow, time.min, zone))
 
 
 def schedule_blocks(db, user_id, start, end, limit):
-    """No set queries or actual writes. Ongoing sessions reserve to range end."""
+    """Use the same open-session projection as weekly planning."""
+    boundary = ongoing_boundary(db, user_id)
     sessions = db.execute(
         select(
             WorkoutSession.id,
@@ -55,6 +67,15 @@ def schedule_blocks(db, user_id, start, end, limit):
             | (
                 (WorkoutSession.status == "in_progress")
                 & (WorkoutSession.started_at < end)
+                & (
+                    (
+                        WorkoutSession.started_at
+                        + func.coalesce(WorkoutSession.estimated_duration_minutes, 60)
+                        * timedelta(minutes=1)
+                        > start
+                    )
+                    | (start < boundary)
+                )
             ),
         )
         .order_by(WorkoutSession.id)
@@ -65,7 +86,13 @@ def schedule_blocks(db, user_id, start, end, limit):
         ongoing = session.status == "in_progress"
         at = aware(session.started_at if ongoing else session.scheduled_at)
         until = (
-            end
+            min(
+                end,
+                max(
+                    boundary,
+                    at + timedelta(minutes=session.estimated_duration_minutes or 60),
+                ),
+            )
             if ongoing
             else at + timedelta(minutes=session.estimated_duration_minutes)
         )
@@ -85,7 +112,12 @@ def schedule_blocks(db, user_id, start, end, limit):
 
 def exercise_catalog(db):
     return [
-        {"exerciseId": str(e.id)}
+        {
+            "exerciseId": str(e.id),
+            "name": e.name,
+            "equipment": e.equipment,
+            "muscles": e.primary_muscles,
+        }
         for e in db.scalars(select(Exercise).order_by(Exercise.id))
     ]
 
@@ -104,6 +136,7 @@ def validate_plan_workout(db, item):
 
 
 def planning_windows(db, user_id, start, end):
+    boundary = ongoing_boundary(db, user_id)
     sessions = db.scalars(
         select(WorkoutSession).where(
             WorkoutSession.user_id == user_id,
@@ -119,8 +152,14 @@ def planning_windows(db, user_id, start, end):
             else session.scheduled_at
         )
         if session.status == "in_progress":
-            # An ongoing activity has no known actual end. Do not assume free time.
-            until = end
+            until = min(
+                end,
+                max(
+                    boundary,
+                    aware(at)
+                    + timedelta(minutes=session.estimated_duration_minutes or 60),
+                ),
+            )
         elif at and session.estimated_duration_minutes:
             until = at + timedelta(minutes=session.estimated_duration_minutes)
         else:
@@ -154,6 +193,22 @@ class SetCreate(APIModel):
     reps: int = Field(ge=1, strict=True)
     weight_kg: Decimal = Field(ge=0)
     rpe: Decimal | None = Field(default=None, ge=1, le=10)
+
+
+class SetPatch(APIModel):
+    exercise_id: UUID | None = None
+    reps: int | None = Field(default=None, ge=1, strict=True)
+    weight_kg: Decimal | None = Field(default=None, ge=0)
+    rpe: Decimal | None = Field(default=None, ge=1, le=10)
+
+    @model_validator(mode="after")
+    def fields_valid(self):
+        if not self.model_fields_set or any(
+            getattr(self, f) is None
+            for f in self.model_fields_set & {"exercise_id", "reps", "weight_kg"}
+        ):
+            raise ValueError("Cần trường cập nhật; chỉ rpe nhận null.")
+        return self
 
 
 class SetOut(APIModel):
@@ -238,7 +293,7 @@ class SessionList(APIModel):
 def session_sets(db, session_id):
     return db.scalars(
         select(WorkoutSet)
-        .where(WorkoutSet.session_id == session_id)
+        .where(WorkoutSet.session_id == session_id, WorkoutSet.deleted_at.is_(None))
         .order_by(WorkoutSet.set_number)
     ).all()
 
@@ -266,7 +321,10 @@ def read_sessions(db, parents, sort):
     session = aliased(WorkoutSession, parents.subquery())
     rows = db.execute(
         select(session, WorkoutSet)
-        .outerjoin(WorkoutSet, WorkoutSet.session_id == session.id)
+        .outerjoin(
+            WorkoutSet,
+            (WorkoutSet.session_id == session.id) & WorkoutSet.deleted_at.is_(None),
+        )
         .order_by(*session_order(session, sort), WorkoutSet.set_number)
     )
     return [
@@ -351,7 +409,6 @@ def list_sessions(
     from_: AwareDatetime | None = Query(None, alias="from"),
     to: AwareDatetime | None = None,
 ):
-    page, size = page_query(page, size)
     if from_ and to and from_ >= to:
         raise Problem(422, "from phải trước to.")
     query = select(WorkoutSession).where(WorkoutSession.user_id == user.id)
@@ -360,11 +417,8 @@ def list_sessions(
         query = query.where(timestamp >= from_)
     if to:
         query = query.where(timestamp < to)
-    total = db.scalar(select(func.count()).select_from(query.subquery()))
-    parents = (
-        query.order_by(*session_order(WorkoutSession, sort))
-        .offset((page - 1) * size)
-        .limit(size)
+    parents, page, size, total = page_slice(
+        db, query, page, size, session_order(WorkoutSession, sort)
     )
     return {
         "items": [
@@ -474,6 +528,47 @@ def patch_session(
     return session_result(session, session_sets(db, session.id))
 
 
+@router.delete(
+    "/workout-sessions/{id}",
+    status_code=204,
+    openapi_extra={
+        "parameters": [
+            {
+                "name": "If-Match",
+                "in": "header",
+                "required": True,
+                "schema": {"type": "string"},
+            }
+        ]
+    },
+)
+def delete_session(
+    id: UUID,
+    request: Request,
+    db: DB,
+    user: Current,
+):
+    context = lock_context(db, user.id)
+    session = owned(db, WorkoutSession, id, user.id, True)
+    check_version(session, request.headers.get("If-Match"))
+    before = snapshot(session)
+    db.execute(delete(WorkoutSet).where(WorkoutSet.session_id == session.id))
+    db.delete(session)
+    bump_context(context)
+    db.add(
+        ResourceChange(
+            user_id=user.id,
+            resource_type="workout-session",
+            resource_id=session.id,
+            operation="delete",
+            before=before,
+            after={"deleted": True},
+        )
+    )
+    db.flush()
+    return Response(status_code=204)
+
+
 @router.post(
     "/workout-sessions/{id}/sets",
     response_model=SetOut,
@@ -517,3 +612,186 @@ def add_set(
     db.flush()
     etag(response, session)
     return workout_set
+
+
+def correction_set(db, user, session_id, set_id, header):
+    context = lock_context(db, user.id)
+    session = owned(db, WorkoutSession, session_id, user.id, True)
+    check_version(session, header)
+    if session.status not in {"in_progress", "completed"}:
+        raise Problem(409, "Chỉ sửa kết quả của buổi đã bắt đầu.")
+    item = db.scalar(
+        select(WorkoutSet)
+        .where(
+            WorkoutSet.id == set_id,
+            WorkoutSet.session_id == session_id,
+            WorkoutSet.deleted_at.is_(None),
+        )
+        .with_for_update()
+    )
+    if item is None:
+        raise Problem(404, "Không tìm thấy hiệp tập trong buổi này.")
+    return context, session, item
+
+
+@router.patch(
+    "/workout-sessions/{id}/sets/{setId}",
+    response_model=SetOut,
+    openapi_extra={
+        "parameters": [
+            {
+                "name": "If-Match",
+                "in": "header",
+                "required": True,
+                "schema": {"type": "string"},
+            }
+        ]
+    },
+)
+def patch_set(
+    id: UUID,
+    set_id: Annotated[UUID, Path(alias="setId")],
+    body: SetPatch,
+    request: Request,
+    response: Response,
+    db: DB,
+    user: Current,
+):
+    context, session, item = correction_set(
+        db, user, id, set_id, request.headers.get("If-Match")
+    )
+    if body.exercise_id and db.get(Exercise, body.exercise_id) is None:
+        raise Problem(422, "Bài tập không tồn tại.")
+    before = {"set": snapshot(item), "sessionVersion": session.version}
+    for key, value in body.model_dump(exclude_unset=True).items():
+        setattr(item, key, value)
+    touch(session)
+    bump_context(context)
+    db.flush()
+    record_change(
+        db,
+        user.id,
+        "workout-set",
+        item,
+        before,
+        {"set": snapshot(item), "sessionVersion": session.version},
+    )
+    db.flush()
+    etag(response, session)
+    return item
+
+
+@router.delete(
+    "/workout-sessions/{id}/sets/{setId}",
+    status_code=204,
+    openapi_extra={
+        "parameters": [
+            {
+                "name": "If-Match",
+                "in": "header",
+                "required": True,
+                "schema": {"type": "string"},
+            }
+        ]
+    },
+)
+def delete_set(
+    id: UUID,
+    set_id: Annotated[UUID, Path(alias="setId")],
+    request: Request,
+    response: Response,
+    db: DB,
+    user: Current,
+):
+    context, session, item = correction_set(
+        db, user, id, set_id, request.headers.get("If-Match")
+    )
+    before = {"set": snapshot(item), "sessionVersion": session.version}
+    item.deleted_at = now()
+    touch(session)
+    bump_context(context)
+    db.flush()
+    record_change(
+        db,
+        user.id,
+        "workout-set",
+        item,
+        before,
+        {"set": snapshot(item), "sessionVersion": session.version},
+    )
+    etag(response, session)
+    response.status_code = 204
+    return response
+
+
+def rescue_snapshot(db, user_id, resource_id):
+    session = owned(db, WorkoutSession, resource_id, user_id)
+    return {
+        "id": str(session.id),
+        "kind": "workout",
+        "version": session.version,
+        "title": session.title,
+        "status": session.status,
+        "startAt": aware(session.scheduled_at).isoformat()
+        if session.scheduled_at
+        else None,
+        "estimatedDurationMinutes": session.estimated_duration_minutes,
+        "content": deepcopy(session.planned_content),
+        "policy": deepcopy(session.routine_snapshot),
+    }
+
+
+def rescue_variants(snapshot, allow_short, allow_skip):
+    from .repair import Variant
+
+    result = [
+        Variant(
+            "keep",
+            snapshot["estimatedDurationMinutes"],
+            0,
+            {"content": deepcopy(snapshot["content"])},
+        )
+    ]
+    policy = snapshot["policy"]
+    if (
+        allow_short
+        and policy
+        and policy.get("shortDurationMinutes")
+        and policy["shortDurationMinutes"] < snapshot["estimatedDurationMinutes"]
+    ):
+        exercises = [
+            {k: v for k, v in e.items() if k not in {"essential", "minimumSets"}}
+            | {"sets": e["minimumSets"]}
+            for e in policy["exercises"]
+            if e["essential"]
+        ]
+        if exercises:
+            result.append(
+                Variant(
+                    "short",
+                    policy["shortDurationMinutes"],
+                    1,
+                    {"content": {"exercises": exercises}},
+                )
+            )
+    if allow_skip:
+        result.append(Variant("skip", 0, 3, {"content": deepcopy(snapshot["content"])}))
+    return tuple(result)
+
+
+def apply_rescue(db, user_id, resource_id, version, after):
+    session = owned(db, WorkoutSession, resource_id, user_id, True)
+    if session.version != version or session.status != "planned":
+        raise Problem(409, "Buổi tập không còn ở phiên bản dự kiến.")
+    before = snapshot(session)
+    session.scheduled_at = after.start_at
+    session.estimated_duration_minutes = after.estimated_duration_minutes
+    session.planned_content = after.workout_content.model_dump(
+        mode="json", by_alias=True, exclude_none=True
+    )
+    session.title = after.title
+    session.status = after.status
+    touch(session)
+    db.flush()
+    record_change(db, user_id, "workout-session", session, before, snapshot(session))
+    return session

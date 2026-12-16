@@ -1,59 +1,15 @@
-UP — Tuần 15: Chất lượng API và lifecycle
-Nguồn: reports/report-T15.md, quality-T15.md, lifecycle-T15.md; yêu cầu SOA-report-T15.pdf.
-Trạng thái: nội dung 10 slide để dàn trang; chưa có PPTX/PDF T15 được xuất/render.
-Không dùng file này làm bằng chứng bộ slide final đã hoàn tất.
+Dàn ý slide báo cáo Tuần 15 của nhóm UP (11 trang)
+Tài liệu nguồn: reports/report-T15.md, quality-T15.md, lifecycle-T15.md, evidence/week15-final/
+Script tạo slide: reports/slides/build-t15.py -> UP-slide-T15.pptx và UP-slide-T15.pdf
 
-1. UP: xác nhận kế hoạch và kiểm chứng lịch đã lưu
-   32 Core + 1 Timeline; FastAPI/PostgreSQL; candidate 1.3.0-timeline.
-   Workflow người dùng: preview → confirm → đọc lại tài nguyên.
-
-2. T14 hoàn thiện UC1–5; T15 kiểm chất lượng
-   T14: import/full-partial accept/reject, snapshot, API pattern.
-   T15: evidence functional/security/performance/lifecycle và consumer quickstart.
-   Rescue đầy đủ, provider/MCP vẫn nằm ngoài phần đã triển khai.
-
-3. Domain sở hữu dữ liệu, Timeline chỉ tổng hợp
-   Planner/Fitness/Nutrition expose schedule_blocks; context lock chung.
-   7 ngày địa phương, 500 khối, read-only; thiếu availability được nêu rõ.
-   Dùng ảnh evidence/week15/ui/06d-timeline-three-domains.png.
-
-4. Phạm vi kiểm thử được ghi theo từng lần chạy
-   Confirmation 32; Core 17; Nutrition/Plans/Lifecycle mỗi nhóm 7;
-   Security 5; Migration/Contract mỗi nhóm 1; Timeline 19.
-   Full local ban đầu 95 pass, 0 fail, 1 warning, 66,23s.
-   Sau fix tzdata: 19/19 Timeline local; full-suite Linux CI bản fix đạt 96/96, 1 warning, 23,67s.
-   Dùng kết quả CI bản fix trong verification.json, không cộng các lượt chồng lấp.
-   Coverage chưa đo.
-   Response validator đủ 33 API; checker 0 difference có giới hạn.
-
-5. Retry, stale và owner đã có kiểm chứng
-   Lost response retry không trùng; ETag 412; context revision; transaction rollback.
-   User B không thấy resource/lịch A; token claims và refresh reuse bị chặn.
-   Body limit, redact log, no-store và rate limit; shared limiter/scopes còn thiếu.
-
-6. Một vấn đề hiệu năng cụ thể được xử lý
-   Timeline không cần tải snapshot JSON/note/set/log.
-   SQL projection + LIMIT, 7 SELECT không tăng theo số Event.
-   Nhóm liên thông O(n log n), output O(n); không liệt kê mọi cặp.
-
-7. Kết quả ca ngắn chỉ đủ đánh giá smoke
-   Hai ca 5s, 1 client/worker, 1 repetition, 10 mẫu, pacing 0,5s, nice 10.
-   40 Event + 1 snapshot tổng hợp 128 KiB mỗi user.
-   Trước/sau p50 30,70/27,39ms; p95 140,49/34,90ms; 1,99req/s; 0 lỗi.
-   p95 nearest-rank là mẫu lớn nhất; caching/noise/DB tăng hàng chưa kiểm soát.
-   Không kết luận capacity production hay speedup ổn định.
-
-8. V1 vẫn hoạt động trong kịch bản v2
-   startAt/endAt → timeRange; adapter boundary và consumer test.
-   Storage không đổi; tắt adapter để rollback; /api/v2 hiện 404.
-   Consumer notice, deprecation window và ngày sunset cần duyệt trước phát hành.
-
-9. Consumer khác có thể chạy lại workflow
-   Quickstart REST + Swagger asset local + collection JSON/YAML.
-   Native restart: 5 resource + 1 Timeline cùng hash, fresh login.
-   Docker CI/fresh checkout: dùng link và kết quả thực tế trong verification.json.
-
-10. Candidate đã có evidence; final còn các gate rõ ràng
-   Review PR/ADR/scope, đóng góp commit/review từng người, deployment backup/restore.
-   Chốt slide đã render, merge qua reviewer rồi mới final tag.
-   G02–G05 chỉ mở khi đủ capacity sau Quality; không nhận Rescue đã hoàn tất.
+01. Trang bìa: Dự án UP (80 API, 263/263 pytest, 89% coverage, p95 27,8 ms với 3 client, v1 -> v2)
+02. So sánh mục tiêu MVP Tuần 12 và kết quả cuối kỳ
+03. Kiến trúc backend và 4 cơ chế giữ nhất quán dữ liệu
+04. Kết quả kiểm thử tự động, branch coverage (89%) và phần chưa kiểm thử
+05. Rà soát bảo mật: phân quyền chéo BOLA, kiểm tra đầu vào, log và rủi ro còn lại
+06. Một vấn đề hiệu năng gặp phải (Timeline ORM + N+1/seed) và cách tối ưu
+07. Kết quả đo tải nhiều client đồng thời bằng load_check.py (1 và 3 client)
+08. Quản lý vòng đời API: kịch bản đổi Event từ v1 sang v2 và kế hoạch deprecation
+09. Quy trình release, giám sát (healthz/ready/log JSON), HTTPS proxy và sao lưu recovery.py
+10. API dưới góc nhìn sản phẩm, tài liệu quickstart/DX và các chỉ số theo dõi
+11. Đóng góp cá nhân (74 commit: Cảnh 34, Dũng 31, Hiếu 9), hạn chế còn lại và kinh nghiệm rút ra

@@ -1,6 +1,6 @@
-# Consumer quickstart — UP 1.3.0-timeline
+# Consumer quickstart: UP API v1 (80 operations)
 
-Chạy API native hoặc Compose theo [README](../README.md). `/ready` phải trả 200 trước khi demo. REST là giao diện consumer đang hoạt động; MCP/provider thật chưa triển khai. Swagger `/docs` dùng asset local, có thể dùng khi mất Internet.
+Chạy API native hoặc Docker Compose theo [README](../README.md) và kiểm tra `/ready` trả 200 trước khi thử gọi endpoint. Hợp đồng REST hiện có 80 operation dưới `/api/v1` (migration `0007`), tài liệu tổng kết ở [report-T15.md](../reports/report-T15.md). Phần kết nối AI, hàng chờ và MCP 3 tool được hướng dẫn riêng tại [backend/AI.md](../backend/AI.md). Trang Swagger `/docs` dùng asset cục bộ nên vẫn mở được khi không có Internet.
 
 ## Workflow có thể chạy ngay
 
@@ -53,4 +53,14 @@ Response gồm `blocks`, `conflicts`, `contextRevision`, `coverage`. `conflicts`
 
 Lỗi có media type `application/problem+json`, `type/title/status/detail/instance`; input có thể kèm `errors`. Với GET Timeline không token, ví dụ: `{"type":"https://up.example/problems/401","title":"Chưa xác thực","status":401,"detail":"Cần đăng nhập để sử dụng API.","instance":"/api/v1/timeline"}`. `X-Request-ID` dùng để đối chiếu lỗi, response riêng tư có `Cache-Control: private, no-store`.
 
-Đo giá trị với consumer: thời gian từ đăng nhập đến đọc lại lịch đã xác nhận, retry không tạo trùng, lỗi có thể xử lý, số truy vấn và độ trễ trên workload rõ ràng. Chưa có pilot người dùng hay SLO production; không suy tỷ lệ sử dụng/thành công sản phẩm từ số endpoint.
+## API dưới góc nhìn sản phẩm (giá trị, tình huống dùng và chỉ số theo dõi)
+
+API cung cấp một đầu mối chung cho ba mảng công việc, tập luyện và dinh dưỡng trên cùng chuẩn lỗi RFC 7807, ETag `If-Match` và `Idempotency-Key`. Các đề xuất từ AI luôn dừng ở trạng thái bản nháp để người dùng duyệt trước khi ghi vào lịch thật. Ba tình huống tích hợp chính gồm: ứng dụng web/mobile quản lý lịch và buổi tập hằng ngày, trợ lý AI dùng BYOAI hoặc 3 tool MCP chỉ đọc/tạo đề xuất, và luồng kiểm tra trùng giờ (`GET /api/v1/timeline`) kèm điều chỉnh lịch (`POST /api/v1/rescue-proposals`).
+
+Nhóm theo dõi chất lượng tích hợp qua các chỉ số: thời gian từ lúc đăng ký đến khi xác nhận được kế hoạch đầu tiên, tỷ lệ retry cùng `Idempotency-Key` không tạo dữ liệu trùng (100%), mã lỗi `application/problem+json` rõ ràng dễ xử lý, số câu query cố định và độ trễ p95 trên workload xác định (`load_check.py` hiện đạt p95 27,83 ms với 3 client). Hiện nhóm chưa chạy pilot với người dùng thật hay đo SLO production nên không suy diễn tỷ lệ chấp nhận sản phẩm từ số lượng endpoint.
+
+## Sửa dữ liệu đã ghi và mở kế hoạch cũ
+
+`GET /week-plans?page=1&size=20&status=draft` trả tóm tắt có id để gọi detail. PATCH/DELETE Event, PATCH/DELETE Set và PUT/DELETE MealLog đều yêu cầu If-Match; Set dùng ETag của **buổi tập**. GET lại tài nguyên để xem kết quả và ETag mới. Không tự retry lỗi 412 với phiên bản mới vì có thể ghi đè người khác. MealLog PUT giữ snapshot cho món có itemId, món mới bỏ itemId; gửi đầy đủ mealType/loggedAt/items. Xóa nhật ký liên kết làm bữa dự kiến trở về planned.
+
+Trình duyệt UP dùng POST `/auth/session` và `/auth/logout` với cookie HttpOnly và Origin cùng nguồn. REST trong các ví dụ phía trên tiếp tục dùng JSON `/auth/refresh`; tránh trộn hai cách rotation trên cùng refresh token. [Chi tiết tương thích, migration và luồng UI](../reports/ux-foundation.md).

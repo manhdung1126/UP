@@ -54,7 +54,7 @@ Sau bước 15, Terminal in **email A và mật khẩu demo**:
 3. Bấm **Tập luyện** ở thanh bên.
 4. Trong **Buổi tập của bạn**, tìm `Demo tuần 13 - Fitness`, bấm **Xem buổi tập**.
 5. Chỉ phần chi tiết: **Đã hoàn tất**, **1 hiệp**, **500 kg**, **10 reps × 50 kg**.
-6. Nhấn `⌘ R`, đăng nhập lại, mở lại buổi tập. Dữ liệu vẫn có trong PostgreSQL.
+6. Nhấn `⌘ R`, đợi khôi phục phiên rồi mở lại buổi tập. Dữ liệu vẫn có trong PostgreSQL.
 
 Thông tin đăng nhập của lần demo gần nhất nằm trong `.local-demo/last-demo.json`, chỉ ở máy local và không được đưa lên Git. Khóa database/JWT nằm riêng trong `.local-demo/config.json`.
 
@@ -110,7 +110,7 @@ npm install --prefix .local-demo/tools --ignore-scripts --no-audit --no-fund pla
 node backend/demo/check-ui.cjs
 ```
 
-Kiểm này chỉ mở một Chrome profile tạm: Swagger 33 operation, đăng nhập và đọc đúng buổi tập 500 kg, reload/đăng nhập lại, bố cục 390 px. Đóng Chrome kiểm tra sau khi chạy. Kết quả nằm ở `.local-demo/ui/`.
+Kiểm này chỉ mở một Chrome profile tạm: Swagger 62 operation, đăng nhập và đọc đúng buổi tập 500 kg, reload/khôi phục phiên, bố cục 390 px. Đóng Chrome kiểm tra sau khi chạy. Kết quả nằm ở `.local-demo/ui/`.
 
 ## Khi gặp lỗi
 
@@ -126,3 +126,19 @@ Nguồn binary PostgreSQL: [embedded-postgres](https://github.com/leinelissen/em
 `05-tests.command` chạy ba ca xác nhận/replay, partial accept/reject và ownership trên `up_core_test`. Bản YAML của hai collection nằm trong `reports/UP Course Core WeekPlan/` và `reports/UP - Demo API thật Tuần 13/`; JSON vẫn được giữ để các lệnh Newman ở trên chạy được. Đừng điền token/mật khẩu thật vào các file sẽ commit.
 
 Xem [quickstart và Timeline](../../api/quickstart.md), [kiểm chứng Quality](../../reports/quality-T15.md) và [lifecycle](../../reports/lifecycle-T15.md). UI Công việc & lịch có bộ chọn ngày cho lịch tổng hợp; lịch giữ nguyên dữ liệu khi chỉ xem.
+
+## Routine, bữa mẫu và Rescue
+
+Bản hiện tại có 62 API, migration head 0005. Tạo routine tại Tập luyện; khai báo bản ngắn, bài thiết yếu và số hiệp tối thiểu nếu muốn dùng rút ngắn. Tại Dinh dưỡng, tạo thực phẩm riêng/bữa mẫu, rồi lên lịch. Điền bữa từ mẫu chỉ tạo form; phải xác nhận khẩu phần thực tế rồi lưu nhật ký.
+
+Ở Công việc & lịch, chọn tối đa ba hoạt động tương lai trong hôm nay/ngày mai, nhập giờ rảnh và tick từng thay đổi cho phép. Tìm phương án chỉ tạo preview. Kiểm giờ, số hiệp, khẩu phần, kcal và giá ước tính rồi mới áp dụng. Lỗi 409 do ngữ cảnh/hạn dùng cần tạo preview mới. Nếu không tìm thấy phương án, sửa lịch hoặc giới hạn của chính bạn; thuật toán không tự nới điều kiện.
+
+Kiểm browser và persistence tuần tự, dùng Playwright ngoài checkout:
+
+```sh
+UP_PLAYWRIGHT_PATH="$PWD/.local-demo/tools/node_modules/playwright" node backend/browser-connected.cjs
+.venv-up/bin/python backend/demo/local.py restart
+.venv-up/bin/python backend/check_connected_restart.py
+```
+
+`.local-demo/connected-ui-saved.json` có thông tin tài khoản kiểm tra, mode 600; không đưa file này vào evidence/Git. Xem [báo cáo Connected/Rescue](../../reports/connected-rescue.md).

@@ -83,6 +83,7 @@ def main():
                 str(port),
                 "--workers",
                 "1",
+                "--no-access-log",
             ],
             cwd=ROOT,
             env=env,

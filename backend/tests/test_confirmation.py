@@ -59,6 +59,63 @@ def count(db, model):
     return db.scalar(select(func.count()).select_from(model))
 
 
+def test_replace_week_requires_confirmation_and_runs_once(client, auth, db):
+    original = draft(client, auth)
+    assert accept(client, auth, original).status_code == 200
+    url = "/api/v1/timeline?fromDate=2026-12-07&toDate=2026-12-14"
+    old = client.get(url, headers=auth).json()
+    assert len(old["blocks"]) == 3 and all(b["replaceable"] for b in old["blocks"])
+    goals = {**REQUEST["goals"], "replaceWeekRevision": old["contextRevision"]}
+    plan = draft(client, auth, goals=goals)
+    assert accept(client, auth, plan).status_code == 409
+    assert client.get(url, headers=auth).json() == old
+    partial = {
+        "acceptAll": False,
+        "itemIds": [plan.json()["items"][0]["id"]],
+        "replaceWeek": True,
+    }
+    saved = accept(client, auth, plan, partial)
+    assert saved.status_code == 200, saved.text
+    assert accept(client, auth, plan, partial).json() == saved.json()
+    first = client.get(url, headers=auth).json()["blocks"]
+    assert len(first) == 1 and first[0] not in old["blocks"]
+    assert (
+        accept(client, auth, plan, key="rest", etag=saved.headers["etag"]).status_code
+        == 200
+    )
+    after = client.get(url, headers=auth).json()["blocks"]
+    assert len(after) == 3 and first[0] in after
+    assert all(t.deleted_at is None for t in db.scalars(select(Task)))
+    stale = client.post(
+        "/api/v1/week-plans", headers=auth, json={**REQUEST, "goals": goals}
+    )
+    assert stale.status_code == 409
+
+
+def test_replace_week_rolls_back_on_validation_failure(client, auth, monkeypatch):
+    from app import plans
+
+    old = draft(client, auth)
+    assert accept(client, auth, old).status_code == 200
+    url = "/api/v1/timeline?fromDate=2026-12-07&toDate=2026-12-14"
+    before = client.get(url, headers=auth).json()
+    plan = draft(
+        client,
+        auth,
+        goals={**REQUEST["goals"], "replaceWeekRevision": before["contextRevision"]},
+    )
+
+    def reject(*args, **kwargs):
+        raise plans.Problem(422, "Rejected")
+
+    monkeypatch.setattr(plans, "validate_items", reject)
+    assert (
+        accept(client, auth, plan, {"acceptAll": True, "replaceWeek": True}).status_code
+        == 422
+    )
+    assert client.get(url, headers=auth).json() == before
+
+
 def test_accept_creates_only_planned_resources_and_exact_replay(client, auth, db):
     plan = draft(client, auth)
     response = accept(client, auth, plan)
@@ -193,6 +250,7 @@ def test_headers_stale_revision_key_mismatch_and_owner(client, auth, db):
         == 428
     )
     assert accept(client, auth, plan, etag='"999"').status_code == 412
+    assert accept(client, auth, plan, etag='W/"1"').status_code == 412
     assert accept(client, auth, plan, key=" ").status_code == 400
     assert accept(client, auth, plan, key="a" * 201).status_code == 400
     assert (

@@ -1,5 +1,7 @@
 # Backlog và hiện trạng UP
 
+**Tiếp nối UX 13/12/2026:** sửa/xóa dữ liệu, danh sách WeekPlan, phiên trình duyệt và điều hướng Today được triển khai trên `dung/ux-foundation`; 42 operation candidate. [Phạm vi và kiểm chứng](../reports/ux-foundation.md). Đây là bước nền tảng, không đánh dấu G02–G05/Rescue hoàn tất; số operation trong bảng scope v0.4 bên dưới là baseline thiết kế lịch sử.
+
 **Cập nhật tiếp nối 13/12/2026:** phát triển từ `origin/main` `532103b` (đã có PR #13 monochrome), giữ nhánh UI trước đó. G01 được triển khai và kiểm API/UI; tổng 33 operation, 95 pytest local ban đầu; sau fix timezone có 96 ca được collect (77 baseline + 19 Timeline), 19/19 Timeline chọn lọc đạt và CI Linux bản fix đạt 96/96, contract 0 difference. [Báo cáo T15](../reports/report-T15.md) và [Quality](../reports/quality-T15.md) phân biệt kết quả mới với evidence 06/12 bên dưới. Handoff local 09/12 được commit nguyên bản; JSON Postman giữ tương thích cùng YAML. Chưa có Golden Rescue runtime hoặc final release.
 
 Nguồn: mục 8, 10 và 11 của [plan.md](../plan.md). Cập nhật ngày **06/12/2026**, đối chiếu code trên nhánh `codex/week13-slides`, HEAD `bab7b26` và thay đổi local. Trạng thái triển khai không thay cho phê duyệt ADR hoặc minh chứng đóng góp của từng thành viên.

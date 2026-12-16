@@ -1,0 +1,201 @@
+/rescue-proposals:
+  post:
+    tags:
+    - rescue
+    summary: Create Rescue
+    operationId: createRescueProposal
+    requestBody:
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/rescue.yaml#/RescueInput
+      required: true
+    responses:
+      '201':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/rescue.yaml#/RescueOut
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+          Location:
+            description: URI của tài nguyên đã tạo.
+            schema:
+              type: string
+      '200':
+        description: OK
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/rescue.yaml#/RescueOut
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '429':
+        $ref: ../components.yaml#/responses/TooManyRequests
+    security:
+    - bearerAuth: []
+    description: Tối đa 3 hoạt động × 3 biến thể × 2 lượt = 54 lượt xếp. Snapshot
+      nhất quán, nhả context lock trước tìm kiếm; option lưu bất biến. Apply kiểm
+      owner/version/revision/expiry/time, atomic nhiều domain và exact replay. Không
+      tạo actual hoặc tự nới ràng buộc.
+/rescue-proposals/{id}:
+  get:
+    tags:
+    - rescue
+    summary: Get Rescue
+    operationId: getRescueProposal
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        title: Id
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/rescue.yaml#/ProposalOut
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+    security:
+    - bearerAuth: []
+    description: Tối đa 3 hoạt động × 3 biến thể × 2 lượt = 54 lượt xếp. Snapshot
+      nhất quán, nhả context lock trước tìm kiếm; option lưu bất biến. Apply kiểm
+      owner/version/revision/expiry/time, atomic nhiều domain và exact replay. Không
+      tạo actual hoặc tự nới ràng buộc.
+/rescue-proposals/{id}:apply:
+  post:
+    tags:
+    - rescue
+    summary: Apply Rescue
+    operationId: applyRescueProposal
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        title: Id
+    - name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/rescue.yaml#/ApplyInput
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/rescue.yaml#/ApplyOut
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
+      '400':
+        $ref: ../components.yaml#/responses/BadRequest
+    security:
+    - bearerAuth: []
+    description: Tối đa 3 hoạt động × 3 biến thể × 2 lượt = 54 lượt xếp. Snapshot
+      nhất quán, nhả context lock trước tìm kiếm; option lưu bất biến. Apply kiểm
+      owner/version/revision/expiry/time, atomic nhiều domain và exact replay. Không
+      tạo actual hoặc tự nới ràng buộc.
+/rescue-proposals/{id}:reject:
+  post:
+    tags:
+    - rescue
+    summary: Reject Rescue
+    operationId: rejectRescueProposal
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        title: Id
+    - name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/rescue.yaml#/ProposalOut
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
+    security:
+    - bearerAuth: []
+    description: Tối đa 3 hoạt động × 3 biến thể × 2 lượt = 54 lượt xếp. Snapshot
+      nhất quán, nhả context lock trước tìm kiếm; option lưu bất biến. Apply kiểm
+      owner/version/revision/expiry/time, atomic nhiều domain và exact replay. Không
+      tạo actual hoặc tự nới ràng buộc.

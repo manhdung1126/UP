@@ -45,3 +45,12 @@ The current library has 32 exercises and 10 interactive moving models: 2/24 orig
 - Source equipment for Shoulder Shrug (570) says bodyweight; the reviewed footage visibly contains a barbell. Runtime equipment corrected to barbell in import_wger.py. Other absent source metadata remains explicitly unknown. Still-frame review confirms exercise/equipment presentation; this is not a biomechanics or coaching certification.
 - No runtime API key, subscription, media hotlink or external request is needed. Video is loaded only when opened; native controls are used, autoplay disabled, and closing removes the media source. The app stores no personal records beyond its existing in-memory demonstration session.
 - Wikimedia Commons Bench Press was checked (FitnessScape, CC BY 3.0), but its file download returned HTTP 403 in this environment. No Commons video is included; wger supplies the Bench Press demonstration. No Hevy or GymVisual asset was copied.
+
+## Backend nutrition reference — 2026-12-14
+
+The FastAPI backend now also seeds 24 selected Public Health England CoFID 2021
+foods, with retained source names/codes and Vietnamese display names. Values use
+100 g in the preparation state stated by the source; allergen coverage remains
+unknown. Source, checksum, Open Government Licence attribution and reproduction
+instructions are in [backend/data/README.md](../backend/data/README.md). This does
+not alter the historical exercise/media sources above or rewrite saved meals.

@@ -1,15 +1,44 @@
-# Báo cáo tiến độ Tuần 15 — UP
+# Báo cáo cuối kỳ và tiến độ Tuần 15: Dự án UP
 
-Ngày 13/12/2026 · Candidate `1.3.0-timeline` · Nhánh `dung/week14-15-quality` · [Repository](https://github.com/manhdung1126/UP). Đối chiếu [yêu cầu tuần 15](requirements/SOA-report-T15.pdf). Đây là báo cáo kỹ thuật để review; chưa phải final release được nhóm/giảng viên duyệt.
+- Nhóm: Bùi Đình Cảnh, Dũng, Hiếu | Ngày: 16/12/2026
+- Repo: <https://github.com/manhdung1126/UP> (nhánh `hieu/integrate-camera-ai`, 80 REST API, migration `0007`)
+- Tài liệu kèm theo: [quality-T15.md](quality-T15.md), [lifecycle-T15.md](lifecycle-T15.md), [api/quickstart.md](../api/quickstart.md), [UP-slide-T15.pdf](slides/UP-slide-T15.pdf), [evidence/week15-final/](evidence/week15-final/)
 
-**Đã làm.** Tiếp nối 32 API Core và giao diện monochrome đã merge qua PR #13, thêm G01 Timeline: tổng hợp Event, planned/in-progress workout và PlannedMeal qua interface từng domain, cùng context lock/revision. API và UI phát hiện nhóm trùng giờ; giới hạn 7 ngày địa phương/500 khối, hỗ trợ DST, ghi rõ availability và giờ kết thúc còn thiếu. GET không tạo actual hoặc sửa lịch. Contract/runtime hiện 33 operation; thay đổi additive, không cần migration mới. Báo cáo DOCX T14, launcher test và hai collection YAML local được lưu vào Git; JSON vẫn dùng được với Newman.
+## 1. So sánh MVP (Tuần 12) và kết quả cuối (Tuần 15)
 
-**Kiểm chứng chất lượng.** 95 test PostgreSQL đạt, 0 failed, 1 warning trong 66,23 giây; gồm 18 ca Timeline ban đầu. CI Linux đầu tìm thêm lỗi alias timezone trong image slim; đã pin tzdata và thêm regression fallback. Bản fix đạt **96/96 test trên Linux CI**, 1 warning, 23,67s; chọn lọc Timeline local đạt 19/19, tách biệt với full-suite 95 ca trước đó. Docker restart và 17 nhóm browser từ checkout mới đều đạt; xem link/source trong manifest. Contract checker không có khác biệt trong phạm vi được kiểm; response của đủ 33 API có validation. Browser đạt 17 nhóm kiểm desktop/mobile 390 px, kể cả trùng giờ, response về muộn, retry/stale và tiêu đề dài. Newman đạt 12 request/22 assertion. Restart native cả DB/API giữ cùng hash ở 5 resource URI và 1 Timeline tính lại. [Test report và evidence](quality-T15.md) tách kết quả mới khỏi bằng chứng lịch sử; chưa đo coverage.
+| Hạng mục | Mục tiêu MVP (Tuần 12) | Kết quả hiện tại (16/12/2026) |
+| --- | --- | --- |
+| Hợp đồng OpenAPI | 27-32 API, RFC 7807, JWT, ETag, Spectral | 80 API (`/api/v1`), khớp 100% runtime (`0` khác biệt), Spectral `0` lỗi |
+| 5 use case chính | Auth, Planner, Fitness, Nutrition, WeekPlan (mock, BYOAI) | Đủ 5 luồng trên PostgreSQL 17.7, ACID Unit of Work, `If-Match`, `Idempotency-Key` |
+| Lịch và tối ưu | Ngoài MVP | `GET /api/v1/timeline` gộp 3 domain, nhóm trùng giờ $O(n \log n)$, DST, giới hạn 7 ngày / 500 khối |
+| Tái sử dụng và AI | Dự kiến mở rộng sau | Routine, MealTemplate, 24 món CoFID, `RescueProposal`, hàng chờ AI (`0006`), MCP 3 tool |
+| Giao diện | Web cơ bản gọi API thật | Web desktop/mobile (390 px), lịch Today, Camera AI (MediaPipe 24 bài tập) |
+| Chất lượng và ops | Test, bảo mật, đo tải, vòng đời | 263 pytest (89% coverage), 17 test FE, `load_check.py`, `v1 -> v2`, log JSON, `recovery.py` |
 
-**Hiệu năng và bảo mật.** Bỏ tải snapshot JSON không dùng khi đọc Timeline, giữ 7 SELECT ở dataset 0/30 Event và LIMIT theo ngân sách còn lại. Hai ca ngắn 5 giây/10 mẫu với một client/worker: p50 trước/sau 30,70/27,39 ms; p95 140,49/34,90 ms; không lỗi HTTP. Có pacing 0,5 giây và fixture snapshot lớn tổng hợp, chưa suy kết luận tải production hoặc speedup ổn định. Owner A/B, token/revocation, input/body limits, redaction, rate limit và PostgreSQL concurrency/rollback được kiểm bằng automated tests. Audit dependency và CI có kết quả/link riêng trong manifest.
+## 2. Kiểm thử, bảo mật và hiệu năng
 
-**Lifecycle và API consumer.** Đã bổ sung quickstart REST auth→UC5→Timeline và hướng dẫn lỗi/retry. Kịch bản Event v1 `startAt/endAt` sang v2 `timeRange` có adapter và consumer test trên API thật; chưa phát hành `/api/v2`. Tài liệu nêu migration/deprecation notice cần duyệt, rollback code giữ schema 0002, health/readiness, monitoring và cách xử lý sự cố.
+- **Kiểm thử tự động ([pytest-coverage.txt](evidence/week15-final/pytest-coverage.txt)):** 263/263 pytest đạt (89,95s, DB `_test` riêng); branch coverage trên `backend/app` đạt **89%** (ngưỡng 80%). Ngoài ra: `check_contract.py` 80/80 ([contract.txt](evidence/week15-final/contract.txt)), Spectral 0 lỗi ([spectral.txt](evidence/week15-final/spectral.txt)), frontend `node --test` 17/17 ([frontend-tests.txt](evidence/week15-final/frontend-tests.txt)). Phần phủ thấp: `asgi.py` (0%, entrypoint 4 dòng), `request_schedule.py` (44%), `main.py` (71%) và luồng gọi AI trả phí thật (CI dùng mock).
+- **Bảo mật ([security-lifecycle.txt](evidence/week15-final/security-lifecycle.txt)):** Kiểm tra JWT (`iss`/`aud`/`exp`), refresh hash và thu hồi theo family, phân quyền BOLA (user B truy cập dữ liệu/Timeline của A trả `404`), giới hạn body 256 KiB, fail-closed với dữ liệu dị ứng chưa kiểm chứng, log JSON ẩn token/mật khẩu/prompt, rate limit 30 req/phút (`429`), không CORS wildcard. Bộ test bảo mật + vòng đời đạt 18/18 trong 3,21s.
+- **Hiệu năng ([load-check.json](evidence/week15-final/load-check.json)):** Đã tối ưu `GET /api/v1/timeline` từ tải nguyên ORM (chứa cột JSON lớn) sang SQL projection metadata + `LIMIT`, giữ cố định 7 `SELECT` (không N+1), p95 thử nghiệm giảm từ 140,49 ms xuống 34,90 ms ([diff](evidence/week15/timeline-projection.diff)); đồng thời sửa N+1 meal list và gom batch `seed()` còn 4 `SELECT`. Kết quả `load_check.py` (Docker Linux, 1 worker, 5s/ca, 4 API hỗn hợp):
+  - 1 client (84 mẫu): p50 **8,11 ms**, p95 **15,98 ms**, **16,44 req/s**, lỗi **0%**.
+  - 3 client đồng thời (228 mẫu): p50 **13,88 ms**, p95 **27,83 ms**, **44,65 req/s**, lỗi **0%**.
 
-**Chưa xong/vấn đề.** G02–G05 (routine/template, Hybrid, RescueProposal, Decision Preview), MCP/provider vẫn mở. Chưa có pilot, SLO, kiểm tải nhiều user hay backup/restore tại máy đích. Rate limit còn trong một process. Warning TestClient/httpx còn được ghi nhận. Nội dung 10 slide T15 đã chuẩn bị; xuất PPTX/PDF đang thiếu runtime `@oai/artifact-tool`. Final tag, duyệt ADR/scope và đóng góp cá nhân cần người thật xác nhận; không tự ghi hoàn thành các gate này.
+## 3. Vòng đời API và góc nhìn sản phẩm
 
-**Việc kế tiếp và trách nhiệm theo plan.** Cảnh rà Auth/Planner, security/lifecycle và cấu hình bàn giao; Dũng rà Fitness/UI, SQL projection/performance và demo; Hiếu rà Nutrition/WeekPlan, DX và phần dữ liệu. Cả nhóm review PR, chốt slide, kiểm deployment/backup rồi mới merge/tag. Đây là phân công, không suy thành đóng góp đã thực hiện. Mã nguồn mới giữ Git author đang cấu hình; lịch sử PR/commit thực tế là bằng chứng khi tổng kết cá nhân. Giữ ngân sách Quality trước khi mở tiếp G02–G05.
+- **Versioning và `v1 -> v2` ([lifecycle-T15.md](lifecycle-T15.md)):** Định phiên bản trên URI (`/api/v1`), chỉ mở rộng cộng thêm trong v1. Kịch bản breaking change đổi Event `startAt`/`endAt` sang `timeRange` đã có adapter ([compatibility.py](../backend/app/compatibility.py)) và test trên API thật: không đổi bảng DB, giữ nguyên ETag v1, tắt adapter để rollback. Đi kèm kế hoạch thông báo, chạy song song (header `Deprecation`/`Sunset`), giám sát `/healthz`, `/ready`, log JSON và sao lưu/diễn tập đủ 23 bảng bằng `recovery.py`.
+- **API as a Product ([api/quickstart.md](../api/quickstart.md)):** Cung cấp hợp đồng chung cho 3 mảng công việc, tập luyện, dinh dưỡng với bước duyệt bản nháp AI trước khi ghi lịch. Có Swagger `/docs` offline, hướng dẫn auth/curl/mã lỗi RFC 7807 và script `check_deployment.py` chạy thử trọn luồng. Chỉ số theo dõi: thời gian tích hợp đầu tiên, 100% retry không tạo trùng, 5xx < 0,1%, p95 đọc lịch < 200 ms. Hướng mở rộng: Redis rate limit, OAuth2/scoped key, đồng bộ ICS/Google Calendar và mô hình freemium (`demo_membership`).
+
+## 4. Hạn chế còn lại và bài học
+
+- **Hạn chế:** Rate limit còn nằm trong RAM 1 worker (cần Redis trước khi chạy nhiều instance); `load_check.py` mới đo ở mức 1 và 3 client phát triển; chưa pilot người dùng thật và CI dùng mock AI; dữ liệu dinh dưỡng seed/CoFID là dữ liệu tham khảo.
+- **Bài học:** Gắn Spectral và `check_contract.py` vào CI bắt lỗi schema ngay trước khi merge; cần test sớm trên Docker Linux (tránh lỗi thiếu `tzdata` như `Asia/Saigon`); khóa `PlanningContext`, nhả lock khi gọi AI và tách lịch dự kiến khỏi nhật ký thực tế giúp tránh lỗi đồng thời khi retry.
+
+## 5. Đóng góp cá nhân và việc chốt cuối
+
+| Thành viên | Tài khoản Git | Commits | Phần việc phụ trách |
+| --- | --- | ---: | --- |
+| Bùi Đình Cảnh | `fernandes`, `Bùi Đình Cảnh` | 34 | Auth/JWT, Planner, OpenAPI/Spectral CI, bảo mật, `v1 -> v2`, `recovery.py`, `load_check.py` |
+| Dũng | `manhdung1126`, `Gnudxxx` | 31 | Fitness API, ERD, tối ưu SQL Timeline, frontend/Swagger, Rescue, Camera AI, E2E và demo |
+| Hiếu | `Benn326` | 9 | Nutrition, WeekPlans/BYOAI, AI provider/MCP, hàng chờ AI (`0006`), nhập lịch bận, `demo_membership` (`0007`) |
+
+Việc còn lại trước giờ nộp: cả nhóm xác nhận lại bảng đóng góp và slide, commit cập nhật, merge PR vào `main` (CI xanh) và gắn tag release `v1.8.0-final`.

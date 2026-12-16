@@ -1,0 +1,44 @@
+........................................................................ [ 27%]
+........................................................................ [ 54%]
+........................................................................ [ 82%]
+...............................................                          [100%]
+=============================== warnings summary ===============================
+../usr/local/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /usr/local/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+263 passed, 1 warning in 89.95s (0:01:29)
+Wrote JSON report to /tmp/cov-out/coverage.json
+Wrote XML report to /tmp/cov-out/coverage.xml
+Name                              Stmts   Miss Branch BrPart  Cover   Missing
+-----------------------------------------------------------------------------
+backend/app/ai.py                   341     19     98     17    91%   171, 202, 228-230, 271, 283, 355, 454->464, 459, 462, 483, 501, 521, 526, 555, 581, 614, 623, 674
+backend/app/ai_fallback.py           29      0     16      1    98%   23->19
+backend/app/ai_queue.py             117      5     20      3    94%   56, 61, 188, 237-238
+backend/app/ai_store.py              72      6     14      4    88%   5-6, 25, 27, 48, 52
+backend/app/asgi.py                   4      4      0      0     0%   1-5
+backend/app/catalog.py               36      6     16      6    77%   33, 39, 45, 52, 55, 72
+backend/app/chatgpt.py              280     42    106     30    80%   67, 72, 111, 114, 127, 131, 158, 172, 215, 235, 238, 254, 261, 272, 284, 310-316, 325, 344-347, 360, 380, 383, 389-391, 395, 414->427, 428->430, 449-452, 457, 492, 495, 512, 514, 523, 526, 545
+backend/app/common.py               103      4     26      5    93%   76, 112, 142, 151->139, 160
+backend/app/demo_membership.py       60      0      8      1    99%   73->79
+backend/app/fitness.py              357     24     96     23    89%   127, 166, 210, 234, 253, 339, 342, 344, 377, 398, 413, 492, 501, 504, 508-510, 513, 517, 520, 622, 664, 768->777, 778, 785
+backend/app/identity.py             177      6     32      4    95%   40, 151, 274-275, 316, 336
+backend/app/llm_provider.py         157     15     68     11    87%   59-63, 65->67, 113, 182, 214, 274-275, 293, 300, 303, 310-311, 314, 317
+backend/app/main.py                 201     44     48      5    71%   60, 62, 146, 188, 257, 261, 265, 271, 275, 279, 285, 291, 297, 305, 311, 314->320, 321->328, 336, 346-422
+backend/app/nutrition.py            388     18     86     15    93%   167, 426, 454, 537, 583, 592, 657, 718, 733, 746-766, 794->803, 831, 874, 881, 883->886
+backend/app/observability.py         43     10     12      0    75%   22-33
+backend/app/planner.py              244     13     52     12    92%   97, 108, 172, 177, 256, 259, 261, 263, 385, 388-389, 393, 467
+backend/app/plans.py                539     18    164     21    94%   71, 152, 356, 404, 456, 480->500, 550->462, 600, 614, 865->870, 942, 949, 969, 1074, 1085, 1092, 1103, 1226, 1231, 1243, 1246
+backend/app/repair.py               126      3     68      3    97%   40, 108, 219
+backend/app/request_schedule.py     123     65     56      5    44%   42->exit, 57, 62-120, 123-157, 193, 209-211, 239
+backend/app/rescue.py               320     19    104     22    90%   44, 66, 70, 73, 167, 205, 210, 219, 228, 232->226, 278, 319, 323, 329, 349->343, 503, 504->495, 509, 513, 515, 518, 642
+backend/app/reusable.py             254      2     14      2    99%   176, 510
+backend/app/rsa_jwt.py               40      4      8      4    83%   21, 42, 44, 47
+backend/app/seed.py                  46      4     18      1    92%   110-113
+backend/app/week_schedule.py         69      1     20      3    96%   113->115, 137->128, 153
+backend/app/weekly_defaults.py       17      1      2      1    89%   44
+-----------------------------------------------------------------------------
+TOTAL                              4524    333   1190    199    89%
+
+7 files skipped due to complete coverage.

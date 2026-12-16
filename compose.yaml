@@ -3,7 +3,7 @@ services:
   db:
     image: postgres:17.7-alpine
     environment:
-      POSTGRES_DB: up
+      POSTGRES_DB: ${UP_DB_NAME:-up}
       POSTGRES_USER: up
       POSTGRES_PASSWORD: ${UP_DB_PASSWORD:?Set UP_DB_PASSWORD in .env}
     ports:
@@ -11,7 +11,7 @@ services:
     volumes:
       - up_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U up -d up"]
+      test: ["CMD-SHELL", "pg_isready -U up -d ${UP_DB_NAME:-up}"]
       interval: 2s
       timeout: 3s
       retries: 30
@@ -20,10 +20,22 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     environment:
-      UP_DATABASE_URL: postgresql+psycopg://up:${UP_DB_PASSWORD}@db:5432/up
+      UP_DATABASE_URL: postgresql+psycopg://up:${UP_DB_PASSWORD}@db:5432/${UP_DB_NAME:-up}
       UP_JWT_SECRET: ${UP_JWT_SECRET:?Set UP_JWT_SECRET in .env}
+      FORWARDED_ALLOW_IPS: ${UP_TRUSTED_PROXY_IPS:-127.0.0.1}
+      UP_DEMO_ADMIN_EMAILS: ${UP_DEMO_ADMIN_EMAILS:-}
+      UP_LLM_API_KEY: ${UP_LLM_API_KEY:-}
+      UP_LLM_BASE_URL: ${UP_LLM_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+      UP_LLM_MODEL: ${UP_LLM_MODEL:-}
+      UP_LLM_TIMEOUT_SECONDS: ${UP_LLM_TIMEOUT_SECONDS:-15}
+      UP_GROQ_API_KEY: ${UP_GROQ_API_KEY:-}
+      UP_GROQ_MODEL: ${UP_GROQ_MODEL:-openai/gpt-oss-20b}
+      UP_GROQ_TIMEOUT_SECONDS: ${UP_GROQ_TIMEOUT_SECONDS:-25}
+      UP_OPENROUTER_API_KEY: ${UP_OPENROUTER_API_KEY:-}
+      UP_OPENROUTER_MODEL: ${UP_OPENROUTER_MODEL:-openrouter/free}
+      UP_OPENROUTER_TIMEOUT_SECONDS: ${UP_OPENROUTER_TIMEOUT_SECONDS:-30}
     ports:
-      - "127.0.0.1:${UP_API_PORT:-8000}:8000"
+      - "${UP_API_HOST:-127.0.0.1}:${UP_API_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy

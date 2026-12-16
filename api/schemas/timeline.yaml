@@ -38,6 +38,15 @@ TimelineBlock:
     endEstimated:
       title: Endestimated
       type: boolean
+    category:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Category
+    replaceable:
+      type: boolean
+      default: false
+      description: "Có thể thay khi xem đủ tuần từ thứ Hai theo múi giờ tài khoản."
   required:
   - blockId
   - kind

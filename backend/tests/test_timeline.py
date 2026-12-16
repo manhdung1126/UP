@@ -82,7 +82,11 @@ def test_composes_domains_owner_boundaries_ongoing_and_no_actuals(client, auth, 
     # Window is [13 Dec 17Z,14 Dec 17Z) in the default user timezone.
     shared = {"user_id": user_id}
     a = Event(
-        **shared, title="Study", start_at=START, end_at=START + timedelta(hours=1)
+        **shared,
+        title="Study",
+        start_at=START,
+        end_at=START + timedelta(hours=1),
+        category="study",
     )
     b = WorkoutSession(
         **shared,
@@ -161,6 +165,7 @@ def test_composes_domains_owner_boundaries_ongoing_and_no_actuals(client, auth, 
     assert db.scalar(select(func.count()).select_from(WorkoutSet)) == 0
     assert db.scalar(select(func.count()).select_from(MealLog)) == 0
     for item in body["blocks"]:
+        assert item["category"] == ("study" if item["title"] == "Study" else None)
         assert item["resourceUri"].startswith("/api/v1/")
         assert not {"note", "snapshot", "plannedContent", "userId"}.intersection(item)
     # A second user's real schedule cannot leak into this response.

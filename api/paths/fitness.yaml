@@ -287,6 +287,27 @@
         $ref: ../components.yaml#/responses/PreconditionRequired
       "409":
         $ref: ../components.yaml#/responses/Conflict
+  delete:
+    tags:
+      - workout-sessions
+    operationId: deleteWorkoutSession
+    summary: Xóa buổi tập
+    description: Xóa buổi tập và các hiệp thuộc buổi đó với If-Match. Khác chủ hoặc không tồn tại trả 404; ETag cũ trả 412.
+    parameters:
+      - $ref: ../components.yaml#/parameters/IfMatch
+    responses:
+      '204':
+        description: Đã xóa buổi tập.
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
 /workout-sessions/{id}/sets:
   parameters:
     - name: id
@@ -347,4 +368,84 @@
       '428':
         $ref: ../components.yaml#/responses/PreconditionRequired
       "409":
+        $ref: ../components.yaml#/responses/Conflict
+
+/workout-sessions/{id}/sets/{setId}:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    description: UUID của id.
+    schema:
+      type: string
+      format: uuid
+  - name: setId
+    in: path
+    required: true
+    description: UUID của setId.
+    schema:
+      type: string
+      format: uuid
+  patch:
+    tags:
+    - workout-sessions
+    operationId: updateWorkoutSet
+    summary: Sửa hiệp đã ghi
+    description: Sửa hiệp của buổi đang tập hoặc đã hoàn tất. If-Match và ETag là
+      phiên bản buổi tập. Tính lại volume, giữ số hiệp, trạng thái và lịch sử sửa.
+    parameters:
+    - $ref: ../components.yaml#/parameters/IfMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/corrections.yaml#/SetPatch
+    responses:
+      '200':
+        description: Đã lưu thay đổi.
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/fitness.yaml#/WorkoutSet
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+  delete:
+    tags:
+    - workout-sessions
+    operationId: deleteWorkoutSet
+    summary: Xóa hiệp đã ghi
+    description: Xóa mềm hiệp. If-Match và ETag là phiên bản buổi tập. Tính lại volume;
+      số hiệp mới không dùng lại số đã xóa.
+    parameters:
+    - $ref: ../components.yaml#/parameters/IfMatch
+    responses:
+      '204':
+        description: Đã xóa mềm.
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
+      '409':
         $ref: ../components.yaml#/responses/Conflict

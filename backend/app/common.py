@@ -1,11 +1,12 @@
-from datetime import UTC
+from datetime import UTC, datetime, time, timedelta
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .models import PlanningContext, now
@@ -112,6 +113,13 @@ def aware(value):
     return value.astimezone(UTC)
 
 
+def local_day_bounds(timezone_name, local_date, days=1):
+    zone = ZoneInfo(timezone_name)
+    start = aware(datetime.combine(local_date, time.min, zone))
+    end = aware(datetime.combine(local_date + timedelta(days=days), time.min, zone))
+    return start, end
+
+
 class RequestBodyLimit:
     """Bound body bytes before JSON parsing, including streamed requests."""
 
@@ -123,14 +131,21 @@ class RequestBodyLimit:
         if scope["type"] != "http" or scope["method"] not in {"POST", "PUT", "PATCH"}:
             return await self.app(scope, receive, send)
         body = bytearray()
+        maximum = (
+            1024 * 1024
+            if scope["path"] == "/api/v1/ai/schedule-image"
+            else self.maximum
+        )
         while True:
             message = await receive()
             if message["type"] == "http.disconnect":
                 return
             body.extend(message.get("body", b""))
-            if len(body) > self.maximum:
+            if len(body) > maximum:
                 response = problem_response(
-                    413, "Nội dung yêu cầu tối đa 256 KiB.", scope["path"]
+                    413,
+                    f"Nội dung yêu cầu tối đa {maximum // 1024} KiB.",
+                    scope["path"],
                 )
                 return await response(scope, receive, send)
             if not message.get("more_body", False):
@@ -151,3 +166,18 @@ def page_query(page: int = 1, size: int = 20):
     if page < 1 or size < 1 or size > 100:
         raise Problem(422, "page >= 1 và size từ 1 đến 100.")
     return page, size
+
+
+def page_slice(db, query, page, size, order_by):
+    page, size = page_query(page, size)
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+    order = order_by if isinstance(order_by, (tuple, list)) else (order_by,)
+    sliced = query.order_by(*order).offset((page - 1) * size).limit(size)
+    return sliced, page, size, total
+
+
+def paginate(db, query, page, size, order_by, transform=None):
+    sliced, page, size, total = page_slice(db, query, page, size, order_by)
+    rows = db.scalars(sliced).all()
+    items = [transform(r) for r in rows] if transform else rows
+    return {"items": items, "page": page, "size": size, "total": total}

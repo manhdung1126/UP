@@ -1,0 +1,786 @@
+ScheduleImageInput:
+  type: object
+  additionalProperties: false
+  required: [jpeg, shareImage]
+  properties:
+    jpeg: {type: string, format: byte, minLength: 8, maxLength: 1000000}
+    shareImage: {type: boolean, description: Must be true to send this image to Gemini.}
+ScheduleImageOut:
+  type: object
+  additionalProperties: false
+  required: [slots, partial]
+  properties:
+    slots:
+      type: array
+      minItems: 1
+      maxItems: 80
+      items:
+        $ref: './plans.yaml#/BusySlot'
+    partial: {type: boolean}
+AIPlanInput:
+  properties:
+    plan:
+      $ref: '#/PlanCreate'
+    requestText:
+      type: string
+      maxLength: 1000
+      minLength: 1
+      title: Requesttext
+    model:
+      type: string
+      maxLength: 100
+      minLength: 1
+      title: Model
+    shareContext:
+      type: boolean
+      title: Sharecontext
+    provider:
+      type: string
+      enum:
+      - chatgpt
+      - api-key
+      - automatic
+      title: Provider
+      default: chatgpt
+  additionalProperties: false
+  type: object
+  required:
+  - plan
+  - requestText
+  - model
+  - shareContext
+  title: AIPlanInput
+AIPlanOut:
+  properties:
+    plan:
+      $ref: '#/PlanOut'
+    usage:
+      $ref: '#/Usage'
+    provider:
+      type: string
+      enum:
+      - chatgpt
+      - api-key
+      - groq
+      - openrouter
+      title: Provider
+      default: chatgpt
+    model:
+      type: string
+      title: Model
+  additionalProperties: false
+  type: object
+  required:
+  - plan
+  - usage
+  - model
+  title: AIPlanOut
+AIProviderStatus:
+  properties:
+    enabled:
+      type: boolean
+      title: Enabled
+    provider:
+      type: string
+      enum:
+      - api-key
+      title: Provider
+      default: api-key
+    label:
+      title: Label
+      type: string
+      nullable: true
+    models:
+      items:
+        $ref: '#/ModelChoice'
+      type: array
+      title: Models
+  additionalProperties: false
+  type: object
+  required:
+  - enabled
+  - label
+  - models
+  title: AIProviderStatus
+AIProfile:
+  properties:
+    id:
+      type: string
+      format: uuid
+      title: Id
+    label:
+      type: string
+      title: Label
+    connected:
+      type: boolean
+      title: Connected
+    canGenerate:
+      type: boolean
+      title: Cangenerate
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - label
+  - connected
+  - canGenerate
+  title: AIProfile
+AIStatus:
+  properties:
+    enabled:
+      type: boolean
+      title: Enabled
+    activeProfileId:
+      title: Activeprofileid
+      type: string
+      format: uuid
+      nullable: true
+    profiles:
+      items:
+        $ref: '#/AIProfile'
+      type: array
+      title: Profiles
+    connectionRevision:
+      type: integer
+      minimum: 0
+      default: 0
+      title: Connectionrevision
+  additionalProperties: false
+  type: object
+  required:
+  - enabled
+  - activeProfileId
+  - profiles
+  title: AIStatus
+ConnectInput:
+  properties:
+    profileId:
+      title: Profileid
+      type: string
+      format: uuid
+      nullable: true
+  additionalProperties: false
+  type: object
+  title: ConnectInput
+ConnectOut:
+  properties:
+    authorizationUrl:
+      type: string
+      title: Authorizationurl
+    expiresIn:
+      type: integer
+      title: Expiresin
+      default: 300
+  additionalProperties: false
+  type: object
+  required:
+  - authorizationUrl
+  title: ConnectOut
+CreatedResourceRef:
+  properties:
+    itemId:
+      type: string
+      format: uuid
+      title: Itemid
+    kind:
+      type: string
+      enum:
+      - task
+      - workout
+      - meal
+      title: Kind
+    resourceId:
+      type: string
+      format: uuid
+      title: Resourceid
+    resourceUri:
+      type: string
+      title: Resourceuri
+  additionalProperties: false
+  type: object
+  required:
+  - itemId
+  - kind
+  - resourceId
+  - resourceUri
+  title: CreatedResourceRef
+DisconnectOut:
+  properties:
+    remoteRevoked:
+      type: boolean
+      title: Remoterevoked
+  additionalProperties: false
+  type: object
+  required:
+  - remoteRevoked
+  title: DisconnectOut
+FoodPortionOut:
+  properties:
+    foodId:
+      type: string
+      format: uuid
+      title: Foodid
+    servings:
+      type: number
+      maximum: 50.0
+      minimum: 0.1
+      title: Servings
+  additionalProperties: false
+  type: object
+  required:
+  - foodId
+  - servings
+  title: FoodPortionOut
+MealItem:
+  properties:
+    dayDate:
+      type: string
+      format: date
+      title: Daydate
+    startAt:
+      type: string
+      format: date-time
+      title: Startat
+    endAt:
+      type: string
+      format: date-time
+      title: Endat
+    title:
+      type: string
+      maxLength: 200
+      minLength: 1
+      title: Title
+    summary:
+      title: Summary
+      type: string
+      maxLength: 1000
+      nullable: true
+    id:
+      type: string
+      format: uuid
+      title: Id
+    accepted:
+      type: boolean
+      title: Accepted
+      default: false
+    createdResources:
+      items:
+        $ref: '#/CreatedResourceRef'
+      type: array
+      title: Createdresources
+    kind:
+      type: string
+      const: meal
+      title: Kind
+    payload:
+      $ref: '#/MealPayload'
+  additionalProperties: false
+  type: object
+  required:
+  - dayDate
+  - startAt
+  - endAt
+  - title
+  - id
+  - kind
+  - payload
+  title: MealItem
+MealPayload:
+  properties:
+    templateId:
+      title: Templateid
+      type: string
+      format: uuid
+      nullable: true
+    mealType:
+      type: string
+      enum:
+      - breakfast
+      - lunch
+      - dinner
+      - snack
+      title: Mealtype
+    items:
+      items:
+        $ref: '#/FoodPortionOut'
+      type: array
+      maxItems: 30
+      minItems: 1
+      title: Items
+  additionalProperties: false
+  type: object
+  required:
+  - mealType
+  - items
+  title: MealPayload
+ModelChoice:
+  properties:
+    id:
+      type: string
+      title: Id
+    name:
+      type: string
+      title: Name
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - name
+  title: ModelChoice
+ModelList:
+  properties:
+    models:
+      items:
+        $ref: '#/ModelChoice'
+      type: array
+      title: Models
+  additionalProperties: false
+  type: object
+  required:
+  - models
+  title: ModelList
+PlanCreate:
+  properties:
+    weekStart:
+      type: string
+      format: date
+      title: Weekstart
+    mode:
+      type: string
+      enum:
+      - mock
+      - weekly
+      - byoai-export
+      title: Mode
+      default: mock
+    goals:
+      $ref: '#/PlanGoals'
+    routineId:
+      title: Routineid
+      type: string
+      format: uuid
+      nullable: true
+    mealTemplateIds:
+      items:
+        type: string
+        format: uuid
+      type: array
+      maxItems: 7
+      title: Mealtemplateids
+  additionalProperties: false
+  type: object
+  required:
+  - weekStart
+  - goals
+  title: PlanCreate
+PlanGoals:
+  properties:
+    replaceWeekRevision: {type: integer, minimum: 0, nullable: true}
+    busySlots:
+      type: array
+      maxItems: 80
+      items:
+        $ref: './plans.yaml#/BusySlot'
+    focus:
+      type: string
+      maxLength: 300
+      minLength: 1
+      title: Focus
+    workoutDaysPerWeek:
+      type: integer
+      maximum: 7.0
+      minimum: 0.0
+      title: Workoutdaysperweek
+    dailyCalorieTargetKcal:
+      title: Dailycalorietargetkcal
+      type: integer
+      maximum: 6000.0
+      minimum: 1200.0
+      nullable: true
+    maxStudyHoursPerDay:
+      type: number
+      maximum: 14.0
+      minimum: 0.0
+      title: Maxstudyhoursperday
+      default: 4
+    notes:
+      title: Notes
+      type: string
+      maxLength: 500
+      nullable: true
+  additionalProperties: false
+  type: object
+  required:
+  - focus
+  - workoutDaysPerWeek
+  title: PlanGoals
+PlanOut:
+  properties:
+    id:
+      type: string
+      format: uuid
+      title: Id
+    weekStart:
+      type: string
+      format: date
+      title: Weekstart
+    status:
+      type: string
+      enum:
+      - draft
+      - awaiting-input
+      - accepted
+      - partially_accepted
+      - rejected
+      title: Status
+    source:
+      type: string
+      enum:
+      - mock
+      - byoai-import
+      - official-connector
+      - local-llm
+      title: Source
+    goals:
+      $ref: '#/PlanGoals'
+    exportPrompt:
+      title: Exportprompt
+      type: string
+      nullable: true
+    rationale:
+      title: Rationale
+      type: string
+      nullable: true
+    failureReason:
+      title: Failurereason
+      type: string
+      nullable: true
+    items:
+      items:
+        oneOf:
+        - $ref: '#/TaskItem'
+        - $ref: '#/WorkoutItem'
+        - $ref: '#/MealItem'
+        discriminator:
+          propertyName: kind
+          mapping:
+            meal: '#/MealItem'
+            task: '#/TaskItem'
+            workout: '#/WorkoutItem'
+      type: array
+      title: Items
+    contextRevision:
+      type: integer
+      title: Contextrevision
+    version:
+      type: integer
+      title: Version
+    createdAt:
+      type: string
+      format: date-time
+      title: Createdat
+    updatedAt:
+      type: string
+      format: date-time
+      title: Updatedat
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - weekStart
+  - status
+  - source
+  - goals
+  - exportPrompt
+  - rationale
+  - failureReason
+  - items
+  - contextRevision
+  - version
+  - createdAt
+  - updatedAt
+  title: PlanOut
+PlannedWorkoutExercise:
+  properties:
+    exerciseId:
+      type: string
+      format: uuid
+      title: Exerciseid
+    sets:
+      type: integer
+      minimum: 1.0
+      title: Sets
+    reps:
+      type: integer
+      minimum: 1.0
+      title: Reps
+    weightKg:
+      title: Weightkg
+      type: number
+      minimum: 0.0
+      nullable: true
+  additionalProperties: false
+  type: object
+  required:
+  - exerciseId
+  - sets
+  - reps
+  title: PlannedWorkoutExercise
+Problem:
+  type: object
+  required:
+  - type
+  - title
+  - status
+  properties:
+    type:
+      type: string
+    title:
+      type: string
+    status:
+      type: integer
+    detail:
+      type: string
+    instance:
+      type: string
+    errors:
+      type: array
+      items:
+        type: object
+        properties:
+          field:
+            type: string
+          message:
+            type: string
+        required:
+        - field
+        - message
+SelectInput:
+  properties:
+    profileId:
+      type: string
+      format: uuid
+      title: Profileid
+  additionalProperties: false
+  type: object
+  required:
+  - profileId
+  title: SelectInput
+TaskItem:
+  properties:
+    dayDate:
+      type: string
+      format: date
+      title: Daydate
+    startAt:
+      type: string
+      format: date-time
+      title: Startat
+    endAt:
+      type: string
+      format: date-time
+      title: Endat
+    title:
+      type: string
+      maxLength: 200
+      minLength: 1
+      title: Title
+    summary:
+      title: Summary
+      type: string
+      maxLength: 1000
+      nullable: true
+    id:
+      type: string
+      format: uuid
+      title: Id
+    accepted:
+      type: boolean
+      title: Accepted
+      default: false
+    createdResources:
+      items:
+        $ref: '#/CreatedResourceRef'
+      type: array
+      title: Createdresources
+    kind:
+      type: string
+      const: task
+      title: Kind
+    payload:
+      $ref: '#/TaskPayload'
+  additionalProperties: false
+  type: object
+  required:
+  - dayDate
+  - startAt
+  - endAt
+  - title
+  - id
+  - kind
+  - payload
+  title: TaskItem
+TaskPayload:
+  properties:
+    calendarType: {type: string, enum: [study, work, rest, busy], nullable: true}
+    priority:
+      type: string
+      enum:
+      - low
+      - medium
+      - high
+      title: Priority
+    estimateMinutes:
+      type: integer
+      minimum: 1.0
+      title: Estimateminutes
+    taskId:
+      title: Taskid
+      type: string
+      format: uuid
+      nullable: true
+  additionalProperties: false
+  type: object
+  required:
+  - priority
+  - estimateMinutes
+  title: TaskPayload
+ToolTokenInput:
+  properties:
+    scopes:
+      items:
+        type: string
+        enum:
+        - context:read
+        - proposal:create
+      type: array
+      maxItems: 2
+      minItems: 1
+      title: Scopes
+  additionalProperties: false
+  type: object
+  required:
+  - scopes
+  title: ToolTokenInput
+ToolTokenOut:
+  properties:
+    accessToken:
+      type: string
+      title: Accesstoken
+    tokenType:
+      type: string
+      const: Bearer
+      title: Tokentype
+      default: Bearer
+    expiresIn:
+      type: integer
+      title: Expiresin
+      default: 900
+    scopes:
+      items:
+        type: string
+      type: array
+      title: Scopes
+    timezone:
+      type: string
+      title: Timezone
+  additionalProperties: false
+  type: object
+  required:
+  - accessToken
+  - scopes
+  - timezone
+  title: ToolTokenOut
+Usage:
+  properties:
+    inputTokens:
+      title: Inputtokens
+      type: integer
+      minimum: 0.0
+      nullable: true
+    outputTokens:
+      title: Outputtokens
+      type: integer
+      minimum: 0.0
+      nullable: true
+  additionalProperties: false
+  type: object
+  title: Usage
+WorkoutItem:
+  properties:
+    dayDate:
+      type: string
+      format: date
+      title: Daydate
+    startAt:
+      type: string
+      format: date-time
+      title: Startat
+    endAt:
+      type: string
+      format: date-time
+      title: Endat
+    title:
+      type: string
+      maxLength: 200
+      minLength: 1
+      title: Title
+    summary:
+      title: Summary
+      type: string
+      maxLength: 1000
+      nullable: true
+    id:
+      type: string
+      format: uuid
+      title: Id
+    accepted:
+      type: boolean
+      title: Accepted
+      default: false
+    createdResources:
+      items:
+        $ref: '#/CreatedResourceRef'
+      type: array
+      title: Createdresources
+    kind:
+      type: string
+      const: workout
+      title: Kind
+    payload:
+      $ref: '#/WorkoutPayload'
+  additionalProperties: false
+  type: object
+  required:
+  - dayDate
+  - startAt
+  - endAt
+  - title
+  - id
+  - kind
+  - payload
+  title: WorkoutItem
+WorkoutPayload:
+  properties:
+    routineId:
+      title: Routineid
+      type: string
+      format: uuid
+      nullable: true
+    estimatedDurationMinutes:
+      type: integer
+      minimum: 1.0
+      title: Estimateddurationminutes
+    exercises:
+      items:
+        $ref: '#/PlannedWorkoutExercise'
+      type: array
+      maxItems: 50
+      minItems: 1
+      title: Exercises
+  additionalProperties: false
+  type: object
+  required:
+  - estimatedDurationMinutes
+  - exercises
+  title: WorkoutPayload

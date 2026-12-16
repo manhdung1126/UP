@@ -1,4 +1,4 @@
-# UP API — Course Core và Timeline
+# UP API — Course Core, Connected, Rescue và AI local
 
 Hợp đồng OpenAPI 3.0.3 modular và runtime có **32 operation Course Core** dưới `/api/v1`, gồm WeekPlan `:import`, `:accept`, `:reject`. Bản Tuần 13 trước đây có 29 operation; bằng chứng lịch sử không bị ghi lại thành kết quả mới. Quyết định xác nhận và giới hạn đầu vào ở [ADR-002](../design/ADR-002-weekplan-confirmation.md); kết quả kiểm thử ở [report-core.md](../reports/report-core.md).
 
@@ -29,7 +29,7 @@ Hợp đồng OpenAPI 3.0.3 modular và runtime có **32 operation Course Core**
 | Food | allergenDataKnown phân biệt không có allergen với chưa biết |
 | WeekPlan accept (Tuần14) | Required If-Match + Idempotency-Key; task tạo Task/Event, workout planned session, meal PlannedMeal; không tạo actuals |
 
-32 operation là toàn Course Core. Import lưu typed draft, accept tạo tài nguyên dự kiến và replay trong một transaction, reject giữ phần đã nhận. G01 thêm GET `/timeline`, nâng tổng contract/runtime lên 33 operation; xem [quickstart](quickstart.md). Rescue, routine/template, API planned-create công khai, MCP và provider thật chưa triển khai.
+32 operation là toàn Course Core. Import lưu typed draft, accept tạo tài nguyên dự kiến và replay trong một transaction, reject giữ phần đã nhận. G01 thêm GET `/timeline`, nâng lên 33 operation ở mốc Timeline. Candidate UX 1.4.0 bổ sung sửa/xóa Event, Set, MealLog, list WeekPlan và browser session/logout, nâng contract/runtime lên **42 operation**; xem [quickstart](quickstart.md). Mốc `1.6.0-rescue` có **62 operation**: thêm 16 API tái sử dụng/sửa bản nháp và 4 API Rescue. Lên lịch qua `/workout-routines/{id}:schedule` hoặc `/meal-templates/{id}:schedule`; xem [hướng dẫn mới](../reports/connected-rescue.md). Bản tiếp nối `1.7.0-ai` có **70 operation**, bổ sung kết nối ChatGPT local, bản nháp AI và token MCP giới hạn quyền; xem [hướng dẫn AI/MCP](../backend/AI.md). Nghiệm thu tài khoản ChatGPT thật được theo dõi riêng. Endpoint planned-create tổng quát chưa triển khai.
 
 ## 3. Kiểm cấu trúc hợp đồng
 

@@ -21,6 +21,9 @@ def test_body_limit_covers_content_length_and_streaming_without_mutation(
         )
         assert response.status_code == 413
         assert response.headers["content-type"] == "application/problem+json"
+        assert response.headers["cache-control"] == "private, no-store, no-transform"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["x-request-id"]
     assert db.scalar(select(func.count()).select_from(WeekPlan)) == 0
 
 
@@ -80,7 +83,7 @@ def test_auth_claim_validation_and_no_private_cache_or_cors(client, auth):
         "/api/v1/users/me", headers={**auth, "Origin": "https://untrusted.example"}
     )
     assert response.status_code == 200
-    assert response.headers["Cache-Control"] == "private, no-store"
+    assert response.headers["Cache-Control"] == "private, no-store, no-transform"
     assert "access-control-allow-origin" not in response.headers
     assert response.headers["X-Content-Type-Options"] == "nosniff"
 

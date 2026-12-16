@@ -1,5 +1,7 @@
 # UP — Roadmap phát triển dài hạn
 
+**Tiếp nối UX 13/12/2026:** sửa/xóa dữ liệu, danh sách WeekPlan, phiên trình duyệt và điều hướng Today được triển khai trên `dung/ux-foundation`; 42 operation candidate. [Phạm vi và kiểm chứng](reports/ux-foundation.md). Đây là bước nền tảng, không đánh dấu G02–G05/Rescue hoàn tất; số operation trong bảng scope v0.4 bên dưới là baseline thiết kế lịch sử.
+
 **Định hướng:** Adaptive Personal OS
 **Cập nhật:** 06/12/2026
 **Trạng thái:** Roadmap đề xuất theo Product Foundation và Design Review v0.4; không phải cam kết đã triển khai.
@@ -212,3 +214,7 @@ Vận hành theo mức sử dụng: local Compose → staging → deployment có
 | Delivery | Effort thực tế, PR review, test report, người phụ trách hiểu và giải thích code |
 
 Sau mỗi giai đoạn: kiểm kết quả, ghi ADR khi đổi thiết kế, cập nhật backlog, ưu tiên xử lý blocker trước khi bổ sung feature. Chưa đặt deadline cho các giai đoạn sau môn học vì còn phụ thuộc thời gian, người dùng và bằng chứng. Course Core đã có vòng đời WeekPlan đầy đủ và evidence Quality local; bước tiếp theo là review release candidate và kiểm chứng triển khai trên môi trường bàn giao. ADR-001 vẫn Proposed. Timeline/Rescue, MCP/provider thật, UX pilot và review bên ngoài còn là các mốc tiếp theo; số liệu Hybrid/reference ở mục 5 không phải kết quả runtime hiện tại.
+
+## Cập nhật triển khai Connected/Rescue
+
+Candidate `1.6.0-rescue` bổ sung thư viện và form chỉnh kế hoạch 7 ngày, G02–G05 ở phạm vi giới hạn; xem [phạm vi, evidence và việc còn lại](reports/connected-rescue.md). Đây là thuật toán triển khai mới từ mô tả bounded Hybrid; chưa tìm thấy reference prototype trong workspace, không tuyên bố tái lập bộ 61/240 ca ở mục 5.2. Recurrence, preferences lưu lâu dài, weekly review và pilot chưa được đánh dấu hoàn thành.

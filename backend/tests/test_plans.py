@@ -2,6 +2,7 @@ from datetime import datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+import pytest
 from app.models import (
     Event,
     Food,
@@ -11,6 +12,7 @@ from app.models import (
     Task,
     User,
     WeekPlan,
+    WeekPlanItem,
     WorkoutSession,
 )
 from sqlalchemy import func, select
@@ -217,3 +219,70 @@ def test_export_uses_computed_target_and_busy_windows_without_private_titles(
         {"startAt": "2026-12-07T02:00:00+00:00", "endAt": "2026-12-07T03:00:00+00:00"}
     ]
     assert "PRIVATE_EVENT_TITLE" not in prompt
+
+
+@pytest.mark.parametrize(
+    "mode,confirmed", [("mock", False), ("mock", True), ("byoai-export", False)]
+)
+def test_delete_saved_plan_preserves_calendar_and_checks_version(
+    client, auth, db, mode, confirmed
+):
+    from test_core import credentials
+
+    created = client.post(
+        "/api/v1/week-plans", headers=auth, json={**REQUEST, "mode": mode}
+    )
+    assert created.status_code == 201, created.text
+    url = created.headers["location"]
+    if confirmed:
+        accepted = client.post(
+            url + ":accept",
+            headers={
+                **auth,
+                "If-Match": created.headers["etag"],
+                "Idempotency-Key": "delete-saved",
+            },
+            json={"acceptAll": True},
+        )
+        assert accepted.status_code == 200, accepted.text
+    current = client.get(url, headers=auth)
+    _, other = credentials(client)
+    assert (
+        client.delete(
+            url,
+            headers={
+                "Authorization": "Bearer " + other["accessToken"],
+                "If-Match": current.headers["etag"],
+            },
+        ).status_code
+        == 404
+    )
+    assert client.delete(url, headers=auth).status_code == 428
+    assert client.delete(url, headers={**auth, "If-Match": '"999"'}).status_code == 412
+    uid = UUID(client.get("/api/v1/users/me", headers=auth).json()["id"])
+    db.expire_all()
+    before_revision = db.get(PlanningContext, uid).revision
+
+    def counts():
+        return [
+            db.scalar(select(func.count()).select_from(model))
+            for model in (Task, Event, WorkoutSession, MealLog, PlannedMeal)
+        ]
+
+    before = counts()
+    response = client.delete(url, headers={**auth, "If-Match": current.headers["etag"]})
+    assert response.status_code == 204, response.text
+    assert client.get(url, headers=auth).status_code == 404
+    assert (
+        client.delete(
+            url, headers={**auth, "If-Match": current.headers["etag"]}
+        ).status_code
+        == 404
+    )
+    assert not client.get("/api/v1/week-plans", headers=auth).json()["items"]
+    db.expire_all()
+    assert counts() == before
+    assert db.get(PlanningContext, uid).revision == before_revision
+    assert db.scalar(select(func.count()).select_from(WeekPlanItem)) == 0
+    if confirmed:
+        assert sum(before) > 0

@@ -1,9 +1,48 @@
 """Domain-neutral schedule values and bounded, deterministic conflict grouping."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, time, timedelta
 from typing import Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
+
+
+def calendar_gaps(busy_windows, week_start, timezone):
+    """Calendar-only gaps in local time; not a claim about user availability."""
+    zone = ZoneInfo(timezone)
+    busy = sorted(
+        (
+            datetime.fromisoformat(w["startAt"]).astimezone(UTC),
+            datetime.fromisoformat(w["endAt"]).astimezone(UTC),
+        )
+        for w in busy_windows
+    )
+    days = []
+    for offset in range(7):
+        day = week_start + timedelta(days=offset)
+        start = datetime.combine(day, time.min, zone).astimezone(UTC)
+        end = datetime.combine(day + timedelta(days=1), time.min, zone).astimezone(UTC)
+        cursor, windows = start, []
+        for at, until in busy:
+            if until <= cursor or at >= end:
+                continue
+            if at > cursor:
+                windows.append(
+                    {
+                        "startAt": cursor.astimezone(zone).isoformat(),
+                        "endAt": at.astimezone(zone).isoformat(),
+                    }
+                )
+            cursor = max(cursor, min(end, until))
+        if cursor < end:
+            windows.append(
+                {
+                    "startAt": cursor.astimezone(zone).isoformat(),
+                    "endAt": end.astimezone(zone).isoformat(),
+                }
+            )
+        days.append({"dayDate": day.isoformat(), "windows": windows})
+    return days
 
 
 @dataclass(frozen=True)
@@ -15,6 +54,7 @@ class ScheduleBlock:
     end_at: datetime
     flexibility: Literal["fixed", "requires-confirmation"]
     end_estimated: bool = False
+    category: str | None = None
 
     @property
     def block_id(self):

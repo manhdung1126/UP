@@ -1,5 +1,10 @@
 # Kế hoạch dự án UP — Tuần 13–15 (SOA)
 
+**Tiếp nối Connected/Rescue:** candidate `1.6.0-rescue` trên `dung/connected-planning`, tổng 62 API. Đã triển khai thư viện riêng, daily summary, weekly draft 7 ngày/editor và G02–G05 ở phạm vi tối đa 3 hoạt động, 54 lượt xếp, xác nhận atomic. [Báo cáo mới](reports/connected-rescue.md) ghi kiểm chứng và giới hạn. Những dòng trạng thái cũ bên dưới là snapshot tại từng mốc; các gate con người, pilot, MCP/provider, slide T15 và release vẫn chưa hoàn tất.
+
+
+**Tiếp nối UX 13/12/2026:** sửa/xóa dữ liệu, danh sách WeekPlan, phiên trình duyệt và điều hướng Today được triển khai trên `dung/ux-foundation`; 42 operation candidate. [Phạm vi và kiểm chứng](reports/ux-foundation.md). Đây là bước nền tảng, không đánh dấu G02–G05/Rescue hoàn tất; số operation trong bảng scope v0.4 bên dưới là baseline thiết kế lịch sử.
+
 **Nhóm:** Dũng, Hiếu, Cảnh.
 **Ngày cập nhật:** 28/11/2026.
 **Trạng thái:** Đề xuất v0.4, chờ nhóm duyệt trước khi cập nhật hợp đồng và triển khai.

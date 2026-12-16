@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import APIRouter, Query
 from pydantic import Field
 
-from . import fitness, nutrition, planner
+from . import fitness, nutrition, planner, week_schedule
 from .common import DB, APIModel, Problem, lock_context
 from .identity import Current
 from .scheduling import conflict_groups
@@ -27,6 +27,8 @@ class TimelineBlock(APIModel):
     end_at: datetime
     flexibility: Literal["fixed", "requires-confirmation"]
     end_estimated: bool
+    category: str | None = None
+    replaceable: bool = False
 
 
 class TimelineConflict(APIModel):
@@ -91,6 +93,14 @@ def get_timeline(
         if len(blocks) > MAX_BLOCKS:
             raise Problem(422, "Lịch vượt 500 khối. Hãy chọn khoảng ngày ngắn hơn.")
     blocks.sort(key=lambda b: (b.start_at, b.end_at, b.block_id))
+    replaceable = set()
+    if (
+        blocks
+        and timezone == user.timezone
+        and from_date.weekday() == 0
+        and (to_date - from_date).days == 7
+    ):
+        replaceable = week_schedule.replaceable_ids(db, user, from_date)
     profile_known = nutrition.has_planning_profile(db, user.id)
     missing = ["availability"]
     if not profile_known:
@@ -115,6 +125,8 @@ def get_timeline(
                 "endAt": b.end_at,
                 "flexibility": b.flexibility,
                 "endEstimated": b.end_estimated,
+                "category": b.category,
+                "replaceable": b.block_id in replaceable,
             }
             for b in blocks
         ],

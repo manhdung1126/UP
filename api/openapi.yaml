@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: UP API
-  version: 1.3.0-timeline
+  version: 1.7.0-ai
   description: |
     API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.
 
@@ -18,7 +18,7 @@ info:
     Cấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,
     phần dùng chung trong `components.yaml`.
 
-    Course Core có 32 operation; G01 thêm GET timeline, tổng 33 operation triển khai.
+    Course Core có 32 operation; G01 thêm GET timeline, tổng 33 operation; UX thêm 9 operation, tổng 42 operation ở UX; Connected bổ sung 16, tổng 58 operation Connected; Rescue thêm 4, tổng 62 operation tại mốc Rescue. AI local bổ sung 8, tổng 70 operation triển khai; OAuth và inference tài khoản thật cần nghiệm thu riêng.
     Body JSON tối đa 256 KiB; nhận kế hoạch dùng If-Match và Idempotency-Key.
     Số operation trong spec không chứng minh tiến độ runtime.
 servers:
@@ -51,12 +51,23 @@ tags:
     description: Kịch bản tuần do BYOAI hoặc Mock Provider đề xuất, người dùng xác nhận
   - name: planned-meals
     description: Bữa ăn dự kiến; tách biệt nhật ký đã ăn
+  - name: library
+    description: Thư viện cá nhân và tái sử dụng dữ liệu.
+  - name: rescue
+    description: Điều chỉnh lịch có xem trước và xác nhận.
+  - name: ai
+    description: Kết nối ChatGPT local và tạo bản nháp có xác nhận.
 security:
   - bearerAuth: []
+
 paths:
   /timeline:
     $ref: './paths/timeline.yaml#/~1timeline'
   # --- Cảnh: identity, planner ---
+  /auth/session:
+    $ref: './paths/auth-planner.yaml#/~1auth~1session'
+  /auth/logout:
+    $ref: './paths/auth-planner.yaml#/~1auth~1logout'
   /auth/register:
     $ref: './paths/auth-planner.yaml#/~1auth~1register'
   /auth/login:
@@ -80,6 +91,8 @@ paths:
     $ref: './paths/fitness.yaml#/~1workout-sessions'
   /workout-sessions/{id}:
     $ref: './paths/fitness.yaml#/~1workout-sessions~1%7Bid%7D'
+  /workout-sessions/{id}/sets/{setId}:
+    $ref: ./paths/fitness.yaml#/~1workout-sessions~1{id}~1sets~1{setId}
   /workout-sessions/{id}/sets:
     $ref: './paths/fitness.yaml#/~1workout-sessions~1%7Bid%7D~1sets'
   # --- Hiếu: nutrition, week-plans ---
@@ -95,6 +108,8 @@ paths:
     $ref: './paths/nutrition-plans.yaml#/~1week-plans'
   /week-plans/{id}:
     $ref: './paths/nutrition-plans.yaml#/~1week-plans~1%7Bid%7D'
+  /week-schedules/{week_start}:
+    $ref: ./paths/nutrition-plans.yaml#/~1week-schedules~1{week_start}
   /week-plans/{id}:accept:
     $ref: './paths/nutrition-plans.yaml#/~1week-plans~1%7Bid%7D:accept'
   "/events/{id}":
@@ -107,6 +122,57 @@ paths:
     $ref: ./paths/nutrition-plans.yaml#/~1week-plans~1%7Bid%7D:import
   "/week-plans/{id}:reject":
     $ref: ./paths/nutrition-plans.yaml#/~1week-plans~1%7Bid%7D:reject
+  /week-plans/{id}/items/{item_id}:
+    $ref: './paths/connected.yaml#/~1week-plans~1{id}~1items~1{item_id}'
+  /nutrition-summary:
+    $ref: './paths/connected.yaml#/~1nutrition-summary'
+  /workout-routines:
+    $ref: './paths/connected.yaml#/~1workout-routines'
+  /workout-routines/{id}:
+    $ref: './paths/connected.yaml#/~1workout-routines~1{id}'
+  /workout-routines/{id}:schedule:
+    $ref: './paths/connected.yaml#/~1workout-routines~1{id}:schedule'
+  /meal-templates:
+    $ref: './paths/connected.yaml#/~1meal-templates'
+  /meal-templates/{id}:
+    $ref: './paths/connected.yaml#/~1meal-templates~1{id}'
+  /meal-templates/{id}:schedule:
+    $ref: './paths/connected.yaml#/~1meal-templates~1{id}:schedule'
+  /exercises/{id}/last-set:
+    $ref: './paths/connected.yaml#/~1exercises~1{id}~1last-set'
+  /rescue-proposals:
+    $ref: './paths/rescue.yaml#/~1rescue-proposals'
+  /rescue-proposals/{id}:
+    $ref: './paths/rescue.yaml#/~1rescue-proposals~1{id}'
+  /rescue-proposals/{id}:apply:
+    $ref: './paths/rescue.yaml#/~1rescue-proposals~1{id}:apply'
+  /rescue-proposals/{id}:reject:
+    $ref: './paths/rescue.yaml#/~1rescue-proposals~1{id}:reject'
+  /auth/tool-token:
+    $ref: ./paths/ai.yaml#/~1auth~1tool-token
+  /ai/chatgpt:
+    $ref: ./paths/ai.yaml#/~1ai~1chatgpt
+  /ai/provider:
+    $ref: ./paths/ai.yaml#/~1ai~1provider
+  /ai/chatgpt/connect:
+    $ref: ./paths/ai.yaml#/~1ai~1chatgpt~1connect
+  /ai/chatgpt/callback:
+    $ref: ./paths/ai.yaml#/~1ai~1chatgpt~1callback
+  /ai/chatgpt/select:
+    $ref: ./paths/ai.yaml#/~1ai~1chatgpt~1select
+  /ai/chatgpt/{id}:
+    $ref: ./paths/ai.yaml#/~1ai~1chatgpt~1{id}
+  /ai/models:
+    $ref: ./paths/ai.yaml#/~1ai~1models
+  /ai/week-plan-requests:
+    $ref: ./paths/ai.yaml#/~1ai~1week-plan-requests
+  /ai/week-plan-requests/{id}:
+    $ref: ./paths/ai.yaml#/~1ai~1week-plan-requests~1{id}
+  /ai/week-plans:
+    $ref: ./paths/ai.yaml#/~1ai~1week-plans
+  /ai/schedule-image:
+    $ref: ./paths/ai.yaml#/~1ai~1schedule-image
+
 components:
   securitySchemes:
     bearerAuth:

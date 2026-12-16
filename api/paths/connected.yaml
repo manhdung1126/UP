@@ -1,0 +1,663 @@
+/week-plans/{id}/items/{item_id}:
+  patch:
+    tags:
+    - week-plans
+    summary: Edit Plan Item
+    operationId: connectedPatchWeekPlansIdItemsItem_id
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        title: Id
+    - name: item_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        title: Item Id
+    - name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/plans.yaml#/WeekPlanProposalItem
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plans.yaml#/WeekPlan
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
+/nutrition-summary:
+  get:
+    tags:
+    - library
+    summary: Daily Summary
+    operationId: connectedGetNutritionSummary
+    parameters:
+    - name: date
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date
+        title: Date
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/connected.yaml#/DaySummary
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
+/workout-routines:
+  get:
+    tags:
+    - library
+    summary: List Routines
+    operationId: connectedGetWorkoutRoutines
+    parameters:
+    - name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 1
+        title: Page
+    - name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 20
+        title: Size
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/connected.yaml#/RoutineList
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
+  post:
+    tags:
+    - library
+    summary: Create Routine
+    operationId: connectedPostWorkoutRoutines
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/connected.yaml#/RoutineInput
+    responses:
+      '201':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/connected.yaml#/RoutineOut
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+          Location:
+            description: URI của tài nguyên đã tạo.
+            schema:
+              type: string
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
+/workout-routines/{id}:
+  get:
+    tags:
+    - library
+    summary: Get Routine
+    operationId: connectedGetWorkoutRoutinesId
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        title: Id
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/connected.yaml#/RoutineOut
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
+  put:
+    tags:
+    - library
+    summary: Update Routine
+    operationId: connectedPutWorkoutRoutinesId
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        title: Id
+    - name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/connected.yaml#/RoutineInput
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/connected.yaml#/RoutineOut
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
+  delete:
+    tags:
+    - library
+    summary: Delete Routine
+    operationId: connectedDeleteWorkoutRoutinesId
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        title: Id
+    - name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    responses:
+      '204':
+        description: Successful Response
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
+/workout-routines/{id}:schedule:
+  post:
+    tags:
+    - library
+    summary: Schedule Routine
+    operationId: connectedPostWorkoutRoutinesIdSchedule
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        title: Id
+    - name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/connected.yaml#/ScheduleInput
+    responses:
+      '201':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/fitness.yaml#/WorkoutSession
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+          Location:
+            description: URI của tài nguyên đã tạo.
+            schema:
+              type: string
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
+/meal-templates:
+  get:
+    tags:
+    - library
+    summary: List Templates
+    operationId: connectedGetMealTemplates
+    parameters:
+    - name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 1
+        title: Page
+    - name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 20
+        title: Size
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/connected.yaml#/TemplateList
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
+  post:
+    tags:
+    - library
+    summary: Create Template
+    operationId: connectedPostMealTemplates
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/connected.yaml#/TemplateInput
+    responses:
+      '201':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/connected.yaml#/TemplateOut
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+          Location:
+            description: URI của tài nguyên đã tạo.
+            schema:
+              type: string
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
+/meal-templates/{id}:
+  get:
+    tags:
+    - library
+    summary: Get Template
+    operationId: connectedGetMealTemplatesId
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        title: Id
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/connected.yaml#/TemplateOut
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
+  put:
+    tags:
+    - library
+    summary: Update Template
+    operationId: connectedPutMealTemplatesId
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        title: Id
+    - name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/connected.yaml#/TemplateInput
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/connected.yaml#/TemplateOut
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
+  delete:
+    tags:
+    - library
+    summary: Delete Template
+    operationId: connectedDeleteMealTemplatesId
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        title: Id
+    - name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    responses:
+      '204':
+        description: Successful Response
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
+/meal-templates/{id}:schedule:
+  post:
+    tags:
+    - library
+    summary: Schedule Template
+    operationId: connectedPostMealTemplatesIdSchedule
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        title: Id
+    - name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/connected.yaml#/ScheduleInput
+    responses:
+      '201':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/nutrition.yaml#/PlannedMeal
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+          Location:
+            description: URI của tài nguyên đã tạo.
+            schema:
+              type: string
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
+/exercises/{id}/last-set:
+  get:
+    tags:
+    - library
+    summary: Last Set
+    operationId: connectedGetExercisesIdLastSet
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        title: Id
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/connected.yaml#/LastSetOut
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.
+/foods:
+  post:
+    tags:
+    - library
+    summary: Create Food
+    operationId: connectedPostFoods
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/connected.yaml#/FoodInput
+    responses:
+      '201':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/nutrition.yaml#/Food
+      '413':
+        $ref: ../components.yaml#/responses/PayloadTooLarge
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+    security:
+    - bearerAuth: []
+    description: Tài nguyên của người dùng hiện tại; owner/If-Match/context và lịch
+      sử trong cùng giao dịch khi ghi. Lên lịch chỉ tạo dự kiến.

@@ -1,0 +1,114 @@
+{
+  "candidate": "1.6.0-rescue",
+  "branch": "dung/connected-planning",
+  "baseCommit": "3b814c769a9ce615d0c973dfc4b3d760f5b756dc",
+  "recordedAt": "2026-12-13T13:52:34.435769+00:00",
+  "sourceFilesSha256": {
+    ".github/workflows/backend.yml": "f4da58eb005675ab15fe024d8b2383324b110ecf6d283090aa3f2e6c7300a11c",
+    "api/README.md": "3c7dbdbb2f218b440c3ab1fee97b8a1d64ebd7e4a976baeb124ec562817d4eaa",
+    "api/openapi.bundle.json": "a6f6ff7b9bcfd93211b7d7840fed4970146573e65aa55c10222393868d1dc880",
+    "api/openapi.yaml": "3168ae882fa11d97021b167f808ac21825f58168363cdf02f74ad36c7c664a92",
+    "api/paths/connected.yaml": "9f22c34449ea3b087c73ff515a9f2baf2316862cf5b7fc404e7dd837a80a0d60",
+    "api/paths/nutrition-plans.yaml": "0ed44474b072f7630823c700cc2012f6812237b02a1a24b70ac74f16f7b03ae5",
+    "api/paths/rescue.yaml": "cac62af104f0ab3607426b903cfd3551d76a86c178a387481972e902d07c8432",
+    "api/schemas/connected.yaml": "9e9e29ece986d3bfe737d72f179715a744b812bcb5b3da1451b007affecc5627",
+    "api/schemas/plans.yaml": "e2c3b2a963a9545cbf7e738ffa7a765cdaf6380730be1cc1f5ca3d1803d88f8f",
+    "api/schemas/rescue.yaml": "973e4356309963053e661c1d87fcefe5d8d5529a1a3f1721765a6c5fa5861d7a",
+    "backend/app/changes.py": "66c6902a5811759168873c4d50631f3501e5b19c863702c38440fafe24cf78ce",
+    "backend/app/fitness.py": "9657018b7d598eb22631915aad2dff21fae6f632771ecd637283fe32b8e11e24",
+    "backend/app/main.py": "958b9254392f06f3b74ea6d48e974bd9b355f1ed5775698e578ce3aad671f503",
+    "backend/app/models.py": "b1712f02ffc457abe2c087f93828a6e584abfd0291dc819c3668ee89a68a6b8b",
+    "backend/app/nutrition.py": "0498cd7632135c19362bba1d610f17be1fa8f9cc328d811a7c672d3f6b62c6ac",
+    "backend/app/planner.py": "04c15d161967fc5d4e751959c3a2d112c7df28406370c74307da38c1c2f6d329",
+    "backend/app/plans.py": "21bb93792a30bc5af676d2bc3c7ca6c90ada643dc3fa6c2ed64cc899f68e12d5",
+    "backend/app/repair.py": "e77093efc5ade29abc24d4334c5d8c79040e1ce3edc2e1e8ad0089a6500972c3",
+    "backend/app/rescue.py": "a5cc0a00ab721f26252d44c8840e88827bb42afd0eabe008d58f2805adfebd7b",
+    "backend/app/reusable.py": "34f9cb44c34cb512b3e724f8451f841ba2225ea2ec24f7f66907fedf1fbcb96f",
+    "backend/benchmark_rescue.py": "7aab9967e89be609f2de2ba98d3e2517a92ddc3cb337de6273872e5825810f96",
+    "backend/browser-check.cjs": "5b4c2be01297b3b666c4c75e2a333b58b3cc649cb683ef2a5bfa5662cd4741db",
+    "backend/browser-connected.cjs": "a76de5d8c0c30d8e146857871c87cc2e79a506525ab8139d1ff3c92a95dc0a71",
+    "backend/check_connected_restart.py": "e75f24bff2d4b818c5d4b4f76b8d5af52bbd0b24cc1f3397756eaa4907d71b59",
+    "backend/check_contract.py": "53036356484627776969f14ec8d4506b9a54602f5fd88fb3fea28332c19bb0f1",
+    "backend/demo/README.md": "b26da8e47c30bb05f2aa0040b620ad07de186785880d0e142f6e441d7224488a",
+    "backend/demo/check-ui.cjs": "57011300335cb93fc2751263b0f5c8e37d2ff15ab88214c62afe9c855551a871",
+    "backend/migrations/versions/0004_reusable_plans.py": "df276fc6d7b9f05f3004fc3cbd0b46a233271c27b49a2e6e7d3d68f4f7005130",
+    "backend/migrations/versions/0005_rescue_proposals.py": "2d320efa3dbd475393387a24b4523857e0ca4488e79aec29d8671ab57b68ace3",
+    "backend/tests/test_contract_responses.py": "5d1782d43e5b0ea83d15fe6c1871418ccb32f4760485c8667c1e7bd8766f069a",
+    "backend/tests/test_repair.py": "0805853f29fab1565d29d3e728cdac3ebbdef0ee6ddc789e049d91b8cdeb8b22",
+    "backend/tests/test_rescue.py": "3bfc287a6dc60978963dfeab6202a3a9a37d18b98464fe773f66b1dc10ff9496",
+    "backend/tests/test_reusable.py": "220eb5f7af24652d55265a02a491168e2caee4915c775f42ed0245d78b1d3b54",
+    "frontend/app.js": "977cc35357d4d3261e8870df9af6f9cc3b20b047ab4fec4b77ad74914bb6ca9e",
+    "frontend/index.html": "36ef6a1dc5e73425e4877d37f3df6513af169d9917d5521b12dc23ee8288fb86",
+    "frontend/styles.css": "1017436ffbd88599eac3eddfcceb0c03b7f408e9c6930e7d1c850007a777a431"
+  },
+  "sourceFingerprint": "dafe07d5e567e2212789aaa7ec33cba013aae93e58bfc212e7f13b922d6363c1",
+  "scope": "Changed application, contract, tests and CI files, excluding reports to avoid self-reference.",
+  "local": {
+    "pytest": {
+      "passed": 142,
+      "failed": 0,
+      "warnings": 1,
+      "seconds": 80.16,
+      "command": "nice -n 10 .venv-up/bin/python backend/run_tests.py --local-demo -q"
+    },
+    "browserCore": {
+      "groups": 23,
+      "observedApiResponses": 358,
+      "expectedConsoleErrors": 9,
+      "sourceNote": "Recorded before the final Rescue disclosure-only UI tweak; final Connected browser run and GitHub CI validate the current UI."
+    },
+    "browserConnected": {
+      "groups": 6,
+      "pageErrors": 0,
+      "desktopWidth": 1440,
+      "mobileWidth": 390
+    },
+    "restart": {
+      "services": [
+        "PostgreSQL",
+        "FastAPI"
+      ],
+      "freshLogin": true,
+      "unchangedResources": 6
+    },
+    "contract": {
+      "operations": 62,
+      "differences": 0,
+      "successResponsesValidated": 62
+    },
+    "spectral": {
+      "errors": 0
+    },
+    "ruff": {
+      "version": "0.17.6",
+      "scope": "app plus new/modified tests and utilities",
+      "errors": 0,
+      "baselineNote": "A broader scan also found two existing FURB162 suggestions in unchanged test_plans.py; they are outside this lint scope."
+    },
+    "environment": {
+      "platform": "macOS 12.7.4 Intel",
+      "cpu": "i5-5350U, 2 physical cores/4 logical threads",
+      "python": "3.13.12",
+      "postgresql": "17.7",
+      "node": "24.18.0",
+      "apiWorkers": 1,
+      "priority": "nice 10",
+      "heavyJobs": "serial"
+    }
+  },
+  "benchmark": "benchmark.json; final candidate, one 5-second run per pure baseline, ten independent HTTP samples per operation after one warmup. Development runs are excluded.",
+  "privacy": "No passwords, bearer tokens, cookies, database URLs or private browser-state files included.",
+  "ci": {
+    "pullRequest": 16,
+    "url": "https://github.com/manhdung1126/UP/pull/16/checks",
+    "status": "GitHub publishes current results at the checks URL; local evidence is recorded independently above.",
+    "workflow": "Backend PostgreSQL: tests, Docker deployment, Core browser, Connected browser, two persistence restarts. Lint OpenAPI: Spectral and reproducible bundle."
+  },
+  "openGates": [
+    "Human ADR/scope/PR review",
+    "User pilot",
+    "Target deployment backup/restore",
+    "T15 slide export",
+    "Final release approval"
+  ]
+}
