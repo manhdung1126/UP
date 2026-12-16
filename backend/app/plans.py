@@ -8,9 +8,9 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Header, Response
 from pydantic import AwareDatetime, Field, field_validator, model_validator
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
-from . import fitness, nutrition, planner
+from . import fitness, nutrition, planner, week_schedule
 from .catalog import cofid_id
 from .changes import record_change, snapshot
 from .common import (
@@ -47,6 +47,8 @@ EXERCISE = UUID("5af44b30-3f2e-4c55-86d1-64df1c89bc01")
 
 
 class BusySlot(APIModel):
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    calendar_type: Literal["study", "work", "rest", "busy"] | None = None
     weekday: int = Field(ge=1, le=7, strict=True)
     start: str = Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
     end: str = Field(pattern=r"^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$")
@@ -71,6 +73,7 @@ class BusySlot(APIModel):
 
 
 class PlanGoals(APIModel):
+    replace_week_revision: int | None = Field(default=None, ge=0, strict=True)
     busy_slots: list[BusySlot] = Field(default_factory=list, max_length=80)
     focus: str = Field(min_length=1, max_length=300)
     workout_days_per_week: int = Field(ge=0, le=7, strict=True)
@@ -104,6 +107,7 @@ class PlanCreate(APIModel):
 
 
 class TaskPayload(APIModel):
+    calendar_type: Literal["study", "work", "rest", "busy"] | None = None
     priority: Literal["low", "medium", "high"]
     estimate_minutes: int = Field(ge=1, strict=True)
     task_id: UUID | None = None
@@ -175,6 +179,8 @@ class ImportRequest(APIModel):
 
 
 class AcceptBase(APIModel):
+    replace_week: bool = Field(default=False, strict=True)
+
     @field_validator("accept_all", mode="before", check_fields=False)
     @classmethod
     def boolean_only(cls, value):
@@ -417,10 +423,22 @@ def weekly_workout(db, user, body, index):
     )
 
 
-def busy_windows(db, user, week_start, slots, planner_context=None):
+def busy_windows(db, user, week_start, slots, planner_context=None, *, replacing=False):
     start, end = local_day_bounds(user.timezone, week_start, days=7)
-    context = planner_context or planner.planning_context(db, user.id, start, end)
     zone = ZoneInfo(user.timezone)
+    if replacing:
+        # Project the calendar after a replacement without touching any records.
+        omitted = week_schedule.replaceable_ids(db, user, week_start)
+        protected = [
+            {"startAt": b.start_at.isoformat(), "endAt": b.end_at.isoformat()}
+            for domain in (planner, fitness, nutrition)
+            for b in domain.schedule_blocks(db, user.id, start, end, None)
+            if b.block_id not in omitted
+        ]
+        return protected + [
+            BusySlot.model_validate(slot).window(week_start, zone) for slot in slots
+        ]
+    context = planner_context or planner.planning_context(db, user.id, start, end)
     return (
         context["busyWindows"]
         + fitness.planning_windows(db, user.id, start, end)
@@ -555,7 +573,13 @@ def weekly_items(db, user, body, *, reference_meals=True):
     # accept still performs strict validation of the complete selected subset.
     from .repair import Activity, Variant, slot
 
-    busy = busy_windows(db, user, body.week_start, body.goals.busy_slots)
+    busy = busy_windows(
+        db,
+        user,
+        body.week_start,
+        body.goals.busy_slots,
+        replacing=body.goals.replace_week_revision is not None,
+    )
     intervals = [
         (datetime.fromisoformat(w["startAt"]), datetime.fromisoformat(w["endAt"]))
         for w in busy
@@ -585,8 +609,16 @@ def export_context(
     """Only public catalog entries may include names. Private text stays in UP."""
     start, end = local_day_bounds(user.timezone, body.week_start, days=7)
     planner_context = planner.planning_context(db, user.id, start, end)
+    replace_revision = body.goals.replace_week_revision
+    if replace_revision is not None and replace_revision != revision:
+        raise Problem(409, "Lịch đã thay đổi. Hãy xem lại tuần trước khi thay lịch.")
     busy = busy_windows(
-        db, user, body.week_start, body.goals.busy_slots, planner_context
+        db,
+        user,
+        body.week_start,
+        body.goals.busy_slots,
+        planner_context,
+        replacing=replace_revision is not None,
     )
     context = {
         "weekStart": body.week_start.isoformat(),
@@ -595,7 +627,7 @@ def export_context(
         "goals": {
             key: value
             for key, value in resolved_goals.items()
-            if key not in {"focus", "notes", "busySlots"}
+            if key not in {"focus", "notes", "busySlots", "replaceWeekRevision"}
         },
         "busyWindows": busy,
         "calendarGaps": calendar_gaps(busy, body.week_start, user.timezone),
@@ -684,6 +716,8 @@ def export_context(
 @router.post("/week-plans", response_model=PlanOut, status_code=201)
 def create_plan(body: PlanCreate, db: DB, user: Current, response: Response):
     context = lock_context(db, user.id)
+    if body.goals.replace_week_revision not in (None, context.revision):
+        raise Problem(409, "Lịch đã thay đổi. Hãy xem lại tuần trước khi thay lịch.")
     profile = nutrition.planning_profile(db, user.id)
     goals = body.goals.model_dump(mode="json", by_alias=True)
     if goals["dailyCalorieTargetKcal"] is None and profile:
@@ -799,11 +833,27 @@ def get_plan(id: UUID, db: DB, user: Current, response: Response):
     return plan_output(plan, [item for _, item in rows if item is not None])
 
 
+@router.delete("/week-plans/{id}", status_code=204)
+def delete_plan(
+    id: UUID,
+    db: DB,
+    user: Current,
+    if_match: str | None = Header(None, alias="If-Match"),
+):
+    lock_context(db, user.id)
+    plan = owned(db, WeekPlan, id, user.id, lock=True)
+    check_version(plan, if_match)
+    db.execute(delete(WeekPlanItem).where(WeekPlanItem.week_plan_id == plan.id))
+    db.delete(plan)
+    db.flush()
+    return Response(status_code=204)
+
+
 def validate_study_limit(items, zone, max_hours):
     limit = timedelta(hours=max_hours)
     daily = defaultdict(timedelta)
     for item in items:
-        if item.kind != "task":
+        if item.kind != "task" or item.payload.calendar_type:
             continue
         cursor, end = aware(item.start_at), aware(item.end_at)
         day = cursor.astimezone(zone).date()
@@ -824,7 +874,18 @@ def validate_items(db, user, plan, items, *, accepted=()):
     """Validate a whole selection before any domain write, under context lock."""
     zone = ZoneInfo(user.timezone)
     start, end = local_day_bounds(user.timezone, plan.week_start, days=7)
-    windows = busy_windows(db, user, plan.week_start, plan.goals.get("busySlots", []))
+    windows = busy_windows(
+        db,
+        user,
+        plan.week_start,
+        [],
+        replacing=plan.goals.get("replaceWeekRevision") is not None,
+    )
+    reserved = [
+        (slot, slot.window(plan.week_start, zone))
+        for raw in plan.goals.get("busySlots", [])
+        for slot in [BusySlot.model_validate(raw)]
+    ]
     intervals = [
         (datetime.fromisoformat(w["startAt"]), datetime.fromisoformat(w["endAt"]))
         for w in windows
@@ -837,6 +898,17 @@ def validate_items(db, user, plan, items, *, accepted=()):
             raise Problem(
                 422, "Mục đề xuất phải nằm trong tuần và đúng dayDate địa phương."
             )
+        for slot, window in reserved:
+            at, stop = (datetime.fromisoformat(window[k]) for k in ("startAt", "endAt"))
+            own_slot = (
+                item.kind == "task"
+                and slot.calendar_type is not None
+                and item.payload.calendar_type == slot.calendar_type
+                and item.start_at == at
+                and item.end_at == stop
+            )
+            if not own_slot and item.start_at < stop and item.end_at > at:
+                raise Problem(422, "Khung giờ đề xuất trùng lịch bận hoặc giờ nghỉ.")
         if any(item.start_at < stop and item.end_at > at for at, stop in intervals):
             raise Problem(
                 422, "Khung giờ đề xuất trùng lịch hoặc trùng mục khác được chọn."
@@ -973,7 +1045,12 @@ def accept_plan(
     scope = f"POST /api/v1/week-plans/{id}:accept"
     fingerprint = hashlib.sha256(
         json.dumps(
-            {"body": body.model_dump(mode="json", by_alias=True), "ifMatch": if_match},
+            {
+                "body": body.model_dump(
+                    mode="json", by_alias=True, exclude_defaults=True
+                ),
+                "ifMatch": if_match,
+            },
             sort_keys=True,
             separators=(",", ":"),
         ).encode()
@@ -1007,6 +1084,18 @@ def accept_plan(
     if not selected:
         raise Problem(409, "Không còn mục chưa nhận.")
     accepted = [i for i in output.items if i.accepted]
+    replacement = plan.goals.get("replaceWeekRevision")
+    if body.replace_week != (replacement is not None):
+        raise Problem(409, "Cần xác nhận đúng lựa chọn thêm hoặc thay lịch tuần.")
+    if body.replace_week:
+        if accepted or replacement != context.revision:
+            raise Problem(409, "Lịch đã thay đổi. Hãy duyệt lại tuần cần thay.")
+        # One transaction with the insert below. Keep standalone tasks and
+        # completed history, and never repeat removal on a partial acceptance.
+        week_schedule.remove_entries(
+            db, user, week_schedule.entries(db, user, plan.week_start), keep_tasks=True
+        )
+        plan.goals = {k: v for k, v in plan.goals.items() if k != "replaceWeekRevision"}
     validate_items(db, user, plan, selected, accepted=accepted)
     selected_ids = {i.id for i in selected}
     workout_days = {i.day_date for i in (*accepted, *selected) if i.kind == "workout"}

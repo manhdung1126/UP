@@ -301,9 +301,9 @@ def main():
             if value.get("x-implementation-status") == "planned"
         }
         errors, notes = [], []
-        if len(expected) != 73 or marked != PLANNED:
+        if len(expected) != 80 or marked != PLANNED:
             errors.append(
-                f"Contract: expected 73 operations and planned={sorted(PLANNED)}, got {len(expected)}, {sorted(marked)}"
+                f"Contract: expected 80 operations and planned={sorted(PLANNED)}, got {len(expected)}, {sorted(marked)}"
             )
         wanted = set(expected) - PLANNED
         if set(actual) != wanted:

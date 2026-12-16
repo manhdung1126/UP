@@ -37,6 +37,32 @@ PLAN = {
     "shareContext": True,
     "provider": "automatic",
 }
+
+
+def run_response(minutes=30, hour=6):
+    from datetime import timedelta
+
+    from app.fitness import RUN_ID
+
+    items = []
+    for day in (22, 25):
+        start = datetime(2026, 12, day, hour, tzinfo=UTC)
+        items.append(
+            {
+                "kind": "workout",
+                "title": "Chạy bộ",
+                "dayDate": f"2026-12-{day}",
+                "startAt": start.isoformat(),
+                "endAt": (start + timedelta(minutes=minutes)).isoformat(),
+                "payload": {
+                    "estimatedDurationMinutes": minutes,
+                    "exercises": [{"exerciseId": str(RUN_ID), "sets": 1, "reps": 1}],
+                },
+            }
+        )
+    return json.dumps({"items": items}, ensure_ascii=False)
+
+
 OUTPUT = {
     "items": [
         {
@@ -68,7 +94,9 @@ class SQLiteUTCDateTime(TypeDecorator):
 def environment(monkeypatch):
     monkeypatch.delenv("UP_LLM_API_KEY", raising=False)
     monkeypatch.delenv("UP_GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("UP_OPENROUTER_API_KEY", raising=False)
     app = create_app("postgresql+psycopg://up@127.0.0.1/up_unit_test", "x" * 40)
+    app.state.ai_queue_enabled = False
     app.state.engine.dispose()
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
@@ -103,6 +131,17 @@ def environment(monkeypatch):
                 if isinstance(result, str) and result != "valid"
                 else json.dumps(OUTPUT)
             )
+            if "87949f8f-2fdb-4f9e-85b7-2b919d3494a1" in content:
+                prompt = json.loads(request.content)["messages"][1]["content"]
+                context = json.loads(
+                    prompt.split("\n", 1)[1].split("\nUser request", 1)[0]
+                )
+                code = next(
+                    e["exerciseId"]
+                    for e in context["exerciseCatalog"]
+                    if e["name"] == "Chạy bộ"
+                )
+                content = content.replace("87949f8f-2fdb-4f9e-85b7-2b919d3494a1", code)
             return httpx.Response(
                 200, json={"choices": [{"message": {"content": content}}]}
             )
@@ -110,18 +149,24 @@ def environment(monkeypatch):
         return APIKeyProvider(
             api_key="private-" + label,
             models=label + "-model",
-            base_url="https://api.groq.com/openai/v1"
+            base_url="https://openrouter.ai/api/v1"
+            if label == "openrouter"
+            else "https://api.groq.com/openai/v1"
             if label == "groq"
             else "https://generativelanguage.googleapis.com/v1beta/openai",
             transport=httpx.MockTransport(handler),
         )
 
-    def configure(primary=200, backup=200):
+    def configure(primary=200, backup=200, third=None):
         app.state.llm_provider = (
             provider("gemini", primary) if primary is not None else APIKeyProvider()
         )
         app.state.groq_provider = (
             provider("groq", backup) if backup is not None else APIKeyProvider()
+        )
+
+        app.state.openrouter_provider = (
+            provider("openrouter", third) if third is not None else APIKeyProvider()
         )
 
     configure()
@@ -157,64 +202,6 @@ def environment(monkeypatch):
     engine.dispose()
 
 
-def test_shift_and_gym_fallback_accepts_real_timeline_entries(environment):
-    env = environment
-    env.configure(None, None)
-    for date in (21, 23, 25):
-        assert (
-            env.client.post(
-                "/api/v1/events",
-                headers=env.auth,
-                json={
-                    "title": "Busy",
-                    "startAt": f"2026-12-{date}T11:00:00Z",
-                    "endAt": f"2026-12-{date}T12:00:00Z",
-                },
-            ).status_code
-            == 201
-        )
-    body = {
-        **PLAN,
-        "requestText": "Học Máy học thứ 5 ca 2, phòng 408-B. Tập gym 3 buổi lúc 18h, nghỉ Chủ nhật.",
-    }
-    response = env.client.post("/api/v1/ai/week-plans", headers=env.auth, json=body)
-    assert response.status_code == 201, response.text
-    items = response.json()["plan"]["items"]
-    assert len(items) == 4
-    (lesson,) = [i for i in items if i["kind"] == "task"]
-    assert "408-B" in lesson["title"] and lesson["payload"]["estimateMinutes"] == 150
-    assert lesson["startAt"] == "2026-12-24T03:00:00Z"
-    gyms = [i for i in items if i["kind"] == "workout"]
-    assert {i["dayDate"] for i in gyms} == {"2026-12-22", "2026-12-24", "2026-12-26"}
-    assert len({i["title"] for i in gyms}) == 3
-    assert all(
-        len(i["payload"]["exercises"]) == 4 and i["startAt"].endswith("11:00:00Z")
-        for i in gyms
-    )
-    path = "/api/v1/timeline?fromDate=2026-12-21&toDate=2026-12-28"
-    assert len(env.client.get(path, headers=env.auth).json()["blocks"]) == 3
-    result = env.client.post(
-        response.headers["location"] + ":accept",
-        headers={
-            **env.auth,
-            "If-Match": response.headers["etag"],
-            "Idempotency-Key": "abcd" * 8,
-        },
-        json={"acceptAll": True},
-    )
-    assert result.status_code == 200, result.text
-    actual = env.client.get(path, headers=env.auth).json()
-    assert any(block["title"] == lesson["title"] for block in actual["blocks"])
-    # SQLite lacks the interval arithmetic used by the PostgreSQL timeline query.
-    with env.sessions() as db:
-        sessions = list(db.scalars(select(WorkoutSession)))
-        assert len(sessions) == 3
-        assert all(
-            s.status == "planned" and len(s.planned_content["exercises"]) == 4
-            for s in sessions
-        )
-
-
 def test_provider_gets_public_catalog_and_wrong_shift_is_rejected(environment):
     env = environment
     env.configure("valid", None)
@@ -223,11 +210,7 @@ def test_provider_gets_public_catalog_and_wrong_shift_is_rejected(environment):
         json={**PLAN, "requestText": "Sắp cho tôi Học SOA thứ 3 ca 1"},
         headers=env.auth,
     )
-    assert result.status_code == 201, result.text
-    assert result.json()["provider"] == "template"
-    (item,) = result.json()["plan"]["items"]
-    assert item["startAt"] == "2026-12-22T00:00:00Z"
-    assert item["endAt"] == "2026-12-22T02:50:00Z"
+    assert result.status_code == 503, result.text
     prompt = json.loads(env.calls[0][1].content)["messages"][1]["content"]
     context = json.loads(prompt.split("\n", 1)[1].split("\nUser request", 1)[0])
     assert context["studyShifts"]["ca 3"] == ["13:20", "16:10"]
@@ -340,6 +323,59 @@ def test_image_consent_limits_and_slot_validation(environment):
         assert db.scalar(select(func.count()).select_from(WeekPlan)) == 0
 
 
+def test_image_tries_next_gemini_when_first_model_is_busy(environment):
+    env = environment
+    output = {
+        "slots": [{"weekday": 1, "start": "07:00", "end": "09:50"}],
+        "partial": False,
+    }
+    env.configure([503, json.dumps(output)], None)
+    env.app.state.llm_provider.models = ("gemini-model", "gemini-lite")
+    result = env.client.post(
+        "/api/v1/ai/schedule-image",
+        json={"jpeg": "/9j/4AAQSkZJRgD/2Q==", "shareImage": True},
+        headers=env.auth,
+    )
+    assert result.status_code == 200, result.text
+    assert result.json()["slots"][0]["start"] == "07:00"
+    assert [json.loads(r.content)["model"] for _, r in env.calls] == [
+        "gemini-model",
+        "gemini-lite",
+    ]
+
+
+@pytest.mark.parametrize(
+    "label,weekday", [("Thứ 2", 1), ("T5", 4), ("Friday", 5), ("Chủ nhật", 7)]
+)
+def test_image_uses_visible_weekday_label_instead_of_model_number(
+    environment, label, weekday
+):
+    env = environment
+    env.configure(
+        json.dumps(
+            {
+                "slots": [
+                    {
+                        "weekdayLabel": label,
+                        "weekday": 2,
+                        "start": "06:00",
+                        "end": "11:30",
+                    }
+                ],
+                "partial": False,
+            }
+        )
+    )
+    result = env.client.post(
+        "/api/v1/ai/schedule-image",
+        json={"jpeg": "/9j/4AAQSkZJRgD/2Q==", "shareImage": True},
+        headers=env.auth,
+    )
+    assert result.status_code == 200, result.text
+    assert result.json()["slots"][0]["weekday"] == weekday
+    assert "weekdayLabel" not in result.json()["slots"][0]
+
+
 def test_image_slots_persist_through_draft_edit_and_two_run_fallback(environment):
     from app.fitness import RUN_ID
 
@@ -349,7 +385,9 @@ def test_image_slots_persist_through_draft_edit_and_two_run_fallback(environment
         {"weekday": 1, "start": "06:00", "end": "12:00"},
         {"weekday": 4, "start": "06:00", "end": "12:00"},
     ]
-    env.configure([json.dumps({"slots": slots, "partial": True}), 503], None)
+    env.configure(
+        [json.dumps({"slots": slots, "partial": True}), run_response(45, hour=0)], None
+    )
     result = env.client.post(
         "/api/v1/ai/schedule-image",
         json={"jpeg": photo, "shareImage": True},
@@ -370,7 +408,10 @@ def test_image_slots_persist_through_draft_edit_and_two_run_fallback(environment
     assert "2026-12-21T05:00:00+00:00" in env.calls[1][1].content.decode()
     location = response.headers["location"]
     draft = env.client.get(location, headers=env.auth).json()
-    assert draft["goals"]["busySlots"] == slots
+    assert [
+        {k: v for k, v in slot.items() if v is not None}
+        for slot in draft["goals"]["busySlots"]
+    ] == slots
     runs = draft["items"]
     assert len(runs) == 2 and len({i["dayDate"] for i in runs}) == 2
     assert all(i["dayDate"] not in ("2026-12-21", "2026-12-24") for i in runs)
@@ -437,7 +478,7 @@ def test_image_slots_persist_through_draft_edit_and_two_run_fallback(environment
 )
 def test_running_requests_never_become_gym_or_study(environment, text):
     env = environment
-    env.configure("valid", None)
+    env.configure(run_response(hour=11 if "18h" in text else 0), None)
     response = env.client.post(
         "/api/v1/ai/week-plans", json={**PLAN, "requestText": text}, headers=env.auth
     )
@@ -498,29 +539,15 @@ def test_primary_failure_uses_independent_groq_credentials(environment, primary)
 
 
 @pytest.mark.parametrize("primary,backup", [(429, 429), (None, None), (503, None)])
-def test_exhausted_or_missing_providers_create_validated_template_draft(
+def test_exhausted_or_missing_providers_never_create_template(
     environment, primary, backup
 ):
     env = environment
-    env.configure(primary=primary, backup=backup)
+    env.configure(primary, backup)
     response = env.client.post("/api/v1/ai/week-plans", json=PLAN, headers=env.auth)
-    assert response.status_code == 201, response.text
-    data = response.json()
-    assert data["provider"] == "template" and data["plan"]["source"] == "mock"
-    assert data["plan"]["items"]
-    assert "chưa diễn giải yêu cầu tự do" in data["plan"]["rationale"]
+    assert response.status_code == 503, response.text
     with env.sessions() as db:
-        assert db.scalar(select(func.count()).select_from(Task)) == 0
-    accepted = env.client.post(
-        response.headers["location"] + ":accept",
-        headers={
-            **env.auth,
-            "If-Match": response.headers["etag"],
-            "Idempotency-Key": "template-confirm",
-        },
-        json={"acceptAll": True},
-    )
-    assert accepted.status_code == 200, accepted.text
+        assert db.scalar(select(func.count()).select_from(WeekPlan)) == 0
 
 
 def test_template_moves_around_existing_busy_time(environment):
@@ -536,18 +563,13 @@ def test_template_moves_around_existing_busy_time(environment):
         },
     )
     assert busy.status_code == 201
-    response = env.client.post("/api/v1/ai/week-plans", json=PLAN, headers=env.auth)
-    assert response.status_code == 201, response.text
-    left, right = (
-        datetime(2026, 12, 21, 1, tzinfo=UTC),
-        datetime(2026, 12, 21, 5, tzinfo=UTC),
+    response = env.client.post(
+        "/api/v1/ai/week-plans",
+        json={**PLAN, "requestText": "Thêm 2 buổi chạy sáng"},
+        headers=env.auth,
     )
-    for item in response.json()["plan"]["items"]:
-        start, end = (
-            datetime.fromisoformat(item["startAt"]),
-            datetime.fromisoformat(item["endAt"]),
-        )
-        assert not (start < right and end > left)
+    assert response.status_code == 503, response.text
+    assert env.client.get(busy.headers["location"], headers=env.auth).status_code == 200
 
 
 def test_no_consent_no_network_or_template_write(environment):
@@ -570,7 +592,7 @@ def test_session_or_revision_failure_does_not_trigger_more_inference(status):
         return "{}", {}
 
     provider = SimpleNamespace(
-        enabled=True, available=lambda: True, models=["test"], generate=generate
+        enabled=True, available=lambda *_: True, models=["test"], generate=generate
     )
 
     def consume(*_):
@@ -582,7 +604,6 @@ def test_session_or_revision_failure_does_not_trigger_more_inference(status):
             provider,
             "private context",
             consume,
-            lambda: calls.append("template"),
             repair_prompt=lambda *_: calls.append("unexpected-repair"),
         )
     assert error.value.status == status
@@ -685,7 +706,7 @@ def test_empty_template_has_no_partial_write(environment):
     body = json.loads(json.dumps(PLAN))
     body["plan"]["goals"].update(workoutDaysPerWeek=0, maxStudyHoursPerDay=0)
     response = env.client.post("/api/v1/ai/week-plans", json=body, headers=env.auth)
-    assert response.status_code == 422
+    assert response.status_code == 503
     with env.sessions() as db:
         assert db.scalar(select(func.count()).select_from(WeekPlan)) == 0
 
@@ -697,3 +718,61 @@ def test_explicit_provider_does_not_silently_switch_credentials(environment):
     response = env.client.post("/api/v1/ai/week-plans", json=body, headers=env.auth)
     assert response.status_code == 429
     assert [name for name, _ in env.calls] == ["gemini"]
+
+
+def test_unrecognized_request_never_fills_week_with_unrequested_items(environment):
+    env = environment
+    env.configure(None, None)
+    result = env.client.post("/api/v1/ai/week-plans", json=PLAN, headers=env.auth)
+    assert result.status_code == 503
+    with env.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(WeekPlan)) == 0
+
+
+def test_named_work_and_rest_are_reviewed_then_saved_as_events(environment):
+    from app.models import Event
+
+    env = environment
+    env.configure(run_response(hour=0), None)
+    body = json.loads(json.dumps(PLAN))
+    body["requestText"] = "Thêm 2 buổi chạy sáng"
+    body["plan"]["goals"]["busySlots"] = [
+        {
+            "weekday": 1,
+            "start": "07:00",
+            "end": "18:00",
+            "title": "Ca làm",
+            "calendarType": "work",
+        },
+        {
+            "weekday": 7,
+            "start": "00:00",
+            "end": "24:00",
+            "title": "Nghỉ cả ngày",
+            "calendarType": "rest",
+        },
+    ]
+    result = env.client.post("/api/v1/ai/week-plans", json=body, headers=env.auth)
+    assert result.status_code == 201, result.text
+    items = result.json()["plan"]["items"]
+    fixed = [i for i in items if i["kind"] == "task"]
+    runs = [i for i in items if i["kind"] == "workout"]
+    assert len(fixed) == 2 and len(runs) == 2
+    assert {i["title"] for i in fixed} == {"Ca làm", "Nghỉ cả ngày"}
+    assert all(i["dayDate"] != "2026-12-27" for i in runs)
+    with env.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(Event)) == 0
+    accepted = env.client.post(
+        result.headers["location"] + ":accept",
+        json={"acceptAll": True},
+        headers={
+            **env.auth,
+            "If-Match": result.headers["etag"],
+            "Idempotency-Key": "fixed-real-schedule",
+        },
+    )
+    assert accepted.status_code == 200, accepted.text
+    with env.sessions() as db:
+        events = list(db.scalars(select(Event)))
+        assert {e.category for e in events} == {"work", "rest"}
+        assert db.scalar(select(func.count()).select_from(Task)) == 0

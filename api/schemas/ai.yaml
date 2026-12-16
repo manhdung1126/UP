@@ -62,7 +62,7 @@ AIPlanOut:
       - chatgpt
       - api-key
       - groq
-      - template
+      - openrouter
       title: Provider
       default: chatgpt
     model:
@@ -375,6 +375,7 @@ PlanCreate:
   title: PlanCreate
 PlanGoals:
   properties:
+    replaceWeekRevision: {type: integer, minimum: 0, nullable: true}
     busySlots:
       type: array
       maxItems: 80
@@ -621,6 +622,7 @@ TaskItem:
   title: TaskItem
 TaskPayload:
   properties:
+    calendarType: {type: string, enum: [study, work, rest, busy], nullable: true}
     priority:
       type: string
       enum:

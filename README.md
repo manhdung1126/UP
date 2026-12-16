@@ -83,13 +83,19 @@ Trong **Kế hoạch tuần**, thử nhập “Học SOA thứ 3 ca 1. Tập gym
 Chạm mục có dấu ✦ để xem, sửa hoặc bỏ chọn. Chỉ khi xác nhận thì các mục đã chọn
 mới vào lịch. Nút **Mở lịch theo ca** đưa bạn đến tuần vừa thêm.
 
-Để xếp lịch quanh giờ học hoặc ca làm, chọn tuần rồi mở **AI → Ảnh lịch**.
+Để xếp lịch quanh giờ học hoặc ca làm, chọn tuần rồi bấm **Thêm ảnh hoặc nhập giờ bận**.
 Chọn ảnh có đủ thứ và giờ, che thông tin riêng tư trước khi bấm **Gửi ảnh cho
 Gemini để đọc lịch**. Bạn có thể thêm ảnh khác, sửa giờ hoặc nhập tay khi Gemini
 bận. Bấm **Dùng giờ bận** rồi chọn **2 buổi chạy** hoặc nhập “Thêm 2 buổi chạy
-sáng, mỗi buổi 30 phút”. Cho phép dùng thông tin lịch và bấm **Tạo lịch tuần**.
-UP tránh các giờ bận đó khi xếp lịch tuần đã chọn. Các ô trong ảnh không tự
-trở thành sự kiện.
+sáng, mỗi buổi 30 phút”. Bấm **Xếp lịch cho tôi** để tạo bản nháp.
+UP tránh giờ học, giờ làm và giờ nghỉ khi xếp các việc bạn yêu cầu. Đặt tên
+và loại lịch cho từng khoảng. Các khoảng này được duyệt cùng bản nháp rồi mới
+trở thành sự kiện khi bạn xác nhận. Các thiết lập nâng cao nằm trong **Tùy chọn thêm**.
+Ở tab **Đã lưu**, bấm **Xóa** trên kế hoạch cần bỏ. Xóa kế hoạch đã lưu giữ
+nguyên các hoạt động đã xác nhận trong lịch.
+Để dọn lịch thực tế, chọn **Xóa lịch tuần**, chọn tuần rồi **Xem các mục sẽ xóa**.
+Xác nhận để xóa sự kiện bắt đầu trong tuần, buổi tập/bữa ăn còn dự kiến. Lịch sử
+đã tập, đã ăn và kế hoạch đã lưu được giữ lại.
 
 ## Chạy native trên Mac Intel
 
@@ -203,3 +209,14 @@ Bản prototype dùng dữ liệu mẫu nằm trong [docs](docs/). Xem [hướng
 Slide và bản giảng phân biệt kết quả thiết kế/mock tuần 12 với backend/database tuần 13. Collection đã chạy trực tiếp trên Mac với PostgreSQL 17.7: 15 request và 26 assertion đạt. [Bộ demo từng bước](backend/demo/README.md) có nút khởi động, nhấn Enter gửi từng request, xem database và dừng dịch vụ; dùng được trên Mac Intel không có Docker.
 
 [Báo cáo Core ngày 06/12](reports/report-core.md) ghi bằng chứng cho checklist C00–C05 và Q01–Q04, gồm [Backend/Docker CI](https://github.com/manhdung1126/UP/actions/runs/47666198122), [OpenAPI CI](https://github.com/manhdung1126/UP/actions/runs/47666198196) và [slide Core](reports/slides/UP-core.pdf). Xem thêm [ADR-001 Tuần 13](design/ADR-001-week13.md) và [bằng chứng demo native Tuần 13](reports/evidence/week13/mac-demo/summary.json).
+
+### Hàng chờ AI trên bản web
+
+Kế hoạch tuần dùng Gemini → Groq → OpenRouter. Đặt `UP_OPENROUTER_API_KEY`
+trong `.env`, mặc định model là `openrouter/free`. Chạy lại API bằng Compose sau
+khi sửa cấu hình. Key chỉ nằm trên máy chủ.
+
+Khi AI bận, UP lưu yêu cầu vào PostgreSQL và tự thử tối đa 6 lần. Bạn có thể
+đóng/tải lại trang rồi mở lại Kế hoạch tuần để xem tiến độ hoặc hủy yêu cầu.
+Khi có kết quả, UP mở lịch AI để bạn duyệt. Hết lượt tự động vẫn giữ yêu cầu
+và có nút **Thử lại với AI**. Luồng này không tạo lịch từ mẫu.

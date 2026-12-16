@@ -62,7 +62,8 @@ def response_headers(response, path, request_id):
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
     if path.startswith("/api/v1/"):
-        response.headers["Cache-Control"] = "private, no-store"
+        # CDN compression can weaken ETag "1" to W/"1", breaking If-Match writes.
+        response.headers["Cache-Control"] = "private, no-store, no-transform"
     return response
 
 

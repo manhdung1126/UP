@@ -106,6 +106,60 @@ def _register_and_login(client, origin):
     return headers, UUID(user["id"])
 
 
+def test_replacement_ai_draft_reuses_old_times_without_deleting(engine, monkeypatch):
+    from copy import deepcopy
+
+    def handler(request):
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": json.dumps(VALID_PLAN_PAYLOAD)}}]
+            },
+        )
+
+    app = _make_remote_env(engine, monkeypatch, handler)
+    try:
+        with TestClient(app, base_url=PUBLIC_ORIGIN) as client:
+            headers, _ = _register_and_login(client, PUBLIC_ORIGIN)
+            event = client.post(
+                "/api/v1/events",
+                headers=headers,
+                json={
+                    "title": "Cũ",
+                    "startAt": "2026-12-14T02:00:00Z",
+                    "endAt": "2026-12-14T03:00:00Z",
+                },
+            )
+            assert event.status_code == 201
+            payload = deepcopy(PLAN_REQUEST)
+            preview = client.get("/api/v1/week-schedules/2026-12-14", headers=headers)
+            payload["plan"]["goals"]["replaceWeekRevision"] = int(
+                preview.headers["etag"].strip('"')
+            )
+            draft = client.post("/api/v1/ai/week-plans", headers=headers, json=payload)
+            assert draft.status_code == 201, draft.text
+            assert (
+                client.get(event.headers["location"], headers=headers).status_code
+                == 200
+            )
+            result = client.post(
+                draft.headers["location"] + ":accept",
+                headers={
+                    **headers,
+                    "If-Match": draft.headers["etag"],
+                    "Idempotency-Key": "replace",
+                },
+                json={"acceptAll": True, "replaceWeek": True},
+            )
+            assert result.status_code == 200, result.text
+            assert (
+                client.get(event.headers["location"], headers=headers).status_code
+                == 404
+            )
+    finally:
+        app.state.engine.dispose()
+
+
 def test_provider_status_auth_and_url_validation(client, auth):
     assert client.get("/api/v1/ai/provider").status_code == 401
     tool = client.post(

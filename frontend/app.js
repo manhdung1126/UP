@@ -49,10 +49,22 @@
     mealsRequest: 0,
     daySummaryRequest: 0,
     pendingPlanAccept: null,
+    weekPlanStep: "busy",
+    busyCalendarBlocks: [],
+    busyCalendarWeek: null,
+    busyRevision: null,
+    weekMode: null,
+    busyCalendarRequest: 0,
+    busyCalendarLoading: false,
+    busyCalendarError: null,
+    busyConfirmedWeek: null,
+    busyPreviewDay: null,
+    busyFileName: null,
     timelineRequest: 0,
     shiftRequest: 0,
   };
   let restTimerInterval = null;
+  let membership;
   let restTimerRemaining = 0;
   let restTimerTotal = 0;
   let timelineClockInterval = null;
@@ -337,13 +349,7 @@
       }
     }
   }
-  function setWeekPlanMode(mode) {
-    const isAi = mode === "ai";
-    $("wp-mode-ai").setAttribute("aria-pressed", String(isAi));
-    $("wp-mode-template").setAttribute("aria-pressed", String(!isAi));
-    $("weekplan-ai-panel").hidden = !isAi;
-    $("plan-manual-fields").hidden = isAi;
-  }
+  function setWeekPlanMode() { $("weekplan-ai-panel").hidden = false; }
   function openSheet(id) {
     const dlg = $(id);
     if (dlg && !dlg.open) dlg.showModal();
@@ -390,6 +396,10 @@
       content.append(node("p", payload.estimatedDurationMinutes
         ? "Chạy bộ · " + num(payload.estimatedDurationMinutes) + " phút"
         : "Chạy bộ theo thời lượng"));
+      return content;
+    }
+    if (kind === "task" && payload.calendarType) {
+      content.append(node("p", {study:"Lịch học",work:"Công việc",rest:"Nghỉ ngơi",busy:"Lịch bận"}[payload.calendarType] + " · " + num(payload.estimateMinutes) + " phút"));
       return content;
     }
     if (kind === "task") {
@@ -734,6 +744,14 @@
     message("auth-message");
   }
   function signOut(note = "Đã đăng xuất trên tab này.") {
+    stopQueuedAI();
+    state.busyCalendarRequest++;
+    state.busyCalendarBlocks = [];
+    state.weekMode = state.busyRevision = null;
+    closeSheet("week-mode-sheet");
+    state.busyCalendarWeek = state.busyConfirmedWeek = state.busyFileName = state.busyPreviewDay = null;
+    state.busyCalendarLoading = false;
+    state.busyCalendarError = null;
     closeSheet("schedule-sheet");
     clearScheduleImage();
     setBusySlots([]);
@@ -758,6 +776,10 @@
     state.timelineRequest++;
     state.shiftRequest++;
     $("shift-week").replaceChildren();
+    clearOverview();
+    closeSheet("overview-sheet");
+    $("overview-details").replaceChildren();
+    $("overview-greeting").textContent = "";
     $("shift-range").textContent = "";
     state.todaySummaryRequest++;
     state.mealsRequest++;
@@ -776,10 +798,9 @@
     state.planSelection.clear();
     state.planTimeline = state.planOrigin = null;
     state.planReadRequest++;
-    setWeekPlanStep("input");
+    setWeekPlanStep("busy");
     state.planEtag = null;
     state.planDayFilter = "all";
-    state.lastAcceptedDay = null;
     state.pendingPlanAccept = null;
     state.mealItems = [];
     stopRestTimer();
@@ -1019,6 +1040,7 @@
     }
     state.userId = me.data.id;
     state.userTimezone = me.data.timezone;
+    await membership.setAccount(me.data);
     state.reauth = false;
     [
       "global-message",
@@ -1117,6 +1139,7 @@
       const { data: me } = await api("/users/me");
       state.userId = me.id;
       state.userTimezone = me.timezone;
+      await membership.setAccount(me);
       setNutritionDay(nutritionDate());
       state.reauth = false;
       $("user-name").textContent = me.displayName;
@@ -1576,6 +1599,179 @@
       if (bottom > 0) board.scrollTop += bottom + 14;
     }
   }
+  const phoneOverview = matchMedia("(max-width: 760px)");
+  const overviewTypes = {
+    work: ["Việc", "work"], study: ["Học", "study"], workout: ["Tập", "fitness"],
+    rest: ["Nghỉ", "rest"], meal: ["Ăn", "nutrition"],
+  };
+  let overviewTimer, overviewObserver;
+  function clearOverview() {
+    clearInterval(overviewTimer);
+    $("overview-next").replaceChildren();
+    overviewObserver?.disconnect();
+  }
+  function overviewIcon(name) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const use = document.createElementNS(svg.namespaceURI, "use");
+    use.setAttribute("href", "#i-" + name);
+    svg.classList.add("icon");
+    svg.setAttribute("aria-hidden", "true");
+    svg.append(use);
+    return svg;
+  }
+  function overviewTime(block, zone) {
+    const { parts, clock } = window.UPWeekTimeline;
+    const start = parts(block.startAt, zone), end = parts(block.endAt, zone);
+    const finish = end.date === start.date ? clock(end.minute)
+      : end.minute === 0 && end.date === nextDay(start.date) ? "24:00"
+      : shortDay(end.date) + " " + clock(end.minute);
+    return shortDay(start.date) + " · " + clock(start.minute) + " – " + finish +
+      (block.endEstimated ? " ~" : "");
+  }
+  function overviewDetails(heading, blocks, zone, day, shift) {
+    $("overview-heading").textContent = heading;
+    const list = $("overview-details");
+    list.replaceChildren();
+    for (const block of blocks) {
+      const type = window.UPWeekTimeline.activityType(block);
+      const row = button("", (e) => {
+        closeSheet("overview-sheet");
+        openTimelineBlock(block, e.currentTarget);
+      }, "ov-row");
+      row.dataset.type = type;
+      const copy = node("span");
+      copy.append(node("strong", block.title), node("small", overviewTime(block, zone)));
+      if (block.columns > 1) copy.append(node("small", "Trùng giờ", "ov-conflict"));
+      row.append(overviewIcon(overviewTypes[type][1]), copy, node("span", "›"));
+      list.append(row);
+    }
+    if (day) list.append(button("+ Thêm sự kiện", () => {
+      closeSheet("overview-sheet");
+      openNewEventSheet(null, day, shift);
+    }, "btn-indigo"));
+    openSheet("overview-sheet");
+  }
+  function renderHighlights(events, zone) {
+    const now = Date.now();
+    const { work, study } = window.UPWeekTimeline.weekHighlights(events, now);
+    const highlights = $("overview-next");
+    const focused = highlights.contains(document.activeElement) && document.activeElement.dataset.type;
+    highlights.replaceChildren();
+    for (const [type, title, items] of [
+      ["work", "Công việc sắp tới", work], ["study", "Lịch học tiếp theo", study],
+    ]) {
+      const first = items[0];
+      const card = first ? button("", () => overviewDetails(title, items, zone), "ov-card")
+        : node("div", null, "ov-card is-empty");
+      card.dataset.type = type;
+      const label = node("span", null, "ov-label");
+      label.append(node("span", title));
+      if (items.length > 1) label.append(node("span", items.length, "ov-count"));
+      const copy = node("span", null, "ov-copy");
+      copy.append(label, node("strong", first?.title || (type === "work"
+        ? "Không còn việc trong tuần" : "Không còn buổi học trong tuần")));
+      if (first) {
+        const time = node("span", null, "ov-time");
+        time.append(node("span", overviewTime(first, zone)));
+        copy.append(time);
+        if (Date.parse(first.startAt) <= now) {
+          const active = node("span", null, "ov-active");
+          active.append(node("span", "Đang diễn ra", "sr-only"));
+          label.prepend(active);
+        }
+        card.setAttribute("aria-haspopup", "dialog");
+      }
+      card.append(copy);
+      highlights.append(card);
+      if (focused === type) card.focus({ preventScroll: true });
+    }
+  }
+  function renderOverview(days, events, zone) {
+    const { parts, clock, projectDay, activityType } = window.UPWeekTimeline;
+    const today = parts(new Date(), zone).date;
+    $("overview-greeting").textContent = "Chào, " + $("user-name").textContent.trim().split(/\s+/).pop() + "!";
+    $("shift-today").classList.toggle("ov-current", days.includes(today));
+    const board = node("div", null, "ov-board");
+    board.setAttribute("role", "group");
+    board.setAttribute("aria-label", "Lịch tổng thể theo ngày");
+    const rows = days.map((day, i) => {
+      const entries = projectDay(events, day, zone);
+      const row = node("div", null, "ov-row-day");
+      const heading = (i === 6 ? "CN" : "T" + (i + 2)) + " · " + shortDay(day);
+      const open = () => overviewDetails(heading, entries, zone, day);
+      const header = button("", open, "ov-day");
+      header.append(node("span", i === 6 ? "CN" : "T" + (i + 2)), node("strong", Number(day.slice(-2))));
+      header.setAttribute("aria-label", heading + ", " + entries.length + " hoạt động");
+      if (today === day) header.setAttribute("aria-current", "date");
+      const agenda = node("div", null, "ov-agenda");
+      if (!entries.length) {
+        const add = button("+ Thêm", () => openNewEventSheet(null, day), "ov-empty");
+        add.setAttribute("aria-label", "Thêm sự kiện " + shortDay(day));
+        agenda.append(add);
+      }
+      const more = button("", open, "ov-overflow");
+      more.hidden = true;
+      row.append(header, agenda, more);
+      board.append(row);
+      return { entries, heading, agenda, more, open, visible: 0 };
+    });
+    $("shift-week").replaceChildren(board);
+    // Pack the seven days into the actual available space. Long days open in full on tap.
+    overviewObserver = new ResizeObserver(([{contentRect: {width, height}}]) => {
+      if (!width || !height) return;
+      const cols = width >= 438 ? 4 : width >= 294 ? 3 : 2;
+      const lines = rows.map(() => 1);
+      let extra = Math.max(0, Math.floor((height - 14) / 40) - 7);
+      while (extra-- > 0) {
+        const longest = rows.reduce((best, row, i) =>
+          row.entries.length - lines[i] * cols > (best < 0 ? 0 : rows[best].entries.length - lines[best] * cols) ? i : best, -1);
+        if (longest < 0) break;
+        lines[longest]++;
+      }
+      board.style.gridTemplateRows = lines.map(n => "minmax(0," + n + "fr)").join(" ");
+      rows.forEach(({ entries, heading, agenda, more, open, visible }, index) => {
+        const count = Math.min(entries.length, cols * lines[index]);
+        if (!count) return;
+        agenda.style.gridTemplateColumns = "repeat(" + Math.ceil(count / lines[index]) + ",minmax(0,1fr))";
+        if (visible === count) return;
+        rows[index].visible = count;
+        agenda.replaceChildren();
+        for (const event of entries.slice(0, count)) {
+          const type = activityType(event);
+          const time = clock(event.from) + "–" + clock(event.to) + (event.endEstimated ? " ~" : "");
+          const cell = button("", open, "ov-event");
+          cell.dataset.type = type;
+          cell.append(node("strong", event.title), node("span", time));
+          if (event.columns > 1) cell.classList.add("is-clash");
+          cell.setAttribute("aria-label", [heading, event.title, time, event.columns > 1 ? "trùng giờ" : ""].join(" "));
+          agenda.append(cell);
+        }
+        more.hidden = count === entries.length;
+        more.textContent = "+" + (entries.length - count);
+        more.setAttribute("aria-label", "Xem tất cả " + entries.length + " hoạt động " + heading);
+      });
+    });
+    overviewObserver.observe(board);
+    renderHighlights(events, zone);
+    let lastUpdate = Date.now();
+    const boundaries = events.flatMap((event) => [Date.parse(event.startAt), Date.parse(event.endAt)]);
+    overviewTimer = setInterval(() => {
+      if (!board.isConnected) return clearInterval(overviewTimer);
+      if (state.page !== "planner" || $("subpanel-planner-shifts").hidden) return;
+      if (parts(new Date(), zone).date !== today) {
+        if (days.includes(today)) moveWeek(0);
+        else refreshShiftWeek();
+      } else {
+        const now = Date.now();
+        if (boundaries.some((time) => time > lastUpdate && time <= now)) renderHighlights(events, zone);
+        lastUpdate = now;
+      }
+    }, 30000);
+  }
+  phoneOverview.addEventListener("change", () => {
+    closeSheet("overview-sheet");
+    if (state.userId && !$("subpanel-planner-shifts").hidden) refreshShiftWeek();
+  });
   function refreshShiftWeek() {
     const request = ++state.shiftRequest;
     const math = window.UPWeekTimeline;
@@ -1583,6 +1779,7 @@
     const days = math.weekDays(math.mondayOf(date));
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     $("shift-range").textContent = shortDay(days[0]) + " – " + shortDay(days[6]);
+    clearOverview();
     loading("shift-week");
     return run("planner-message", null, async () => {
       try {
@@ -1590,6 +1787,10 @@
           fromDate: days[0], toDate: nextDay(days[6]), timezone: zone,
         }));
         if (state.shiftRequest !== request) return;
+        if (phoneOverview.matches) {
+          renderOverview(days, data.blocks.map(capEstimatedWorkoutBlock), zone);
+          return;
+        }
         const board = shiftBoard({
           days, zone, events: data.blocks, conflicts: data.conflicts,
           onOpen: openTimelineBlock,
@@ -4673,7 +4874,54 @@
     ]);
   }
 
+  let weekDeletePreview = null;
+  const deleteWeekDate = field($("delete-week-form"), "weekStart");
+  function resetWeekDeletion() {
+    weekDeletePreview = null;
+    $("delete-week-confirm").disabled = true;
+    $("delete-week-summary").textContent = "";
+    message("delete-week-message");
+  }
+  $("open-delete-week").addEventListener("click", () => {
+    resetWeekDeletion();
+    deleteWeekDate.value = field($("plan-form"), "weekStart").value;
+    openSheet("delete-week-sheet");
+  });
+  deleteWeekDate.addEventListener("change", () => {
+    if (deleteWeekDate.value) deleteWeekDate.value = window.UPWeekTimeline.mondayOf(deleteWeekDate.value);
+    resetWeekDeletion();
+  });
+  formAction("delete-week-form", "delete-week-message", async () => {
+    resetWeekDeletion();
+    const week = deleteWeekDate.value;
+    const {data, etag} = await api("/week-schedules/" + week);
+    if (week !== deleteWeekDate.value) return;
+    weekDeletePreview = {week, etag, total:data.total};
+    $("delete-week-summary").textContent = data.total
+      ? `Tuần ${shortDay(week)} có ${data.events} sự kiện, ${data.workouts} buổi tập dự kiến và ${data.meals} bữa dự kiến sẽ được xóa.`
+      : "Tuần này không có lịch cần xóa.";
+    $("delete-week-confirm").disabled = !data.total;
+  });
+  $("delete-week-confirm").addEventListener("click", (event) => run("delete-week-message", event.currentTarget, async () => {
+    const preview = weekDeletePreview;
+    if (!preview) return;
+    if (!(await uiConfirm($("delete-week-summary").textContent + " Lịch đã xóa không thể khôi phục trong app.", {title:"Xóa lịch tuần", confirmText:"Xóa lịch tuần", danger:true}))) return;
+    try {
+      const {data} = await api("/week-schedules/" + preview.week, {method:"DELETE", etag:preview.etag});
+      resetWeekDeletion();
+      $("delete-week-summary").textContent = `Đã xóa ${data.total} mục của tuần ${shortDay(preview.week)}.`;
+      await loadPlans();
+      if ($("timeline-date").value) await loadTimeline();
+      if (state.plan?.weekStart === preview.week) setWeekPlanStep("busy");
+    } catch (error) {
+      resetWeekDeletion();
+      throw error;
+    }
+  }).finally(() => { $("delete-week-confirm").disabled = !weekDeletePreview?.total; }));
   async function loadPlans() {
+    if (state.page === "weekplan") Promise.all([loadBusyCalendar(), resumeQueuedAI()])
+      .then(offerWeekMode)
+      .catch((error) => { if (!error.cancelled) message("weekplan-message",error.message,true); });
     // Connection failures must not prevent the manual planning workflow.
     loadAIConnection().catch((error) => {
       if (!error.cancelled) $("ai-status").textContent = error.message;
@@ -4683,6 +4931,10 @@
     const { data } = await api(
       `/week-plans${query({ page: state.planPage, size: pageSize, status: $("plan-filter").value })}`,
     );
+    if (!data.items.length && state.planPage > 1) {
+      state.planPage--;
+      return loadPlans();
+    }
     $("plan-list").replaceChildren(
       ...data.items.map((plan) => {
         const card = node("article", null, "item");
@@ -4711,6 +4963,31 @@
             }),
           ),
         );
+        card.lastElementChild.classList.add("primary");
+        card.append(button("Xóa", (click) =>
+          run("weekplan-message", click.currentTarget, async () => {
+            const confirmed = await uiConfirm(
+              "Xóa kế hoạch tuần đã lưu này? Các hoạt động đã thêm vào lịch vẫn được giữ. Thao tác xóa không thể hoàn tác.",
+              {title: "Xóa kế hoạch đã lưu", confirmText: "Xóa kế hoạch", danger: true},
+            );
+            if (!confirmed) return;
+            await api(`/week-plans/${plan.id}`, {
+              method: "DELETE", etag: `"${plan.version}"`,
+            });
+            if (state.plan?.id === plan.id) {
+              state.plan = null;
+              state.planEtag = null;
+              state.planOrigin = null;
+              state.planSelection = new Set();
+              state.planReadRequest++;
+              state.pendingPlanAccept = null;
+              $("plan-id").value = "";
+              $("plan-detail").replaceChildren();
+              setWeekPlanStep("busy");
+            }
+            await loadPlans();
+            message("weekplan-message", "Đã xóa kế hoạch đã lưu.");
+          }), "danger saved-plan-delete"));
         return card;
       }),
     );
@@ -4756,7 +5033,7 @@
     if (data.activeProfileId) $("ai-profile").value = data.activeProfileId;
     const selectedSource = $("ai-source").value || "automatic";
     fillOptions("ai-source", [
-      { id: "automatic", name: "Tự động · Có dự phòng" },
+      { id: "automatic", name: "Tự động" },
       ...(data.enabled ? [{ id: "chatgpt", name: "ChatGPT local" }] : []),
     ]);
     $("ai-source-wrap").hidden = !data.enabled;
@@ -4773,9 +5050,9 @@
     $("ai-model-wrap").hidden = selected === "automatic";
     if (selected === "automatic") {
       $("ai-oauth-bar").hidden = true;
-      $("ai-consent-target").textContent = "Google Gemini và Groq dự phòng";
+      $("ai-consent-target").textContent = "Google Gemini, Groq và OpenRouter dự phòng";
       fillOptions("ai-model", [{ id: "automatic", name: "Tự động" }]);
-      $("ai-status").textContent = "Tự động · Có dự phòng";
+      $("ai-status").textContent = "";
       $("ai-generate").disabled = busy.has($("ai-plan-form"));
       return;
     }
@@ -4823,10 +5100,10 @@
       return;
     }
     const statusText = !data.enabled
-      ? "Chưa bật trợ lý AI trên máy chủ này. Chuyển sang tab Tạo từ mẫu ở trên để lập lịch tuần."
+      ? "Chưa bật trợ lý AI trên máy chủ này. Hãy kiểm tra kết nối AI."
       : active?.connected
-        ? "Đã đăng nhập nhưng chưa cấp quyền sử dụng AI. Chọn Đăng nhập lại để cấp quyền, hoặc chuyển sang Tạo từ mẫu."
-        : "Chưa kết nối ChatGPT. Chọn Continue with ChatGPT hoặc chuyển sang Tạo từ mẫu.";
+        ? "Đã đăng nhập nhưng chưa cấp quyền sử dụng AI. Chọn Đăng nhập lại để cấp quyền."
+        : "Chưa kết nối ChatGPT. Chọn kết nối AI tự động để tiếp tục.";
     $("ai-status").textContent = statusText;
     $("ai-generate").disabled = true;
     fillOptions("ai-model", [], "Chưa có model AI khả dụng");
@@ -4950,12 +5227,150 @@
     if (seconds > 0) scanTimer = setTimeout(updateScanButton, 1000);
   }
   const weekField = field($("plan-form"), "weekStart");
+  function offerWeekMode(force = false) {
+    if (state.page !== "weekplan" || state.weekPlanStep !== "busy" ||
+        $("subpanel-weekplan-create").hidden || aiPendingRequest || state.busyCalendarLoading ||
+        state.busyCalendarError || state.busyCalendarWeek !== weekField.value ||
+        (state.weekMode && force !== true) || document.querySelector("dialog[open]")) return;
+    const count = state.busyCalendarBlocks.filter(b => b.replaceable).length;
+    if (!count) return;
+    const days = busyWeekDays();
+    $("week-mode-summary").textContent = "Tuần " + shortDay(days[0]) + " – " + shortDay(days[6]) +
+      " có " + count + " hoạt động có thể thay. Bạn muốn làm gì?";
+    openSheet("week-mode-sheet");
+    return true;
+  }
+  for (const mode of ["append","replace"]) {
+    $("week-" + mode).addEventListener("click", () => {
+      state.weekMode = mode;
+      state.busyConfirmedWeek = null;
+      $("week-mode-sheet").close();
+      renderBusyCalendar();
+    });
+  }
+  $("week-mode-change").addEventListener("click", () => {
+    setWeekPlanStep("busy");
+    offerWeekMode(true);
+  });
   function setBusySlots(slots) {
     state.busySlots = slots;
-    $("schedule-count").textContent = slots.length ? slots.length + " khung bận" : "Ảnh lịch";
+    state.busyConfirmedWeek = null;
+    if (slots.length && !slots.some((s) => busyWeekDays()[s.weekday - 1] === state.busyPreviewDay)) state.busyPreviewDay = busyWeekDays()[slots[0].weekday - 1];
+    renderBusyCalendar();
   }
+  function busyWeekDays() {
+    return weekField.value ? window.UPWeekTimeline.weekDays(weekField.value) : [];
+  }
+  function busyEntries(day, index) {
+    const math = window.UPWeekTimeline;
+    const retained = state.busyCalendarBlocks.filter(b => state.weekMode !== "replace" || !b.replaceable);
+    const existing = math.projectDay(retained.map(capEstimatedWorkoutBlock), day, state.userTimezone || "Asia/Ho_Chi_Minh")
+      .map((block) => ({title:block.title, start:math.clock(block.from), end:math.clock(block.to), existing:true}));
+    const incoming = (state.busySlots || []).filter((s) => s.weekday === index + 1)
+      .map((s) => ({...s, title:s.title || ({study:"Lịch học",work:"Công việc",rest:"Nghỉ ngơi"}[s.calendarType] || "Lịch bận")}));
+    return [...new Map([...existing,...incoming].map((s) => [[s.start,s.end,s.title].join("|"),s])).values()]
+      .sort((a,b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
+  }
+  function busyEntryRow(entry) {
+    const row = node("div", null, "wb-entry" + (entry.existing ? " is-existing" : ""));
+    row.append(node("span", entry.start + "–" + entry.end, "wb-entry-time"), node("strong", entry.title));
+    if (entry.existing) row.append(node("span", "Đã có", "wb-existing"));
+    return row;
+  }
+  function renderBusyCalendar() {
+    const days = busyWeekDays();
+    if (!days.length) return;
+    const data = days.map(busyEntries);
+    const count = state.busyCalendarBlocks.filter(b => b.replaceable).length;
+    $("week-mode-change").hidden = !count || state.busyCalendarLoading;
+    $("week-mode-change").textContent = state.weekMode === "replace" ? "Thay " + count + " hoạt động cũ · Đổi" :
+      state.weekMode === "append" ? "Thêm vào lịch hiện có · Đổi" : "Chọn thêm hoặc thay lịch";
+    const total = data.reduce((sum, rows) => sum + rows.length, 0);
+    $("schedule-count").textContent = total ? total + " khung bận đã xác nhận" : "Tuần này không có giờ bận";
+    $("schedule-upload-name").hidden = !state.busyFileName;
+    $("schedule-upload-name").textContent = state.busyFileName || "";
+    if (!days.includes(state.busyPreviewDay)) state.busyPreviewDay = days[data.findIndex((rows) => rows.length)] || days[0];
+    const target = $("busy-week-summary");
+    const tabs = node("div", null, "wb-days");
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "Lịch bận theo ngày");
+    days.forEach((day, i) => {
+      const selected = day === state.busyPreviewDay;
+      const tab = button("", () => { state.busyPreviewDay = day; renderBusyCalendar(); }, "wb-day" + (data[i].length ? " has-busy" : ""));
+      tab.id = "wb-day-" + i;
+      tab.setAttribute("role", "tab"); tab.setAttribute("aria-selected", String(selected));
+      tab.setAttribute("aria-controls", "wb-day-panel"); tab.tabIndex = selected ? 0 : -1;
+      tab.setAttribute("aria-label", shortDay(day) + ", " + data[i].length + " khung bận");
+      tab.append(node("span", ["T2","T3","T4","T5","T6","T7","CN"][i]),node("strong",day.slice(-2)),node("span",data[i].length ? String(data[i].length) : "–", "wb-day-count"));
+      tab.addEventListener("keydown", (event) => {
+        if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === "Home" ? 0 : event.key === "End" ? 6 : (i + (event.key === "ArrowRight" ? 1 : 6)) % 7;
+        state.busyPreviewDay = days[next]; renderBusyCalendar(); $("wb-day-" + next).focus();
+      });
+      tabs.append(tab);
+    });
+    const panel = node("div",null,"wb-day-panel"); panel.id = "wb-day-panel";
+    panel.setAttribute("role","tabpanel"); panel.setAttribute("aria-labelledby","wb-day-" + days.indexOf(state.busyPreviewDay));
+    const entries = data[days.indexOf(state.busyPreviewDay)];
+    panel.append(...(entries.length ? entries.map(busyEntryRow) : [node("p","Chưa có lịch bận.","wb-empty")]));
+    target.replaceChildren(tabs,panel);
+    if (state.busyCalendarLoading) target.append(node("p","Đang tải lịch…","small muted"));
+    if (state.busyCalendarError) {
+      target.append(node("p",state.busyCalendarError,"notice"),button("Tải lại lịch", () => run("weekplan-message",null,loadBusyCalendar),"secondary"));
+    }
+    const confirm = $("busy-confirm-summary"); confirm.replaceChildren();
+    data.forEach((entries,i) => {
+      if (!entries.length) return;
+      const group = node("section",null,"wb-confirm-day");
+      group.append(node("h3",["Thứ Hai","Thứ Ba","Thứ Tư","Thứ Năm","Thứ Sáu","Thứ Bảy","Chủ nhật"][i] + " · " + shortDay(days[i])),...entries.map(busyEntryRow));
+      confirm.append(group);
+    });
+    if (!total) confirm.append(node("p","Tuần này chưa có giờ bận.","wb-empty"));
+    $("busy-next").disabled = $("busy-confirm").disabled = state.busyCalendarLoading || Boolean(state.busyCalendarError);
+    $("open-schedule").disabled = $("busy-manual").disabled = state.busyCalendarLoading;
+  }
+  async function loadBusyCalendar() {
+    if (!state.userId || !weekField.value) return;
+    const request = ++state.busyCalendarRequest, week = weekField.value;
+    if (state.busyCalendarWeek !== week) {
+      state.busyCalendarBlocks = []; state.busyPreviewDay = null;
+      state.weekMode = state.busyRevision = null;
+    }
+    state.busyCalendarLoading = true; state.busyCalendarError = null; renderBusyCalendar();
+    const end = new Date(week + "T12:00:00Z"); end.setUTCDate(end.getUTCDate()+7);
+    try {
+      const {data} = await api("/timeline" + query({fromDate:week,toDate:end.toISOString().slice(0,10),timezone:state.userTimezone}));
+      if (request !== state.busyCalendarRequest || week !== weekField.value) return;
+      if (JSON.stringify(state.busyCalendarBlocks) !== JSON.stringify(data.blocks) ||
+          (state.weekMode === "replace" && state.busyRevision !== data.contextRevision)) {
+        state.busyConfirmedWeek = state.weekMode = null;
+      }
+      state.busyRevision = data.contextRevision;
+      state.busyCalendarBlocks = data.blocks; state.busyCalendarWeek = week;
+    } catch (error) {
+      if (request !== state.busyCalendarRequest || error.cancelled) return;
+      state.busyCalendarError = "Chưa tải được lịch đã có. Hãy thử lại.";
+    } finally {
+      if (request === state.busyCalendarRequest) { state.busyCalendarLoading = false; renderBusyCalendar(); }
+    }
+  }
+  function openBusyEditor(manual = false) {
+    if (!weekField.reportValidity() || offerWeekMode()) return;
+    clearScheduleImage();
+    scheduleDraftFile = state.busyFileName;
+    busyRows.replaceChildren();
+    $("pick-schedule").textContent = "+ Chọn ảnh hoặc CSV";
+    (state.busySlots || []).forEach(appendBusyRow);
+    const dates = busyWeekDays();
+    $("schedule-week").textContent = shortDay(dates[0]) + " – " + shortDay(dates[6]);
+    openSheet("schedule-sheet");
+    if (manual) { appendBusyRow({weekday:1,start:"07:00",end:"09:50"}); busyRows.lastElementChild?.querySelector("select").focus(); }
+  }
+  let scheduleDraftFile = null;
   function clearScheduleImage() {
     imageRequest++;
+    stopScanProgress();
     $("schedule-file").value = "";
     $("schedule-preview").removeAttribute("src");
     $("schedule-preview").hidden = $("schedule-send").hidden = true;
@@ -4987,6 +5402,19 @@
     const remove = button("×", () => row.remove(), "remove-busy");
     remove.setAttribute("aria-label", "Xóa khoảng bận");
     row.append(remove);
+    const meta = node("div", null, "busy-row-meta");
+    const type = node("select");
+    type.setAttribute("aria-label", "Loại lịch");
+    for (const [key, label] of Object.entries({study:"Lịch học",work:"Công việc",rest:"Nghỉ ngơi",busy:"Lịch bận"})) type.append(new Option(label,key));
+    type.value = slot.calendarType || "busy";
+    const title = node("input");
+    title.type = "text";
+    title.maxLength = 120;
+    title.placeholder = "Tên môn học, việc hoặc giờ nghỉ";
+    title.setAttribute("aria-label", "Tên lịch");
+    title.value = slot.title || "";
+    meta.append(type,title);
+    row.append(meta);
     busyRows.append(row);
   }
   function reviewedSlots() {
@@ -5000,23 +5428,28 @@
         end.focus();
         return;
       }
-      result.push({ weekday: Number(day.value), start: start.value, end: finish });
+      result.push({ weekday: Number(day.value), start: start.value, end: finish, calendarType: row.querySelector("[aria-label=\"Loại lịch\"]").value, title: row.querySelector("[aria-label=\"Tên lịch\"]").value.trim() || null });
     }
     return result;
   }
   weekField.addEventListener("change", () => {
     if (weekField.value) weekField.value = window.UPWeekTimeline.mondayOf(weekField.value);
+    state.busyConfirmedWeek = null;
+    setWeekPlanStep("busy");
+    loadBusyCalendar().then(offerWeekMode);
   });
-  $("open-schedule").addEventListener("click", () => {
-    if (!weekField.reportValidity()) return;
-    clearScheduleImage();
-    busyRows.replaceChildren();
-    $("pick-schedule").textContent = state.busySlots?.length ? "+ Đọc thêm ảnh khác" : "+ Chọn ảnh lịch";
-    (state.busySlots || []).forEach(appendBusyRow);
-    const dates = window.UPWeekTimeline.weekDays(weekField.value);
-    $("schedule-week").textContent = "Giờ bận · " + shortDay(dates[0]) + " – " + shortDay(dates[6]);
-    openSheet("schedule-sheet");
+  $("open-schedule").addEventListener("click", () => openBusyEditor());
+  $("busy-manual").addEventListener("click", () => openBusyEditor(true));
+  $("busy-next").addEventListener("click", () => { if (weekField.reportValidity() && !offerWeekMode()) setWeekPlanStep("confirm"); });
+  $("busy-confirm-back").addEventListener("click", () => setWeekPlanStep("busy"));
+  $("busy-confirm").addEventListener("click", () => {
+    if (!state.weekMode && state.busyCalendarBlocks.some(b => b.replaceable)) {
+      setWeekPlanStep("busy"); offerWeekMode(); return;
+    }
+    state.busyConfirmedWeek = weekField.value; setWeekPlanStep("input");
   });
+  $("request-back").addEventListener("click", () => setWeekPlanStep("confirm"));
+  $("request-edit-busy").addEventListener("click", () => setWeekPlanStep("busy"));
   scheduleSheet.addEventListener("close", () => {
     clearScheduleImage();
     busyRows.replaceChildren();
@@ -5027,13 +5460,16 @@
     appendBusyRow({weekday: 1, start:"07:00", end:"09:50"});
     busyRows.lastElementChild?.querySelector("select").focus();
   });
-  $("apply-busy").addEventListener("click", () => {
-    const slots = reviewedSlots();
+  function confirmBusySlots(slots, partial = false) {
     if (!slots) return;
     setBusySlots(slots);
+    state.busyFileName = slots.length ? scheduleDraftFile : null;
     markDirty($("ai-plan-form"));
     scheduleSheet.close();
-  });
+    $("wb-confirm-heading").textContent = partial ? "Có ô chưa đọc rõ. Kiểm tra lại lịch bận" : "Xác nhận lịch bận";
+    setWeekPlanStep("confirm");
+  }
+  $("apply-busy").addEventListener("click", () => confirmBusySlots(reviewedSlots()));
   async function timetableJpeg(file) {
     if (file.size > 20 * 1024 * 1024) throw new Error("Chọn ảnh nhỏ hơn 20 MB.");
     const source = URL.createObjectURL(file);
@@ -5066,8 +5502,21 @@
     $("apply-busy").disabled = true;
     $("schedule-progress").textContent = "Đang chuẩn bị ảnh…";
     try {
+      if (/\.csv$/i.test(file.name) || file.type === "text/csv") {
+        if (file.size > 128 * 1024) throw new Error("Chọn CSV dưới 128 KB.");
+        const slots = window.UPScheduleImport.parseCsv(await file.text(), weekField.value);
+        if (request !== imageRequest || !scheduleSheet.open) return;
+        const previous = reviewedSlots(); if (!previous) return;
+        const merged = mergeBusySlots(previous,slots);
+        busyRows.replaceChildren(); merged.forEach(appendBusyRow);
+        scheduleDraftFile = file.name;
+        $("apply-busy").disabled = false;
+        $("schedule-progress").textContent = file.name + " · " + slots.length + " khung bận";
+        return;
+      }
       const jpeg = await timetableJpeg(file);
       if (request !== imageRequest) return;
+      scheduleDraftFile = file.name;
       $("schedule-preview").src = jpeg;
       updateScanButton();
       $("schedule-preview").hidden = $("schedule-send").hidden = false;
@@ -5079,30 +5528,43 @@
         ? "Không mở được ảnh. Thử ảnh chụp màn hình PNG hoặc JPEG." : error.message;
     }
   });
+  function mergeBusySlots(previous, incoming) {
+    const key = (slot) => [slot.weekday,slot.start,slot.end].join("-");
+    const slots = [...new Map([...previous,...incoming].map((s) => [key(s),s])).values()];
+    if (slots.length > 80) throw new Error("Quá 80 khoảng bận. Hãy gộp bớt các khoảng liền nhau.");
+    return slots.sort((a,b) => key(a).localeCompare(key(b)));
+  }
+  let scanProgressTimer;
+  function stopScanProgress() {
+    clearTimeout(scanProgressTimer);
+    $("scan-loading").hidden = true;
+    scheduleSheet.classList.remove("is-scanning");
+  }
   scanButton.addEventListener("click", async () => {
+    const previous = reviewedSlots();
+    if (!previous) return;
     const request = ++imageRequest;
     const status = $("schedule-progress");
     const jpeg = $("schedule-preview").src.split(",")[1];
     scanButton.disabled = $("pick-schedule").disabled = $("apply-busy").disabled = true;
-    status.textContent = "Gemini đang đọc các khung giờ…";
+    status.textContent = "";
+    scheduleSheet.classList.add("is-scanning");
+    $("scan-loading").hidden = false;
+    $("scan-status").textContent = "Đang gửi ảnh tới Gemini…";
+    scanProgressTimer = setTimeout(() => {
+      $("scan-status").textContent = "AI đang trích xuất ngày và giờ bận…";
+    }, 900);
     try {
       const {data} = await api("/ai/schedule-image", {
         method:"POST", body: {jpeg, shareImage:true},
       });
       if (request !== imageRequest || !scheduleSheet.open) return;
-      const previous = reviewedSlots();
-      if (!previous) return;
-      const key = (slot) => [slot.weekday,slot.start,slot.end].join("-");
-      const slots = [...new Map([...previous, ...data.slots].map((s) => [key(s),s])).values()];
-      if (slots.length > 80) throw new Error("Quá 80 khoảng bận. Hãy gộp bớt các khoảng liền nhau.");
-      busyRows.replaceChildren();
-      slots.sort((a,b) => key(a).localeCompare(key(b))).forEach(appendBusyRow);
-      clearScheduleImage();
-      status.textContent = (data.partial ? "Có ô chưa đọc rõ. " : "") +
-        "Đọc được " + data.slots.length + " khoảng bận. Kiểm tra và sửa nếu cần.";
-      $("pick-schedule").textContent = "+ Đọc thêm ảnh khác";
+      const slots = mergeBusySlots(previous, data.slots);
+      stopScanProgress();
+      confirmBusySlots(slots.map(slot => ({...slot, calendarType:slot.calendarType || "busy"})), data.partial);
     } catch (error) {
       if (request !== imageRequest || error.cancelled) return;
+      stopScanProgress();
       status.textContent = error.message;
       if (error.retryAfter > 0) scanRetryAt = Date.now() + error.retryAfter * 1000;
       updateScanButton();
@@ -5111,10 +5573,135 @@
     }
   });
 
+  let aiPendingRequest = null;
+  let aiPollTimer;
+  let aiQueueVersion = 0;
+  let aiQueueLoading = false;
+  let aiQueueDelivering = false;
+  function stopQueuedAI() {
+    clearTimeout(aiPollTimer);
+    aiPendingRequest = null;
+    aiQueueVersion++;
+  }
+  let progressTimer, progressPhase;
+  function showPlanProgress(phase, request, detail = "") {
+    const failed = phase === "failed";
+    $("ai-queue-request").textContent = request;
+    $("ai-queue-heading").textContent = {
+      failed: "Chưa tạo được lịch", waiting: "Đang chờ dịch vụ AI",
+      sending: "Đang gửi yêu cầu", running: "AI đang xếp lịch", ready: "Đang mở lịch để bạn duyệt",
+    }[phase];
+    $("weekplan-loading").querySelector(".ai-spinner").hidden = failed;
+    $("ai-queue-cancel").hidden = !aiPendingRequest || phase === "ready";
+    $("ai-queue-retry").hidden = !failed;
+    if (progressPhase !== phase) {
+      clearInterval(progressTimer);
+      progressPhase = phase;
+      if (phase === "running") {
+        const stages = ["Đang xử lý yêu cầu và lịch bận…", "Đang tìm khung giờ phù hợp…", "Đang sắp xếp các hoạt động…"];
+        let index = 0;
+        $("ai-queue-status").textContent = stages[index];
+        progressTimer = setInterval(() => {
+          $("ai-queue-status").textContent = stages[++index];
+          if (index === stages.length - 1) clearInterval(progressTimer);
+        }, 2200);
+      }
+    }
+    if (phase !== "running") $("ai-queue-status").textContent = detail;
+    setWeekPlanStep("loading");
+  }
+  function renderQueuedAI(job) {
+    const phase = job.status === "failed" ? "failed" : job.status === "running" ? "running" : "waiting";
+    showPlanProgress(phase, job.request.requestText, phase === "failed" ? job.error :
+      job.attempts ? "AI đang bận. Thử lại khoảng " + when(job.nextAttemptAt) + "." : "Đang kết nối với dịch vụ AI…");
+  }
+  async function handleQueuedAI(job, version) {
+    if (version !== aiQueueVersion || !state.userId) return;
+    aiPendingRequest = job;
+    if (job.status === "cancelled") { stopQueuedAI(); setWeekPlanStep("input"); return; }
+    if (job.status === "ready" && job.result) {
+      if (state.page !== "weekplan" || aiQueueDelivering) return;
+      aiQueueDelivering = true;
+      showPlanProgress("ready", job.request.requestText, "Đang đối chiếu với lịch đã lưu…");
+      try {
+      state.planOrigin = {id:job.result.plan.id, provider:job.result.provider};
+      try { await readPlan(job.result.plan.id); }
+      catch (error) {
+        if (error.status !== 404) throw error;
+        await api("/ai/week-plan-requests/" + job.id, {method:"DELETE"});
+        stopQueuedAI(); setWeekPlanStep("input");
+        message("weekplan-message", "Bản nháp này đã được xóa. Bạn có thể tạo yêu cầu mới.");
+        return;
+      }
+      if (version !== aiQueueVersion) return;
+      await api("/ai/week-plan-requests/" + job.id, {method:"DELETE"});
+      membership.recordAI(job.result.plan.id);
+      stopQueuedAI();
+      clearDirty($("ai-plan-form"));
+      message("weekplan-message");
+      return;
+      } finally { aiQueueDelivering = false; }
+    }
+    field($("ai-plan-form"), "requestText").value = job.request.requestText;
+    field($("plan-form"), "weekStart").value = job.request.plan.weekStart;
+    setBusySlots(job.request.plan.goals.busySlots || []);
+    state.busyConfirmedWeek = job.request.plan.weekStart;
+    state.weekMode = job.request.plan.goals.replaceWeekRevision != null ? "replace" : "append";
+    if (state.weekMode === "replace") state.busyRevision = job.request.plan.goals.replaceWeekRevision;
+    for (const key of ["workoutDaysPerWeek", "maxStudyHoursPerDay", "dailyCalorieTargetKcal"])
+      field($("plan-form"), key).value = job.request.plan.goals[key] ?? "";
+    renderQueuedAI(job);
+    if (job.status === "failed") return;
+    clearTimeout(aiPollTimer);
+    aiPollTimer = setTimeout(async () => {
+      try {
+        const {data} = await api("/ai/week-plan-requests/" + job.id);
+        await handleQueuedAI(data, version);
+      } catch (error) {
+        if (error.cancelled || version !== aiQueueVersion) return;
+        showPlanProgress("waiting", job.request.requestText, "Mất kết nối tạm thời. Yêu cầu vẫn được giữ trên máy chủ.");
+        aiPollTimer = setTimeout(() => { if (version === aiQueueVersion) handleQueuedAI(job, version); }, 10000);
+      }
+    }, 4000);
+  }
+  async function resumeQueuedAI() {
+    if (aiQueueLoading || !state.userId) return;
+    if (aiPendingRequest) {
+      if (aiPendingRequest.status === "ready") await handleQueuedAI(aiPendingRequest, aiQueueVersion);
+      return;
+    }
+    aiQueueLoading = true;
+    const version = aiQueueVersion;
+    try {
+      const {data} = await api("/ai/week-plan-requests");
+      const job = data.items[0];
+      if (job && version === aiQueueVersion) await handleQueuedAI(job, version);
+    } finally { aiQueueLoading = false; }
+  }
+  $("ai-queue-cancel").addEventListener("click", (event) => run("weekplan-message", event.currentTarget, async () => {
+    const job = aiPendingRequest;
+    if (!job) return;
+    await api("/ai/week-plan-requests/" + job.id, {method:"DELETE"});
+    stopQueuedAI();
+    setWeekPlanStep("input");
+    message("weekplan-message", "Đã hủy yêu cầu chờ.");
+  }));
+  $("ai-queue-retry").addEventListener("click", (event) => run("weekplan-message", event.currentTarget, async () => {
+    const old = aiPendingRequest;
+    if (!old) return;
+    const {data} = await api("/ai/week-plan-requests", {method:"POST", body:old.request});
+    await api("/ai/week-plan-requests/" + old.id, {method:"DELETE"});
+    await handleQueuedAI(data, aiQueueVersion);
+  }));
   formAction("ai-plan-form", "weekplan-message", async (form) => {
+    if (!membership.allowAI()) return;
     const settings = $("plan-form");
     if (!settings.reportValidity()) return;
     const weekStart = value(settings, "weekStart");
+    if (state.busyConfirmedWeek !== weekStart || state.busyCalendarLoading || state.busyCalendarError) {
+      setWeekPlanStep("confirm");
+      throw new Error("Xác nhận lịch bận trước khi xếp thêm lịch.");
+    }
     if (new Date(`${weekStart}T12:00:00`).getDay() !== 1)
       throw new Error("Chọn Thứ Hai đầu tuần.");
     const requestText = value(form, "requestText");
@@ -5128,10 +5715,18 @@
       goals.dailyCalorieTargetKcal = Number(
         value(settings, "dailyCalorieTargetKcal"),
       );
+    if (state.weekMode === "replace") {
+      if (state.busyRevision == null || state.busyCalendarWeek !== weekStart) {
+        setWeekPlanStep("busy");
+        await loadBusyCalendar();
+        throw new Error("Vui lòng xác nhận lại lịch tuần cần thay.");
+      }
+      goals.replaceWeekRevision = state.busyRevision;
+    }
     const provider = activeAIProvider() || "automatic";
-    setWeekPlanStep("loading");
+    showPlanProgress(provider === "automatic" ? "sending" : "running", requestText, "Đang kết nối với dịch vụ AI…");
     try {
-      const { data } = await api("/ai/week-plans", {
+      const { data } = await api(provider === "automatic" ? "/ai/week-plan-requests" : "/ai/week-plans", {
         method: "POST",
         body: {
           plan: {
@@ -5145,12 +5740,16 @@
           },
           requestText,
           model: value(form, "model") || "automatic",
-          shareContext: field(form, "shareContext").checked,
+          shareContext: true,
           provider,
         },
       });
-      state.planOrigin = { id: data.plan.id, provider: data.provider };
-      await readPlan(data.plan.id);
+      if (provider === "automatic") await handleQueuedAI(data, aiQueueVersion);
+      else {
+        state.planOrigin = { id:data.plan.id, provider:data.provider };
+        await readPlan(data.plan.id);
+        membership.recordAI(data.plan.id);
+      }
       clearDirty(form);
       message("weekplan-message");
     } catch (error) {
@@ -5162,40 +5761,7 @@
     run("weekplan-message", event.currentTarget, loadPlans),
   );
   // Proposals become scheduled resources only after explicit user confirmation.
-  formAction("plan-form", "weekplan-message", async (form) => {
-    const weekStart = value(form, "weekStart");
-    if (new Date(`${weekStart}T12:00:00`).getDay() !== 1)
-      throw new Error("Ngày bắt đầu tuần phải là Thứ Hai.");
-    const goals = {
-      focus: value(form, "focus"),
-      workoutDaysPerWeek: Number(value(form, "workoutDaysPerWeek")),
-      maxStudyHoursPerDay: Number(value(form, "maxStudyHoursPerDay")),
-      notes: value(form, "notes") || null,
-    };
-    if (value(form, "dailyCalorieTargetKcal"))
-      goals.dailyCalorieTargetKcal = Number(
-        value(form, "dailyCalorieTargetKcal"),
-      );
-    const { data } = await api("/week-plans", {
-      method: "POST",
-      body: {
-        weekStart,
-        mode: value(form, "mode"),
-        goals,
-        ...(value(form, "mode") === "weekly"
-          ? {
-              routineId: value(form, "routineId") || null,
-              mealTemplateIds: [...$("weekly-templates").selectedOptions].map(
-                (o) => o.value,
-              ),
-            }
-          : {}),
-      },
-    });
-    $("plan-id").value = data.id;
-    await readPlan(data.id);
-    message("weekplan-message", "Đã lưu bản nháp.");
-  });
+  $("plan-form").addEventListener("submit", (event) => event.preventDefault());
   formAction("read-plan-form", "weekplan-message", async (form) => {
     await readPlan(value(form, "id"));
     activateSubTab("weekplan-create");
@@ -5262,20 +5828,54 @@
     });
   }
 
+  let stepTransition;
   function setWeekPlanStep(step) {
-    for (const name of ["input", "loading", "review", "success"])
-      $("weekplan-" + name).hidden = name !== step;
-    document.querySelectorAll("[data-wp-step]").forEach((el) => {
-      if (el.dataset.wpStep === (step === "loading" ? "input" : step))
-        el.setAttribute("aria-current", "step");
-      else el.removeAttribute("aria-current");
-    });
+    const changed = step !== state.weekPlanStep;
+    state.weekPlanStep = step;
+    if (step !== "loading") {
+      clearInterval(progressTimer);
+      progressPhase = null;
+    }
+    if (!changed && step === "loading") return;
+    const motion = changed && state.userId && state.page === "weekplan" &&
+      !$("subpanel-weekplan-create").hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    stepTransition?.skipTransition();
+    if (motion && document.startViewTransition) {
+      const transition = document.startViewTransition(() => {
+        if (state.weekPlanStep === step) showWeekPlanStep(step);
+      });
+      stepTransition = transition;
+      transition.finished.finally(() => {
+        if (stepTransition === transition) stepTransition = null;
+      });
+    } else {
+      showWeekPlanStep(step);
+      if (motion) $("subpanel-weekplan-create").animate([{opacity:0},{opacity:1}], {duration:200});
+    }
+  }
+  function showWeekPlanStep(step) {
+    const composing = ["busy","confirm","input"].includes(step);
+    for (const name of ["input", "loading", "review"])
+      $("weekplan-" + name).hidden = name === "input" ? !composing : name !== step;
+    $("wp-busy-step").hidden = step !== "busy";
+    $("wp-busy-confirm-step").hidden = step !== "confirm";
+    $("weekplan-ai-panel").hidden = $("weekly-advanced").hidden = step !== "input";
+    if (step === "loading" || step === "review") {
+      $(step === "loading" ? "ai-queue-heading" : "wp-review-title").focus({preventScroll:true});
+      window.scrollTo({top:0,behavior:"instant"});
+    }
+    if (composing) {
+      renderBusyCalendar();
+      const heading = $(step === "busy" ? "wb-heading" : step === "confirm" ? "wb-confirm-heading" : "ai-heading");
+      heading.focus({preventScroll:true});
+      window.scrollTo({top:0,behavior:"instant"});
+    }
     if (step === "review") {
       if (matchMedia("(max-width: 760px)").matches)
         window.scrollTo({ top: 0, behavior: "instant" });
       requestAnimationFrame(() => fitPlanTimeline(true));
     }
-    if (step === "input" || step === "review") message("weekplan-message");
+
   }
   function fitPlanTimeline(focusSelection = false) {
     const board = document.querySelector("#plan-detail .shift-board");
@@ -5335,24 +5935,41 @@
       guardedForms.delete(editor.id);
       editor.remove();
     }
+    if (state.plan) {
+      weekField.value = state.plan.weekStart;
+      if (state.plan.status === "accepted" || state.plan.status === "partially_accepted") {
+        resetWeekComposer();
+        loadBusyCalendar().then(offerWeekMode);
+        return;
+      }
+      state.weekMode = state.plan.goals.replaceWeekRevision != null ? "replace" : "append";
+      setBusySlots(state.plan.goals.busySlots || []);
+      state.busyConfirmedWeek = weekField.value;
+      if (state.planOrigin?.id !== state.plan.id) field($("ai-plan-form"),"requestText").value = state.plan.goals.focus || "";
+      loadBusyCalendar();
+    }
     setWeekPlanStep("input");
   }
   $("wp-back").addEventListener("click", leavePlanReview);
-  $("wp-new").addEventListener("click", () => {
+  function resetWeekComposer() {
+    state.busyFileName = state.weekMode = state.busyRevision = state.busyCalendarWeek = null;
+    state.busyCalendarBlocks = [];
+    state.busyCalendarRequest++;
+    state.busyCalendarLoading = false;
+    state.busyCalendarError = null;
+    state.plan = state.planEtag = state.planOrigin = state.pendingPlanAccept = null;
+    state.planSelection.clear();
+    state.planReadRequest++;
     setBusySlots([]);
-    setWeekPlanStep("input");
-  });
-  $("wp-open-week").addEventListener("click", async () => {
-    $("timeline-date").value = state.lastAcceptedDay || state.plan.weekStart;
-    activateSubTab("planner-shifts");
-    window.scrollTo({ top: 0, behavior: "instant" });
-    await openPage("planner");
-  });
-  $("wp-review-again").addEventListener("click", () =>
-    setWeekPlanStep("review"),
-  );
+    field($("ai-plan-form"), "requestText").value = "";
+    clearDirty($("ai-plan-form"));
+    $("weekly-advanced").open = false;
+    $("wb-confirm-heading").textContent = "Xác nhận lịch bận";
+    setWeekPlanStep("busy");
+  }
 
   function renderPlan(plan) {
+    $("wp-back").textContent = ["accepted", "partially_accepted"].includes(plan.status) ? "Tạo lịch mới" : "← Sửa yêu cầu";
     if (!plan.items.length) return renderLegacyPlan(plan);
     const target = $("plan-detail"),
       math = window.UPWeekTimeline;
@@ -5381,12 +5998,14 @@
     target.append(heading);
     const origin =
       state.planOrigin?.id === plan.id ? state.planOrigin.provider : null;
-    const source = { "api-key": aiProvider?.label || "AI", groq: "Groq", chatgpt: "ChatGPT" }[origin]
-      || (plan.source === "mock" ? "Từ mẫu" : plan.source === "official-connector" ? "AI" : "Nhập ngoài");
+    const source = { "api-key": aiProvider?.label || "AI", groq: "Groq", openrouter: "OpenRouter", chatgpt: "ChatGPT" }[origin]
+      || (plan.source === "mock" ? "UP dự phòng" : plan.source === "official-connector" ? "AI" : "Nhập ngoài");
     heading.lastChild.textContent = source + " · " + heading.lastChild.textContent;
     const notice = $("wp-provider-notice");
     notice.hidden = origin !== "template";
-    notice.textContent = notice.hidden ? "" : plan.rationale;
+    notice.textContent = notice.hidden ? "" : (plan.rationale?.startsWith("AI chưa trả về lịch phù hợp") ? "Lịch này được xếp theo yêu cầu bằng bộ xếp lịch dự phòng của UP." : plan.rationale);
+    const replacing = plan.goals.replaceWeekRevision != null;
+    if (replacing) target.append(node("p", "Thay lịch tuần · Chỉ các mục bạn chọn sẽ được lưu vào lịch mới.", "small muted"));
     if (!state.planTimeline)
       target.append(
         node(
@@ -5484,7 +6103,7 @@
       ),
     );
     const existing = (state.planTimeline?.blocks || [])
-      .filter((block) => !represented.has(block.resourceId))
+      .filter((block) => !represented.has(block.resourceId) && !(replacing && block.replaceable))
       .map((block) => ({
         ...capEstimatedWorkoutBlock(block),
         id: "existing:" + block.blockId,
@@ -5493,7 +6112,7 @@
     const weekEvents = [
       ...plan.items.map((item) => ({ ...item, id: "item:" + item.id, item })),
       ...existing,
-      ...(plan.goals.busySlots || []).map((slot, index) => ({
+      ...(plan.goals.busySlots || []).filter((slot) => !slot.calendarType).map((slot, index) => ({
         id: "busy:" + index, title: "Giờ bận", kind: "busy", existing: true,
         startAt: accountTime(days[slot.weekday - 1], slot.start),
         endAt: accountTime(days[slot.weekday - 1], slot.end),
@@ -5537,8 +6156,8 @@
         node("span", `Đã chọn ${count} hoạt động`),
         node("span", ` · ${formatZoneLabel(zone)}`, "wp-selection-zone"),
       );
-      accept.textContent = `Thêm ${count} hoạt động vào lịch`;
-      accept.disabled = count === 0;
+      accept.textContent = (replacing ? "Thay lịch tuần" : "Xong") + " · " + count + " hoạt động";
+      accept.disabled = count === 0 || (replacing && !state.planTimeline);
       for (const card of target.querySelectorAll("[data-proposal]")) {
         const selected = state.planSelection.has(card.dataset.proposal);
         card.classList.toggle("is-skipped", !selected);
@@ -6250,20 +6869,20 @@
       const body = acceptAll
         ? { acceptAll: true }
         : { acceptAll: false, itemIds: ids };
-      const newlyAccepted = new Set(
-        acceptAll
-          ? plan.items.filter((item) => !item.accepted).map((item) => item.id)
-          : ids,
-      );
-      if (
-        !(await uiConfirm(
-          acceptAll
-            ? "Thêm tất cả mục còn lại vào lịch của bạn?"
-            : `Thêm ${ids.length} mục đã chọn vào lịch của bạn?`,
-          { title: "Thêm vào lịch", confirmText: "Thêm vào lịch" },
-        ))
-      )
-        return;
+      const replacing = plan.goals.replaceWeekRevision != null;
+      const count = acceptAll ? plan.items.filter(item => !item.accepted).length : ids.length;
+      if (replacing) {
+        if (!state.planTimeline || state.planTimeline.contextRevision !== plan.goals.replaceWeekRevision) {
+          throw new Error("Lịch đã thay đổi. Hãy xem lại tuần và tạo bản nháp mới.");
+        }
+        const oldCount = state.planTimeline.blocks.filter(b => b.replaceable).length;
+        const days = window.UPWeekTimeline.weekDays(plan.weekStart);
+        if (!(await uiConfirm(
+          "Tuần " + shortDay(days[0]) + " – " + shortDay(days[6]) + ": thay " + oldCount +
+          " hoạt động cũ bằng " + count + " hoạt động đã chọn. Không thể hoàn tác trong app.",
+          {title:"Thay lịch tuần?", confirmText:"Thay lịch và hoàn tất", danger:true}))) return;
+        body.replaceWeek = true;
+      }
       const signature = JSON.stringify({
         id: plan.id,
         etag: state.planEtag,
@@ -6284,17 +6903,16 @@
         etag: pending.etag,
         idempotencyKey: pending.key,
       });
-      await readPlan(plan.id);
-      state.lastAcceptedDay = plan.items.find((item) => newlyAccepted.has(item.id))?.dayDate;
-      $("wp-success-count").textContent =
-        `Đã thêm ${result.data.acceptedCount} hoạt động vào lịch.`;
-      $("wp-success-items").replaceChildren(
-        ...state.plan.items
-          .filter((item) => item.accepted && newlyAccepted.has(item.id))
-          .map((item) => node("p", `${item.title} · ${when(item.startAt)}`)),
-      );
-      setWeekPlanStep("success");
-      message("weekplan-message");
+      const selected = plan.items.find(item => !item.accepted && (acceptAll || ids.includes(item.id)));
+      weekField.value = plan.weekStart;
+      $("timeline-date").value = selected?.dayDate || plan.weekStart;
+      activateSubTab("planner-shifts");
+      window.scrollTo({top:0,behavior:"instant"});
+      const opening = openPage("planner");
+      resetWeekComposer();
+      await opening;
+      message("planner-message", (replacing ? "Đã thay lịch tuần. " : "") +
+        "Đã lưu " + result.data.acceptedCount + " hoạt động.");
     });
   }
 
@@ -6553,6 +7171,7 @@
     if (!edit) markDirty(form);
   }
   formAction("routine-form", "fitness-message", async (form) => {
+    if (!await membership.allowTemplate("workout-routines", Boolean(library.routineEdit))) return;
     const exercises = [
       ...$("routine-exercises").querySelectorAll("[data-routine-row]"),
     ].map((row) => {
@@ -6587,6 +7206,7 @@
     message("fitness-message", "Đã lưu buổi tập.");
   });
   formAction("template-form", "nutrition-message", async (form) => {
+    if (!await membership.allowTemplate("meal-templates", Boolean(library.templateEdit))) return;
     const items = [
       ...$("template-items").querySelectorAll("[data-template-row]"),
     ].map((row) => ({
@@ -6873,6 +7493,7 @@
     openRoutineFolderSheet(null),
   );
   formAction("routine-folder-form", "fitness-message", async (form) => {
+    if (!membership.allowFolder(loadRoutineFolders().length, Boolean(routineFolderEditId))) return;
     const name = value(form, "name");
     if (!name) throw new Error("Hãy nhập tên Routine.");
     const routineIds = [
@@ -7409,7 +8030,7 @@
     };
     squatVideo = { controller, isCurrent };
     try {
-      const { openSquatVideo } = await import("/squat-video.js?v=hevy-real-3");
+      const { openSquatVideo } = await import("/squat-video.js?v=demo-premium-1");
       if (!isCurrent()) return;
       openSquatVideo(
         controller.signal,
@@ -7444,6 +8065,8 @@
                 ? ""
                 : selectedExerciseName(),
           allowApply: !standalone,
+          premium: membership.isPremium(),
+          onPremium: (feature) => membership.requirePremium(feature),
         },
       );
     } catch (error) {
@@ -7768,10 +8391,6 @@
       markDirty(form);
     }),
   );
-  $("wp-mode-ai").addEventListener("click", () => setWeekPlanMode("ai"));
-  $("wp-mode-template").addEventListener("click", () =>
-    setWeekPlanMode("template"),
-  );
   document.querySelectorAll("[data-prompt-chip]").forEach((btn) =>
     btn.addEventListener("click", () => {
       const box = field($("ai-plan-form"), "requestText");
@@ -7809,6 +8428,7 @@
     btn.addEventListener("click", () => {
       const target = btn.dataset.subtab;
       activateSubTab(target);
+      if (target === "weekplan-create") offerWeekMode();
       if (target === "planner-shifts") refreshShiftWeek();
       if (target === "planner-today") refreshSelectedDay();
       if (target === "nutrition-profile") $("profile-panel").open = true;
@@ -8286,6 +8906,11 @@
         /* ignore cancelled/transient search errors */
       }
     }, 200);
+  });
+  membership = window.UPMembership.create({ api });
+  window.addEventListener("up:membership-changed", closeSquatVideo);
+  $("rescue-advanced").querySelector("summary").addEventListener("click", (event) => {
+    if (!$("rescue-advanced").open && !membership.requirePremium("rescue")) event.preventDefault();
   });
   configureAuth("login");
   setDefaults();

@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from .common import Problem
+from .gemini_models import DEFAULT_GEMINI_MODELS
 from .observability import ai_completion
 
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
@@ -33,6 +34,8 @@ SYSTEM_PROMPT = (
     "one run per day between 06:00 and 21:00 unless specified. "
     "Preserve subject, room and weekday when given. Never invent a class or room. "
     "Write specific Vietnamese titles and a short actionable summary for each item. "
+    "Do not add meals, generic study blocks, or filler unless explicitly requested. "
+    "Preserve rest periods and put requested tasks or exercise sessions only in free gaps. "
     "For study sessions break the requested topic into concrete deliverables. "
     "For gym sessions pick complementary exercises by name, equipment and muscles, "
     "usually 3-5 different exercises for an hour; vary sessions, specify sets and reps, "
@@ -94,7 +97,13 @@ class APIKeyProvider:
     """OpenAI-compatible /chat/completions client configured on the server."""
 
     def __init__(
-        self, api_key="", base_url="", models="gemini-3.5-flash-lite", transport=None
+        self,
+        api_key="",
+        base_url="",
+        models=DEFAULT_GEMINI_MODELS,
+        transport=None,
+        *,
+        timeout_seconds=REQUEST_TIMEOUT_SECONDS,
     ):
         self.api_key = (api_key or "").strip()
         self.base_url = (base_url or DEFAULT_BASE_URL).strip().rstrip("/")
@@ -107,7 +116,8 @@ class APIKeyProvider:
         parsed_models = tuple(
             dict.fromkeys(str(m).strip() for m in raw_models if str(m).strip())
         )
-        self.models = parsed_models or ("gemini-3.5-flash-lite",)
+        self.models = parsed_models or tuple(DEFAULT_GEMINI_MODELS.split(","))
+        self.timeout_seconds = max(1, min(120, float(timeout_seconds)))
 
         if self.api_key:
             parsed = urlsplit(self.base_url)
@@ -132,10 +142,29 @@ class APIKeyProvider:
         self.transport = transport
         self.generation_lock = Lock()
         self.generating = set()
-        self.cooldown_until = 0.0
+        self._cooldown_lock = Lock()
+        self._model_cooldowns = {}
 
-    def available(self):
-        return time.monotonic() >= self.cooldown_until
+    @property
+    def cooldown_until(self):
+        """Earliest usable model, for queue and Retry-After compatibility."""
+        with self._cooldown_lock:
+            return min(self._model_cooldowns.get(m, 0.0) for m in self.models)
+
+    def available(self, model=None):
+        with self._cooldown_lock:
+            models = (model,) if model is not None else self.models
+            return any(
+                m in self.models and time.monotonic() >= self._model_cooldowns.get(m, 0)
+                for m in models
+            )
+
+    def cool_down(self, model, seconds=60):
+        with self._cooldown_lock:
+            self._model_cooldowns[model] = max(
+                self._model_cooldowns.get(model, 0),
+                time.monotonic() + min(300, max(1, seconds)),
+            )
 
     @property
     def provider_label(self) -> str:
@@ -164,13 +193,23 @@ class APIKeyProvider:
 
     def client(self):
         return httpx.Client(
-            timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS, connect=10),
+            timeout=httpx.Timeout(
+                self.timeout_seconds, connect=min(5, self.timeout_seconds)
+            ),
             follow_redirects=False,
             transport=self.transport,
             trust_env=False,
         )
 
     def generate(self, model, prompt, *, image_jpeg=None):
+        try:
+            return self._generate(model, prompt, image_jpeg=image_jpeg)
+        except Problem as error:
+            if error.status in {422, 429, 503} and self.available(model):
+                self.cool_down(model)
+            raise
+
+    def _generate(self, model, prompt, *, image_jpeg=None):
         if not self.enabled:
             raise Problem(
                 503,
@@ -188,6 +227,11 @@ class APIKeyProvider:
                 {"role": "user", "content": prompt},
             ],
         }
+        if self.provider_label == "OpenRouter":
+            payload["max_tokens"] = 4096
+            payload["reasoning"] = {"effort": "low", "exclude": True}
+        elif self.provider_label == "Google Gemini":
+            payload["reasoning_effort"] = "low"
         if image_jpeg is not None:
             payload["messages"] = [
                 {
@@ -222,19 +266,21 @@ class APIKeyProvider:
                 ) as response,
             ):
                 if not response.is_success:
+                    if response.status_code in {400, 404}:
+                        self.cool_down(model, 300)
                     if response.status_code == 429 or response.status_code >= 500:
                         try:
                             delay = float(response.headers.get("retry-after", "60"))
                         except ValueError:
                             delay = 60
-                        self.cooldown_until = time.monotonic() + min(300, max(1, delay))
+                        self.cool_down(model, delay)
                     raise _http_problem(response.status_code)
                 raw = bytearray()
                 for chunk in response.iter_bytes():
                     raw.extend(chunk)
                     if (
                         len(raw) > MAX_RESPONSE_BYTES
-                        or time.monotonic() - started > REQUEST_TIMEOUT_SECONDS
+                        or time.monotonic() - started > self.timeout_seconds
                     ):
                         raise _incomplete_problem()
             data = json.loads(raw.decode("utf-8"))
@@ -285,6 +331,8 @@ class APIKeyProvider:
         ai_completion(
             model,
             normalized_usage,
-            provider="groq" if self.provider_label == "Groq" else "api-key",
+            provider={"Groq": "groq", "OpenRouter": "openrouter"}.get(
+                self.provider_label, "api-key"
+            ),
         )
         return cleaned, normalized_usage

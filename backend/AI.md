@@ -10,6 +10,17 @@ changes; the final confirmation accepts the selected items across the week via
 the existing ETag/idempotent confirmation endpoint. Generating never creates
 actual sets, meal logs or scheduled resources.
 
+The composer starts with the week, busy schedule and request. Optional limits
+and provider settings are grouped under **Tùy chọn thêm**. Clicking the generate
+button authorizes sharing the request and necessary calendar context with the
+provider named beside it. Photo sharing has its own explicit action.
+
+The **Đã lưu** tab offers deletion with a confirmation. Authenticated
+`DELETE /week-plans/{id}` requires the current ETag, checks ownership and
+atomically deletes the plan and its proposal items. Previously accepted tasks,
+workouts and meals remain available in the calendar. Deletion does not bump the
+calendar revision because it changes no calendar activity.
+
 **Schedule photos.** The authenticated `POST /ai/schedule-image` endpoint
 requires a separate `shareImage: true` action. The browser resizes and encodes
 one JPEG at a time. Only the configured Google Gemini endpoint receives the
@@ -17,48 +28,97 @@ photo. UP does not store it or send it to the text fallback. The user reviews
 the extracted weekday and time ranges, can combine screenshots or enter
 hours manually, and applies them as `plan.goals.busySlots` in account time
 (Monday = 1, Sunday = 7). The draft stores the reviewed constraints. Generation,
-editing and acceptance check conflicts. The slots never create calendar events.
+editing and acceptance check conflicts. Named and typed slots become proposed calendar events, created only after confirmation.
 
-**Running.** For a request such as “Thêm 2 buổi chạy”, the local fallback picks
-distinct days with free intervals, defaulting to 30 minutes per session. It
-supports a duration, a morning/afternoon/evening preference or a fixed time.
-If there are too few days, the error reports the available count. An unfinished
-workout blocks time through the current local day or its estimated end, whichever
-is later. This projection leaves the workout open.
+**Running.** The AI receives a reduced running catalog and must preserve the
+requested count, duration and local time preference. The server validates those
+constraints and conflicts before saving its draft. An unfinished workout blocks
+time through the current local day or its estimated end, whichever is later.
+This projection leaves the workout open.
 
-The default `provider: automatic` on `POST /ai/week-plans` tries the configured
-primary (Gemini by default), then an independent Groq credential, then a local
-weekly template. Each configured provider is called once, with at most one extra
-repair request across the entire chain when a structurally valid proposal fails
-domain validation (for example, overlapping an existing workout). The repair
-includes the rejected items and validation feedback, uses the same calendar
-snapshot and is fully validated again. Local-time `calendarGaps` make known
-calendar constraints explicit. HTTP 429/5xx temporarily cool down that provider (bounded Retry-After,
-otherwise 60 seconds); unconfigured providers are skipped. Transient/provider
-errors and malformed/invalid suggestions may fall back. A revoked UP session or
-changed planning revision stops the operation without further inference.
+The web composer separates availability, its confirmation, the request, and AI
+draft review. The first screen loads the chosen week's existing timeline and
+accepts images, manual intervals, or CSV. Importing a file does not submit a plan:
+users review the busy periods, confirm them, and then enter their request. Changing
+the week requires confirming availability again. Provider details stay under
+advanced settings rather than occupying the main composer.
+
+CSV import runs locally and shares only the reviewed busy slots. The downloadable
+`/schedule-template.csv` uses `Thứ,Bắt đầu,Kết thúc,Tên lịch,Loại lịch`. ISO `weekday`
+is Monday=1; numeric values in a Vietnamese `Thứ` column follow Thứ 2=Monday.
+Date-based exports use `date`/`Ngày` (YYYY-MM-DD or DD/MM/YYYY) and are filtered to
+the selected week. UTF-8 BOM, comma/semicolon/tab separators and quoted fields are
+supported. Invalid intervals, missing columns and oversized imports leave the
+previous schedule intact. Files are limited to 128 KB and 80 intervals in the week.
+
+The default `provider: automatic` on `POST /ai/week-plans` tries every configured
+general-purpose Gemini model in order, then Groq, then OpenRouter.
+The default order prioritizes latency: 3.5 Flash-Lite, 3.1 Flash-Lite, 3.5 Flash,
+3 Flash Preview, Hydrogen, then Neon. The same order applies to timetable image
+extraction and weekly planning. Carbon, Pro and other heavier routes are excluded
+from the defaults. The complete ordered list lives in `app/gemini_models.py`.
+This is a routing preference, not a benchmark ranking across all tasks.
+Availability depends on the API key and its quotas.
+For image extraction the model copies the visible weekday label; the server maps
+Vietnamese/English labels to Monday=1 through Sunday=7, avoiding the common
+mistake of interpreting "Thứ 2" as weekday 2.
+All results go through the same catalog, calendar and
+request validation. One repair call is allowed across the chain. Exhaustion
+returns 503 and never creates a template or synthetic draft.
+
+The web composer uses `POST /ai/week-plan-requests` (202). Migration **0006**
+persists the request, session family, attempts, next retry time and result in
+PostgreSQL. The server worker claims due jobs with a lease calculated from the
+entire configured model chain, one repair and network/commit overhead (at least
+four minutes), and retries
+at most six times with increasing delays, respecting provider cooldowns. It
+prepares fresh calendar context for every attempt. A restart recovers expired
+leases. The UI restores pending/ready requests through the authenticated list
+endpoint after reload. GET by ID reports queued, running, ready, failed or cancelled.
+DELETE cancels pending work or dismisses a finished result. Only the owner can
+read or cancel a request. Cancellation and successful draft creation serialize
+under the same calendar/job locks, so cancelled work cannot save a later draft.
+A ready result and its draft are stored atomically. Calendar activities require
+separate user confirmation. Exhausted requests remain available for an explicit
+retry. The Compose deployment runs one worker thread per API process.
 
 Configure the server, keeping secrets in the private `.env`:
 
 ```dotenv
 UP_LLM_API_KEY=<Gemini API key>
 UP_LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
-UP_LLM_MODEL=gemini-3.5-flash-lite
+# Empty selects the six fast-first Gemini models. Override with an ordered CSV.
+UP_LLM_MODEL=
+UP_LLM_TIMEOUT_SECONDS=15
 UP_GROQ_API_KEY=<independent Groq API key>
 UP_GROQ_MODEL=openai/gpt-oss-20b
+UP_GROQ_TIMEOUT_SECONDS=25
+UP_OPENROUTER_API_KEY=<OpenRouter API key>
+UP_OPENROUTER_MODEL=openrouter/free
+UP_OPENROUTER_TIMEOUT_SECONDS=30
 ```
 
 Compose passes these settings to the backend; recreate the API container after
 changing them (`docker compose up -d --force-recreate api`). Never add keys to
 frontend code. Model availability, account quotas and billing are controlled by
 each provider; automatic routing only uses these configured credentials.
+Each model is tried sequentially and stops the chain only after a valid plan.
+HTTP 429/503, network timeouts, unsupported models and invalid output advance to
+the next model. Transport failures cool down only the failing model, respecting
+bounded Retry-After; unsupported models cool down for five minutes. Subsequent
+requests skip cooling models and restore their original priority after expiry.
+Gemini uses low reasoning effort to reduce latency. The timeout settings bound
+HTTP inactivity and the response elapsed-time check; these are not a strict
+end-to-end wall-clock deadline. Image reading also falls through the Gemini list.
+The catalog and configuration follow Google's [model documentation](https://aistudio.google.com/docs/models)
+and [OpenAI compatibility guide](https://aistudio.google.com/docs/openai).
 Groq's endpoint and model selection follow its
 [OpenAI compatibility guide](https://console.groq.com/docs/openai) and
 [model catalog](https://console.groq.com/docs/models).
 
-The consent control covers Gemini and Groq before sharing the allowlisted
+The consent control covers Gemini, Groq and OpenRouter before sharing the allowlisted
 planning context. The response identifies the source (`api-key`, `groq` or
-`template`) and actual model. The UI explains fallback without asking users to
+`openrouter`) and configured model. The UI explains fallback without asking users to
 choose a model. Existing explicit `chatgpt` and `api-key` API modes retain their
 behavior; the ChatGPT connector is available under advanced AI settings.
 
@@ -67,16 +127,9 @@ groups, portion energy and local class times. Per-request codes such as E1 and F
 map back to the corresponding catalog UUID before validation. Private food names,
 event titles and task titles stay out of this context.
 
-The local scheduler recognizes explicit Vietnamese class and gym requests such
-as “Học SOA thứ 3 ca 1. Tập gym 3 buổi lúc 18h, nghỉ Chủ nhật.” It checks
-the requested slots in provider output and uses the same constraints for local
-fallback. A blocked fixed class yields a conflict instead of silently moving it.
-For other wording, the local fallback uses numeric week settings and chosen
-routine/meal templates. The review identifies this limitation. Automatic
-fallback omits unselected reference meals.
-An empty or fully blocked result returns an actionable validation error. Every
-candidate is domain-validated and checked again before acceptance; blank
-calendar space does not establish real-world availability.
+The request validator recognizes explicit Vietnamese class, running and gym
+constraints. It verifies provider output against the requested count, duration,
+weekday and time. It never supplies a template when providers fail.
 
 Offline verification:
 
@@ -95,7 +148,7 @@ only; it no longer prevents API-key/template mode from importing on Windows.
 UP accounts own the user's data. Connecting ChatGPT is optional and separate
 from UP login. Manual planning, tracking and rule-based Rescue work without it.
 The current contract has 70 operations: 62 existing operations plus seven local
-AI operations and one scoped-token operation. Database schema remains 0005.
+AI operations and one scoped-token operation. Database schema is 0006.
 
 ## Use ChatGPT in the native app
 
@@ -240,3 +293,32 @@ Offline fixture success does not establish real-account eligibility, consent or
 completed inference. A real user must complete OpenAI sign-in and an explicit
 generation in the running native app before that account's live integration can
 be marked accepted. No paid or user-plan inference is started by setup/tests.
+
+## Fixed weekly schedule and requested activities
+
+Busy intervals may include an optional title and calendarType (study, work,
+rest or busy). They become proposal items for review, then actual Events on
+acceptance. These fixed events do not create generic tasks or count toward
+study limits. Existing events at the same interval are not imported twice.
+Legacy intervals without calendarType remain availability constraints.
+
+Automatic generation no longer fills unknown requests with generic weekly meals,
+study blocks or workouts. Failed providers leave the original request in the durable retry queue.
+Running requests send a reduced exercise catalog and omit the food catalog.
+
+GET /week-schedules/{week_start} previews account-local scheduled counts and
+returns the calendar revision as ETag. DELETE requires that revision and removes
+one week's scheduled activities atomically. It soft-deletes events and unshared
+unfinished linked tasks, removes planned workouts/meals, and preserves actual
+workouts and meal logs. A calendar change invalidates the preview. Saved plans
+are deleted independently using DELETE /week-plans/{id}.
+
+Phone background push reminders are not implemented in this change.
+
+The default OpenRouter route is `openrouter/free`, documented at
+https://openrouter.ai/docs/guides/routing/routers/free-router. API keys remain
+server-only. The queued request contains reviewed schedule intervals and user
+instructions, without photo bytes or provider credentials.
+
+OpenRouter uses a 4096-token completion cap and low reasoning effort, excluding
+reasoning text from the response, to leave room for the final schedule JSON.

@@ -8,7 +8,28 @@ const {
   shiftRows,
   mondayOf,
   clock,
+  activityType,
+  weekHighlights,
 } = require("./weekplan-timeline.js");
+
+test("mobile overview separates classes, scheduled tasks, training and rest", () => {
+  const event = (category, title, hour, kind = "event") => ({
+    category, title, kind,
+    startAt: new Date(Date.UTC(2026, 11, 16, hour)).toISOString(),
+    endAt: new Date(Date.UTC(2026, 11, 16, hour + 1)).toISOString(),
+  });
+  const run = event(null, "Chạy", 9, "workout");
+  const meeting = event("work", "Họp", 8);
+  const course = event("study", "Marketing", 10);
+  const all = [run, course, event("rest", "Nghỉ", 9), meeting,
+    event(null, "Ăn", 9, "meal"), event("study", "Đã xong", 7)];
+  assert.deepEqual(weekHighlights(all, Date.UTC(2026, 11, 16, 8)),
+    { work: [meeting, run], study: [course] });
+  assert.equal(activityType(event("Học tập", "CSDL", 9)), "study");
+  assert.equal(activityType(event("", "Học toán", 9)), "study");
+  assert.equal(activityType(event("work", "Học quy trình", 9)), "work");
+  assert.deepEqual(weekHighlights(all, Date.UTC(2026, 11, 16, 11)), {work: [], study: []});
+});
 
 test("study shifts use local half-open boundaries, keeping lunch and evening", () => {
   const day = "2026-12-21";

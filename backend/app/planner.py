@@ -31,7 +31,7 @@ router = APIRouter(tags=["planner"])
 def schedule_blocks(db, user_id, start, end, limit):
     """Bounded read interface; caller holds the planning context lock."""
     events = db.execute(
-        select(Event.id, Event.title, Event.start_at, Event.end_at)
+        select(Event.id, Event.title, Event.start_at, Event.end_at, Event.category)
         .where(
             Event.user_id == user_id,
             Event.deleted_at.is_(None),
@@ -49,6 +49,7 @@ def schedule_blocks(db, user_id, start, end, limit):
             aware(event.start_at),
             aware(event.end_at),
             "fixed",
+            category=event.category,
         )
         for event in events
     ]
@@ -111,6 +112,17 @@ def create_plan_task_event(db, user_id, item):
     """Caller owns the context lock and transaction; never commits here."""
     validate_plan_task(db, user_id, item)
     refs = []
+    if item.payload.calendar_type:
+        event = Event(
+            user_id=user_id,
+            title=item.title,
+            category=item.payload.calendar_type,
+            start_at=item.start_at,
+            end_at=item.end_at,
+        )
+        db.add(event)
+        db.flush()
+        return [(event.id, f"/api/v1/events/{event.id}")]
     task_id = item.payload.task_id
     if task_id is None:
         task = Task(

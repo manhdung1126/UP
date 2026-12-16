@@ -18,6 +18,41 @@ suite but are not included in that app-only coverage percentage. Tests use a
 separate `_test` database; recovery tests create and remove their own databases.
 The test role needs `CREATEDB`, as in the native and isolated CI setups.
 
+## HTTPS behind a reverse proxy or Cloudflare Tunnel
+
+The proxy must preserve the public `Host` and send `X-Forwarded-Proto: https`.
+Uvicorn only accepts forwarded headers from trusted peers. Compose maps
+`UP_TRUSTED_PROXY_IPS` from `.env` to Uvicorn's `FORWARDED_ALLOW_IPS`; the default
+trusts only `127.0.0.1`.
+
+When the tunnel runs on the Docker host, the API may see the Docker bridge
+gateway instead of loopback. Find that address with:
+
+```sh
+docker network inspect up-week13_default --format '{{(index .IPAM.Config 0).Gateway}}'
+```
+
+Add the actual proxy peer to `.env`, for example
+`UP_TRUSTED_PROXY_IPS=127.0.0.1,172.19.0.1`, then apply it with
+`docker compose up -d --no-deps api`. Use the address from your deployment;
+do not copy the example blindly or trust `*`. Keep the API port restricted to
+the proxy where possible. Check again if the Docker network is recreated.
+
+Without this configuration, the HTTPS page's session refresh can return 403
+because the backend compares its HTTP origin with the browser's HTTPS origin.
+With it, an unauthenticated `POST /api/v1/auth/session` with the public HTTPS
+`Origin` returns 401 (no session), while a different origin still returns 403.
+After signing in, reloading should restore the session, and the refresh cookie
+must have `Secure`, `HttpOnly`, and `SameSite=strict` attributes.
+
+API responses use `Cache-Control: private, no-store, no-transform`. Keep
+`no-transform` through the proxy: Cloudflare compression can otherwise change a
+strong ETag such as `"1"` into `W/"1"`, making the next `If-Match` mutation fail
+with 412 even when no data changed. Verify both the public GET and the subsequent
+write, not just a loopback health check. Do not accept weak ETags on the backend
+or bypass version validation to work around this. See
+[Cloudflare ETag behavior](https://developers.cloudflare.com/cache/reference/etag-headers/).
+
 ## Backup and restore
 
 ```sh

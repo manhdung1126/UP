@@ -2,6 +2,7 @@ import json
 import os
 import time
 from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Lock
 from uuid import uuid4
@@ -19,6 +20,8 @@ from starlette.exceptions import HTTPException
 
 from . import (
     ai,
+    ai_queue,
+    demo_membership,
     fitness,
     identity,
     nutrition,
@@ -27,13 +30,27 @@ from . import (
     rescue,
     reusable,
     timeline,
+    week_schedule,
 )
 from .chatgpt import ChatGPT
 from .common import Problem, RequestBodyLimit, problem_response
+from .gemini_models import DEFAULT_GEMINI_MODELS
 from .llm_provider import APIKeyProvider
 from .observability import request_log, request_route, response_headers
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+@asynccontextmanager
+async def lifespan(app):
+    worker = ai_queue.start_worker(app) if app.state.ai_queue_enabled else None
+    try:
+        yield
+    finally:
+        if worker:
+            stop, thread = worker
+            stop.set()
+            thread.join(timeout=1)
 
 
 def create_app(database_url=None, jwt_secret=None):
@@ -43,7 +60,14 @@ def create_app(database_url=None, jwt_secret=None):
         raise RuntimeError("Set UP_DATABASE_URL to a PostgreSQL psycopg URL.")
     if len(jwt_secret) < 32:
         raise RuntimeError("UP_JWT_SECRET must contain at least 32 characters.")
-    app = FastAPI(title="UP API", version="1.7.0-ai", docs_url=None, redoc_url=None)
+    app = FastAPI(
+        title="UP API",
+        version="1.7.0-ai",
+        docs_url=None,
+        redoc_url=None,
+        lifespan=lifespan,
+    )
+    app.state.ai_queue_enabled = True
     app.state.engine = create_engine(
         database_url, pool_pre_ping=True, connect_args={"options": "-c timezone=UTC"}
     )
@@ -51,6 +75,11 @@ def create_app(database_url=None, jwt_secret=None):
     app.state.jwt_secret = jwt_secret
     app.state.dummy_password = identity.password_hash("invalid-password-placeholder")
     app.state.ai_origin = os.environ.get("UP_AI_ORIGIN", "http://127.0.0.1:8000")
+    app.state.demo_admin_emails = {
+        email.strip().lower()
+        for email in os.environ.get("UP_DEMO_ADMIN_EMAILS", "").split(",")
+        if email.strip()
+    }
     app.state.chatgpt = ChatGPT(
         os.environ.get("UP_AI_DIRECTORY", str(ROOT / ".local-demo/chatgpt")),
         enabled=os.environ.get("UP_AI_LOCAL") == "1",
@@ -58,12 +87,20 @@ def create_app(database_url=None, jwt_secret=None):
     app.state.llm_provider = APIKeyProvider(
         api_key=os.environ.get("UP_LLM_API_KEY", ""),
         base_url=os.environ.get("UP_LLM_BASE_URL", ""),
-        models=os.environ.get("UP_LLM_MODEL", "gemini-3.5-flash-lite"),
+        models=os.environ.get("UP_LLM_MODEL", "") or DEFAULT_GEMINI_MODELS,
+        timeout_seconds=os.environ.get("UP_LLM_TIMEOUT_SECONDS", "15"),
     )
     app.state.groq_provider = APIKeyProvider(
         api_key=os.environ.get("UP_GROQ_API_KEY", ""),
         base_url="https://api.groq.com/openai/v1",
         models=os.environ.get("UP_GROQ_MODEL", "openai/gpt-oss-20b"),
+        timeout_seconds=os.environ.get("UP_GROQ_TIMEOUT_SECONDS", "25"),
+    )
+    app.state.openrouter_provider = APIKeyProvider(
+        api_key=os.environ.get("UP_OPENROUTER_API_KEY", ""),
+        base_url="https://openrouter.ai/api/v1",
+        models=os.environ.get("UP_OPENROUTER_MODEL", "openrouter/free"),
+        timeout_seconds=os.environ.get("UP_OPENROUTER_TIMEOUT_SECONDS", "30"),
     )
 
     # Per-process limiter for the single-worker Compose demo.
@@ -91,6 +128,7 @@ def create_app(database_url=None, jwt_secret=None):
             return response_headers(response, request.url.path, request_id)
 
         limited = request.method == "POST" and request.url.path in {
+            "/api/v1/ai/week-plan-requests",
             "/api/v1/auth/login",
             "/api/v1/auth/register",
             "/api/v1/week-plans",
@@ -168,6 +206,7 @@ def create_app(database_url=None, jwt_secret=None):
 
     for module in (
         identity,
+        demo_membership,
         planner,
         fitness,
         nutrition,
@@ -176,6 +215,8 @@ def create_app(database_url=None, jwt_secret=None):
         reusable,
         rescue,
         ai,
+        ai_queue,
+        week_schedule,
     ):
         app.include_router(module.router, prefix="/api/v1")
 
@@ -206,6 +247,7 @@ def create_app(database_url=None, jwt_secret=None):
                 )
                 for table in ("workout_routines", "meal_templates"):
                     connection.execute(text(f"SELECT id FROM {table} LIMIT 0"))
+                connection.execute(text("SELECT user_id FROM demo_memberships LIMIT 0"))
         except SQLAlchemyError:
             return problem_response(503, "Database chưa sẵn sàng.", "/ready")
         return {"status": "ready"}
@@ -224,6 +266,14 @@ def create_app(database_url=None, jwt_secret=None):
             ROOT / "frontend/experience.js", media_type="text/javascript"
         )
 
+    @app.get("/membership.js", include_in_schema=False)
+    def frontend_membership():
+        return FileResponse(ROOT / "frontend/membership.js", media_type="text/javascript")
+
+    @app.get("/membership.css", include_in_schema=False)
+    def frontend_membership_style():
+        return FileResponse(ROOT / "frontend/membership.css", media_type="text/css")
+
     @app.get("/squat-video.js", include_in_schema=False)
     def frontend_squat_video():
         return FileResponse(
@@ -234,6 +284,20 @@ def create_app(database_url=None, jwt_secret=None):
     def frontend_exercise_media():
         return FileResponse(
             ROOT / "frontend/exercise-media.js", media_type="text/javascript"
+        )
+
+    @app.get("/schedule-import.js", include_in_schema=False)
+    def frontend_schedule_import():
+        return FileResponse(
+            ROOT / "frontend/schedule-import.js", media_type="text/javascript"
+        )
+
+    @app.get("/schedule-template.csv", include_in_schema=False)
+    def frontend_schedule_template():
+        return FileResponse(
+            ROOT / "frontend/schedule-template.csv",
+            media_type="text/csv; charset=utf-8",
+            filename="lich-ban.csv",
         )
 
     @app.get("/weekplan-timeline.js", include_in_schema=False)

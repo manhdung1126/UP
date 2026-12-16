@@ -2134,6 +2134,127 @@
             "$ref": "#/components/responses/NotFound"
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "week-plans"
+        ],
+        "operationId": "deleteWeekPlan",
+        "summary": "Xóa kế hoạch tuần đã lưu",
+        "description": "Xóa kế hoạch và các mục đề xuất. Giữ nguyên các hoạt động đã xác nhận vào lịch.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Đã xóa kế hoạch đã lưu."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        }
+      }
+    },
+    "/week-schedules/{week_start}": {
+      "parameters": [
+        {
+          "name": "week_start",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "week-plans"
+        ],
+        "operationId": "previewWeekSchedule",
+        "summary": "Xem số lịch sẽ xóa trong tuần",
+        "responses": {
+          "200": {
+            "description": "Số lịch bắt đầu trong tuần theo múi giờ tài khoản.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekSchedule"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "week-plans"
+        ],
+        "operationId": "deleteWeekSchedule",
+        "summary": "Xóa lịch của tuần đã chọn",
+        "description": "Xóa sự kiện bắt đầu trong tuần, buổi tập và bữa ăn dự kiến. Giữ lịch sử, dữ liệu tuần khác và kế hoạch đã lưu.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Số lịch đã xóa trong một giao dịch.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekSchedule"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          }
+        }
       }
     },
     "/week-plans/{id}:accept": {
@@ -4500,6 +4621,141 @@
         "description": "Read models available to the selected authorized ChatGPT connection. May refresh expiring credentials serially. No inference, automatic profile switching or API-key fallback."
       }
     },
+    "/ai/week-plan-requests": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "enqueueAIWeekPlan",
+        "summary": "Lưu yêu cầu AI và tự thử lại khi dịch vụ bận",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AIPlanInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Yêu cầu đã lưu, chưa tạo hoạt động vào lịch.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "URL trạng thái của yêu cầu."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "listAIWeekPlanRequests",
+        "summary": "Khôi phục yêu cầu AI của tài khoản hiện tại",
+        "responses": {
+          "200": {
+            "description": "Tối đa 10 yêu cầu chưa được đóng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/ai/week-plan-requests/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "getAIWeekPlanRequest",
+        "summary": "Xem trạng thái xử lý yêu cầu AI",
+        "responses": {
+          "200": {
+            "description": "Trạng thái và kết quả AI nếu đã sẵn sàng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "cancelAIWeekPlanRequest",
+        "summary": "Hủy yêu cầu đang chờ hoặc đóng kết quả đã xem",
+        "responses": {
+          "204": {
+            "description": "Yêu cầu đã hủy hoặc đã đóng, giữ kế hoạch AI đã hoàn tất."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
     "/ai/week-plans": {
       "post": {
         "tags": [
@@ -4511,7 +4767,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AIPlanInput"
+                "$ref": "#/components/schemas/ai_AIPlanInput"
               }
             }
           },
@@ -4523,7 +4779,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AIPlanOut"
+                  "$ref": "#/components/schemas/ai_AIPlanOut"
                 }
               }
             }
@@ -4683,6 +4939,22 @@
           "endEstimated": {
             "title": "Endestimated",
             "type": "boolean"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "replaceable": {
+            "type": "boolean",
+            "default": false,
+            "description": "Có thể thay khi xem đủ tuần từ thứ Hai theo múi giờ tài khoản."
           }
         },
         "required": [
@@ -6598,6 +6870,22 @@
           "end"
         ],
         "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "nullable": true
+          },
+          "calendarType": {
+            "type": "string",
+            "enum": [
+              "study",
+              "work",
+              "rest",
+              "busy"
+            ],
+            "nullable": true
+          },
           "weekday": {
             "type": "integer",
             "minimum": 1,
@@ -6622,6 +6910,12 @@
           "workoutDaysPerWeek"
         ],
         "properties": {
+          "replaceWeekRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true,
+            "description": "Phiên bản lịch khi chọn thay tuần. Chưa thay lịch cho đến khi nhận bản nháp."
+          },
           "busySlots": {
             "type": "array",
             "maxItems": 80,
@@ -6749,6 +7043,16 @@
           "estimateMinutes"
         ],
         "properties": {
+          "calendarType": {
+            "type": "string",
+            "enum": [
+              "study",
+              "work",
+              "rest",
+              "busy"
+            ],
+            "nullable": true
+          },
           "priority": {
             "type": "string",
             "enum": [
@@ -7086,6 +7390,35 @@
           }
         }
       },
+      "WeekSchedule": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "weekStart",
+          "events",
+          "workouts",
+          "meals",
+          "total"
+        ],
+        "properties": {
+          "weekStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "events": {
+            "type": "integer"
+          },
+          "workouts": {
+            "type": "integer"
+          },
+          "meals": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
       "WeekPlanAcceptRequest": {
         "description": "Chọn một trong hai dạng: acceptAll=true không có itemIds, hoặc acceptAll=false với danh sách itemIds không rỗng và unique. Server kiểm toàn bộ tổ hợp mục được chọn; lỗi không nhận dở request.",
         "oneOf": [
@@ -7096,6 +7429,10 @@
               "acceptAll"
             ],
             "properties": {
+              "replaceWeek": {
+                "type": "boolean",
+                "default": false
+              },
               "acceptAll": {
                 "type": "boolean",
                 "enum": [
@@ -7112,6 +7449,10 @@
               "itemIds"
             ],
             "properties": {
+              "replaceWeek": {
+                "type": "boolean",
+                "default": false
+              },
               "acceptAll": {
                 "type": "boolean",
                 "enum": [
@@ -8591,8 +8932,856 @@
         ],
         "title": "ModelList"
       },
-      "PlanGoals": {
+      "ai-queue_BusySlot": {
+        "additionalProperties": false,
         "properties": {
+          "title": {
+            "default": null,
+            "title": "Title",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string",
+            "nullable": true
+          },
+          "calendarType": {
+            "default": null,
+            "title": "Calendartype",
+            "enum": [
+              "study",
+              "work",
+              "rest",
+              "busy"
+            ],
+            "type": "string",
+            "nullable": true
+          },
+          "weekday": {
+            "maximum": 7,
+            "minimum": 1,
+            "title": "Weekday",
+            "type": "integer"
+          },
+          "start": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$",
+            "title": "End",
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekday",
+          "start",
+          "end"
+        ],
+        "title": "BusySlot",
+        "type": "object"
+      },
+      "PlanGoals": {
+        "additionalProperties": false,
+        "properties": {
+          "replaceWeekRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "busySlots": {
+            "items": {
+              "$ref": "#/components/schemas/ai-queue_BusySlot"
+            },
+            "maxItems": 80,
+            "title": "Busyslots",
+            "type": "array"
+          },
+          "focus": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Focus",
+            "type": "string"
+          },
+          "workoutDaysPerWeek": {
+            "maximum": 7,
+            "minimum": 0,
+            "title": "Workoutdaysperweek",
+            "type": "integer"
+          },
+          "dailyCalorieTargetKcal": {
+            "default": null,
+            "title": "Dailycalorietargetkcal",
+            "maximum": 6000,
+            "minimum": 1200,
+            "type": "integer",
+            "nullable": true
+          },
+          "maxStudyHoursPerDay": {
+            "default": 4,
+            "maximum": 14,
+            "minimum": 0,
+            "title": "Maxstudyhoursperday",
+            "type": "number"
+          },
+          "notes": {
+            "default": null,
+            "title": "Notes",
+            "maxLength": 500,
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "focus",
+          "workoutDaysPerWeek"
+        ],
+        "title": "PlanGoals",
+        "type": "object"
+      },
+      "PlanCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "weekStart": {
+            "format": "date",
+            "title": "Weekstart",
+            "type": "string"
+          },
+          "mode": {
+            "default": "mock",
+            "enum": [
+              "mock",
+              "weekly",
+              "byoai-export"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "goals": {
+            "$ref": "#/components/schemas/PlanGoals"
+          },
+          "routineId": {
+            "default": null,
+            "title": "Routineid",
+            "format": "uuid",
+            "type": "string",
+            "nullable": true
+          },
+          "mealTemplateIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 7,
+            "title": "Mealtemplateids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weekStart",
+          "goals"
+        ],
+        "title": "PlanCreate",
+        "type": "object"
+      },
+      "AIPlanInput": {
+        "additionalProperties": false,
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/PlanCreate"
+          },
+          "requestText": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Requesttext",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "shareContext": {
+            "title": "Sharecontext",
+            "type": "boolean"
+          },
+          "provider": {
+            "default": "chatgpt",
+            "enum": [
+              "chatgpt",
+              "api-key",
+              "automatic"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "requestText",
+          "model",
+          "shareContext"
+        ],
+        "title": "AIPlanInput",
+        "type": "object"
+      },
+      "ai-queue_CreatedResourceRef": {
+        "additionalProperties": false,
+        "properties": {
+          "itemId": {
+            "format": "uuid",
+            "title": "Itemid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "task",
+              "workout",
+              "meal"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "resourceId": {
+            "format": "uuid",
+            "title": "Resourceid",
+            "type": "string"
+          },
+          "resourceUri": {
+            "title": "Resourceuri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemId",
+          "kind",
+          "resourceId",
+          "resourceUri"
+        ],
+        "title": "CreatedResourceRef",
+        "type": "object"
+      },
+      "ai-queue_FoodPortionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "foodId": {
+            "format": "uuid",
+            "title": "Foodid",
+            "type": "string"
+          },
+          "servings": {
+            "maximum": 50,
+            "minimum": 0.1,
+            "title": "Servings",
+            "type": "number"
+          }
+        },
+        "required": [
+          "foodId",
+          "servings"
+        ],
+        "title": "FoodPortionOut",
+        "type": "object"
+      },
+      "MealPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "templateId": {
+            "default": null,
+            "title": "Templateid",
+            "format": "uuid",
+            "type": "string",
+            "nullable": true
+          },
+          "mealType": {
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "title": "Mealtype",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ai-queue_FoodPortionOut"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mealType",
+          "items"
+        ],
+        "title": "MealPayload",
+        "type": "object"
+      },
+      "MealItem": {
+        "additionalProperties": false,
+        "properties": {
+          "dayDate": {
+            "format": "date",
+            "title": "Daydate",
+            "type": "string"
+          },
+          "startAt": {
+            "format": "date-time",
+            "title": "Startat",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "title": "Endat",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "summary": {
+            "default": null,
+            "title": "Summary",
+            "maxLength": 1000,
+            "type": "string",
+            "nullable": true
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "accepted": {
+            "default": false,
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "createdResources": {
+            "items": {
+              "$ref": "#/components/schemas/ai-queue_CreatedResourceRef"
+            },
+            "title": "Createdresources",
+            "type": "array"
+          },
+          "kind": {
+            "const": "meal",
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/MealPayload"
+          }
+        },
+        "required": [
+          "dayDate",
+          "startAt",
+          "endAt",
+          "title",
+          "id",
+          "kind",
+          "payload"
+        ],
+        "title": "MealItem",
+        "type": "object"
+      },
+      "TaskPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "calendarType": {
+            "default": null,
+            "title": "Calendartype",
+            "enum": [
+              "study",
+              "work",
+              "rest",
+              "busy"
+            ],
+            "type": "string",
+            "nullable": true
+          },
+          "priority": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "estimateMinutes": {
+            "minimum": 1,
+            "title": "Estimateminutes",
+            "type": "integer"
+          },
+          "taskId": {
+            "default": null,
+            "title": "Taskid",
+            "format": "uuid",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "priority",
+          "estimateMinutes"
+        ],
+        "title": "TaskPayload",
+        "type": "object"
+      },
+      "TaskItem": {
+        "additionalProperties": false,
+        "properties": {
+          "dayDate": {
+            "format": "date",
+            "title": "Daydate",
+            "type": "string"
+          },
+          "startAt": {
+            "format": "date-time",
+            "title": "Startat",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "title": "Endat",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "summary": {
+            "default": null,
+            "title": "Summary",
+            "maxLength": 1000,
+            "type": "string",
+            "nullable": true
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "accepted": {
+            "default": false,
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "createdResources": {
+            "items": {
+              "$ref": "#/components/schemas/ai-queue_CreatedResourceRef"
+            },
+            "title": "Createdresources",
+            "type": "array"
+          },
+          "kind": {
+            "const": "task",
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/TaskPayload"
+          }
+        },
+        "required": [
+          "dayDate",
+          "startAt",
+          "endAt",
+          "title",
+          "id",
+          "kind",
+          "payload"
+        ],
+        "title": "TaskItem",
+        "type": "object"
+      },
+      "ai-queue_PlannedWorkoutExercise": {
+        "additionalProperties": false,
+        "properties": {
+          "exerciseId": {
+            "format": "uuid",
+            "title": "Exerciseid",
+            "type": "string"
+          },
+          "sets": {
+            "minimum": 1,
+            "title": "Sets",
+            "type": "integer"
+          },
+          "reps": {
+            "minimum": 1,
+            "title": "Reps",
+            "type": "integer"
+          },
+          "weightKg": {
+            "default": null,
+            "title": "Weightkg",
+            "minimum": 0,
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "exerciseId",
+          "sets",
+          "reps"
+        ],
+        "title": "PlannedWorkoutExercise",
+        "type": "object"
+      },
+      "WorkoutPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "routineId": {
+            "default": null,
+            "title": "Routineid",
+            "format": "uuid",
+            "type": "string",
+            "nullable": true
+          },
+          "estimatedDurationMinutes": {
+            "minimum": 1,
+            "title": "Estimateddurationminutes",
+            "type": "integer"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/ai-queue_PlannedWorkoutExercise"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Exercises",
+            "type": "array"
+          }
+        },
+        "required": [
+          "estimatedDurationMinutes",
+          "exercises"
+        ],
+        "title": "WorkoutPayload",
+        "type": "object"
+      },
+      "WorkoutItem": {
+        "additionalProperties": false,
+        "properties": {
+          "dayDate": {
+            "format": "date",
+            "title": "Daydate",
+            "type": "string"
+          },
+          "startAt": {
+            "format": "date-time",
+            "title": "Startat",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "title": "Endat",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "summary": {
+            "default": null,
+            "title": "Summary",
+            "maxLength": 1000,
+            "type": "string",
+            "nullable": true
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "accepted": {
+            "default": false,
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "createdResources": {
+            "items": {
+              "$ref": "#/components/schemas/ai-queue_CreatedResourceRef"
+            },
+            "title": "Createdresources",
+            "type": "array"
+          },
+          "kind": {
+            "const": "workout",
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/WorkoutPayload"
+          }
+        },
+        "required": [
+          "dayDate",
+          "startAt",
+          "endAt",
+          "title",
+          "id",
+          "kind",
+          "payload"
+        ],
+        "title": "WorkoutItem",
+        "type": "object"
+      },
+      "PlanOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "weekStart": {
+            "format": "date",
+            "title": "Weekstart",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "awaiting-input",
+              "accepted",
+              "partially_accepted",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "mock",
+              "byoai-import",
+              "official-connector",
+              "local-llm"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "goals": {
+            "$ref": "#/components/schemas/PlanGoals"
+          },
+          "exportPrompt": {
+            "title": "Exportprompt",
+            "type": "string",
+            "nullable": true
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string",
+            "nullable": true
+          },
+          "failureReason": {
+            "title": "Failurereason",
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "meal": "#/components/schemas/MealItem",
+                  "task": "#/components/schemas/TaskItem",
+                  "workout": "#/components/schemas/WorkoutItem"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TaskItem"
+                },
+                {
+                  "$ref": "#/components/schemas/WorkoutItem"
+                },
+                {
+                  "$ref": "#/components/schemas/MealItem"
+                }
+              ]
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "contextRevision": {
+            "title": "Contextrevision",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "weekStart",
+          "status",
+          "source",
+          "goals",
+          "exportPrompt",
+          "rationale",
+          "failureReason",
+          "items",
+          "contextRevision",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "PlanOut",
+        "type": "object"
+      },
+      "Usage": {
+        "additionalProperties": false,
+        "properties": {
+          "inputTokens": {
+            "default": null,
+            "title": "Inputtokens",
+            "minimum": 0,
+            "type": "integer",
+            "nullable": true
+          },
+          "outputTokens": {
+            "default": null,
+            "title": "Outputtokens",
+            "minimum": 0,
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "title": "Usage",
+        "type": "object"
+      },
+      "AIPlanOut": {
+        "additionalProperties": false,
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/PlanOut"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/Usage"
+          },
+          "provider": {
+            "default": "chatgpt",
+            "enum": [
+              "chatgpt",
+              "api-key",
+              "groq",
+              "openrouter"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "usage",
+          "model"
+        ],
+        "title": "AIPlanOut",
+        "type": "object"
+      },
+      "RequestOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "ready",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "nextAttemptAt": {
+            "format": "date-time",
+            "title": "Nextattemptat",
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/AIPlanInput"
+          },
+          "result": {
+            "default": null,
+            "$ref": "#/components/schemas/AIPlanOut",
+            "nullable": true
+          },
+          "error": {
+            "default": null,
+            "title": "Error",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "attempts",
+          "nextAttemptAt",
+          "request"
+        ],
+        "title": "RequestOut",
+        "type": "object"
+      },
+      "RequestsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RequestOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RequestsOut",
+        "type": "object"
+      },
+      "ai_PlanGoals": {
+        "properties": {
+          "replaceWeekRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
           "busySlots": {
             "type": "array",
             "maxItems": 80,
@@ -8641,7 +9830,7 @@
         ],
         "title": "PlanGoals"
       },
-      "PlanCreate": {
+      "ai_PlanCreate": {
         "properties": {
           "weekStart": {
             "type": "string",
@@ -8659,7 +9848,7 @@
             "default": "mock"
           },
           "goals": {
-            "$ref": "#/components/schemas/PlanGoals"
+            "$ref": "#/components/schemas/ai_PlanGoals"
           },
           "routineId": {
             "title": "Routineid",
@@ -8685,10 +9874,10 @@
         ],
         "title": "PlanCreate"
       },
-      "AIPlanInput": {
+      "ai_AIPlanInput": {
         "properties": {
           "plan": {
-            "$ref": "#/components/schemas/PlanCreate"
+            "$ref": "#/components/schemas/ai_PlanCreate"
           },
           "requestText": {
             "type": "string",
@@ -8785,7 +9974,7 @@
         ],
         "title": "FoodPortionOut"
       },
-      "MealPayload": {
+      "ai_MealPayload": {
         "properties": {
           "templateId": {
             "title": "Templateid",
@@ -8821,7 +10010,7 @@
         ],
         "title": "MealPayload"
       },
-      "MealItem": {
+      "ai_MealItem": {
         "properties": {
           "dayDate": {
             "type": "string",
@@ -8873,7 +10062,7 @@
             "title": "Kind"
           },
           "payload": {
-            "$ref": "#/components/schemas/MealPayload"
+            "$ref": "#/components/schemas/ai_MealPayload"
           }
         },
         "additionalProperties": false,
@@ -8889,8 +10078,18 @@
         ],
         "title": "MealItem"
       },
-      "TaskPayload": {
+      "ai_TaskPayload": {
         "properties": {
+          "calendarType": {
+            "type": "string",
+            "enum": [
+              "study",
+              "work",
+              "rest",
+              "busy"
+            ],
+            "nullable": true
+          },
           "priority": {
             "type": "string",
             "enum": [
@@ -8920,7 +10119,7 @@
         ],
         "title": "TaskPayload"
       },
-      "TaskItem": {
+      "ai_TaskItem": {
         "properties": {
           "dayDate": {
             "type": "string",
@@ -8972,7 +10171,7 @@
             "title": "Kind"
           },
           "payload": {
-            "$ref": "#/components/schemas/TaskPayload"
+            "$ref": "#/components/schemas/ai_TaskPayload"
           }
         },
         "additionalProperties": false,
@@ -9021,7 +10220,7 @@
         ],
         "title": "PlannedWorkoutExercise"
       },
-      "WorkoutPayload": {
+      "ai_WorkoutPayload": {
         "properties": {
           "routineId": {
             "title": "Routineid",
@@ -9052,7 +10251,7 @@
         ],
         "title": "WorkoutPayload"
       },
-      "WorkoutItem": {
+      "ai_WorkoutItem": {
         "properties": {
           "dayDate": {
             "type": "string",
@@ -9104,7 +10303,7 @@
             "title": "Kind"
           },
           "payload": {
-            "$ref": "#/components/schemas/WorkoutPayload"
+            "$ref": "#/components/schemas/ai_WorkoutPayload"
           }
         },
         "additionalProperties": false,
@@ -9120,7 +10319,7 @@
         ],
         "title": "WorkoutItem"
       },
-      "PlanOut": {
+      "ai_PlanOut": {
         "properties": {
           "id": {
             "type": "string",
@@ -9154,7 +10353,7 @@
             "title": "Source"
           },
           "goals": {
-            "$ref": "#/components/schemas/PlanGoals"
+            "$ref": "#/components/schemas/ai_PlanGoals"
           },
           "exportPrompt": {
             "title": "Exportprompt",
@@ -9175,21 +10374,21 @@
             "items": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/TaskItem"
+                  "$ref": "#/components/schemas/ai_TaskItem"
                 },
                 {
-                  "$ref": "#/components/schemas/WorkoutItem"
+                  "$ref": "#/components/schemas/ai_WorkoutItem"
                 },
                 {
-                  "$ref": "#/components/schemas/MealItem"
+                  "$ref": "#/components/schemas/ai_MealItem"
                 }
               ],
               "discriminator": {
                 "propertyName": "kind",
                 "mapping": {
-                  "meal": "#/components/schemas/MealItem",
-                  "task": "#/components/schemas/TaskItem",
-                  "workout": "#/components/schemas/WorkoutItem"
+                  "meal": "#/components/schemas/ai_MealItem",
+                  "task": "#/components/schemas/ai_TaskItem",
+                  "workout": "#/components/schemas/ai_WorkoutItem"
                 }
               }
             },
@@ -9234,7 +10433,7 @@
         ],
         "title": "PlanOut"
       },
-      "Usage": {
+      "ai_Usage": {
         "properties": {
           "inputTokens": {
             "title": "Inputtokens",
@@ -9253,13 +10452,13 @@
         "type": "object",
         "title": "Usage"
       },
-      "AIPlanOut": {
+      "ai_AIPlanOut": {
         "properties": {
           "plan": {
-            "$ref": "#/components/schemas/PlanOut"
+            "$ref": "#/components/schemas/ai_PlanOut"
           },
           "usage": {
-            "$ref": "#/components/schemas/Usage"
+            "$ref": "#/components/schemas/ai_Usage"
           },
           "provider": {
             "type": "string",
@@ -9267,7 +10466,7 @@
               "chatgpt",
               "api-key",
               "groq",
-              "template"
+              "openrouter"
             ],
             "title": "Provider",
             "default": "chatgpt"

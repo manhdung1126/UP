@@ -108,6 +108,8 @@ paths:
     $ref: './paths/nutrition-plans.yaml#/~1week-plans'
   /week-plans/{id}:
     $ref: './paths/nutrition-plans.yaml#/~1week-plans~1%7Bid%7D'
+  /week-schedules/{week_start}:
+    $ref: ./paths/nutrition-plans.yaml#/~1week-schedules~1{week_start}
   /week-plans/{id}:accept:
     $ref: './paths/nutrition-plans.yaml#/~1week-plans~1%7Bid%7D:accept'
   "/events/{id}":
@@ -162,6 +164,10 @@ paths:
     $ref: ./paths/ai.yaml#/~1ai~1chatgpt~1{id}
   /ai/models:
     $ref: ./paths/ai.yaml#/~1ai~1models
+  /ai/week-plan-requests:
+    $ref: ./paths/ai.yaml#/~1ai~1week-plan-requests
+  /ai/week-plan-requests/{id}:
+    $ref: ./paths/ai.yaml#/~1ai~1week-plan-requests~1{id}
   /ai/week-plans:
     $ref: ./paths/ai.yaml#/~1ai~1week-plans
   /ai/schedule-image:

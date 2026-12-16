@@ -393,3 +393,83 @@
       revision and domain rules before saving an unconfirmed draft. No actual or
       scheduled-resource writes. Errors preserve manual planning; confirmation uses
       the existing accept endpoint.
+
+/ai/week-plan-requests:
+  post:
+    tags: [ai]
+    operationId: enqueueAIWeekPlan
+    summary: Lưu yêu cầu AI và tự thử lại khi dịch vụ bận
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai-queue.yaml#/AIPlanInput
+    responses:
+      '202':
+        description: Yêu cầu đã lưu, chưa tạo hoạt động vào lịch.
+        headers:
+          Location:
+            schema: {type: string}
+            description: URL trạng thái của yêu cầu.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai-queue.yaml#/RequestOut
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '503':
+        $ref: ../components.yaml#/responses/ServiceUnavailable
+  get:
+    tags: [ai]
+    operationId: listAIWeekPlanRequests
+    summary: Khôi phục yêu cầu AI của tài khoản hiện tại
+    responses:
+      '200':
+        description: Tối đa 10 yêu cầu chưa được đóng.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai-queue.yaml#/RequestsOut
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+/ai/week-plan-requests/{id}:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+  get:
+    tags: [ai]
+    operationId: getAIWeekPlanRequest
+    summary: Xem trạng thái xử lý yêu cầu AI
+    responses:
+      '200':
+        description: Trạng thái và kết quả AI nếu đã sẵn sàng.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai-queue.yaml#/RequestOut
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+  delete:
+    tags: [ai]
+    operationId: cancelAIWeekPlanRequest
+    summary: Hủy yêu cầu đang chờ hoặc đóng kết quả đã xem
+    responses:
+      '204':
+        description: Yêu cầu đã hủy hoặc đã đóng, giữ kế hoạch AI đã hoàn tất.
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError

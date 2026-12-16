@@ -119,7 +119,26 @@
       return [{ label, from, to, cells }];
     });
   }
-  const api = { parts, weekDays, projectDay, selectionForPlan, mondayOf, clock, shiftRows };
+  function activityType(block) {
+    if (block.kind !== "event") return block.kind;
+    const clean = (value) => (value || "").normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const category = clean(block.category);
+    if (/^(study|class|school|hoc|hoc tap|lich hoc|mon hoc|lop hoc)$/.test(category)) return "study";
+    if (/^(rest|nghi|nghi ngoi)$/.test(category)) return "rest";
+    if (!category && /^(lich hoc|lop hoc|hoc|tiet hoc|buoi hoc)\b/.test(clean(block.title))) return "study";
+    return "work";
+  }
+  function weekHighlights(blocks, now) {
+    const upcoming = blocks.filter((b) => Date.parse(b.endAt) > now)
+      .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+    return {
+      work: upcoming.filter((b) => ["work", "workout"].includes(activityType(b))),
+      study: upcoming.filter((b) => activityType(b) === "study"),
+    };
+  }
+  const api = { parts, weekDays, projectDay, selectionForPlan, mondayOf, clock,
+    shiftRows, activityType, weekHighlights };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.UPWeekTimeline = api;
 })(typeof window !== "undefined" ? window : globalThis);

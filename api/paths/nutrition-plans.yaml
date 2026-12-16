@@ -463,6 +463,26 @@
         $ref: '../components.yaml#/responses/Unauthorized'
       '404':
         $ref: '../components.yaml#/responses/NotFound'
+  delete:
+    tags: [week-plans]
+    operationId: deleteWeekPlan
+    summary: Xóa kế hoạch tuần đã lưu
+    description: Xóa kế hoạch và các mục đề xuất. Giữ nguyên các hoạt động đã xác nhận vào lịch.
+    parameters:
+      - $ref: ../components.yaml#/parameters/IfMatch
+    responses:
+      '204':
+        description: Đã xóa kế hoạch đã lưu.
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '404':
+        $ref: ../components.yaml#/responses/NotFound
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '428':
+        $ref: ../components.yaml#/responses/PreconditionRequired
 /week-plans/{id}:accept:
   parameters:
     - name: id
@@ -788,4 +808,56 @@
       "422":
         $ref: ../components.yaml#/responses/ValidationError
       "428":
+        $ref: ../components.yaml#/responses/PreconditionRequired
+
+/week-schedules/{week_start}:
+  parameters:
+    - name: week_start
+      in: path
+      required: true
+      schema: {type: string, format: date}
+  get:
+    tags: [week-plans]
+    operationId: previewWeekSchedule
+    summary: Xem số lịch sẽ xóa trong tuần
+    responses:
+      '200':
+        description: Số lịch bắt đầu trong tuần theo múi giờ tài khoản.
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plans.yaml#/WeekSchedule
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+  delete:
+    tags: [week-plans]
+    operationId: deleteWeekSchedule
+    summary: Xóa lịch của tuần đã chọn
+    description: Xóa sự kiện bắt đầu trong tuần, buổi tập và bữa ăn dự kiến. Giữ lịch sử, dữ liệu tuần khác và kế hoạch đã lưu.
+    parameters:
+      - $ref: ../components.yaml#/parameters/IfMatch
+    responses:
+      '200':
+        description: Số lịch đã xóa trong một giao dịch.
+        headers:
+          ETag:
+            $ref: ../components.yaml#/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plans.yaml#/WeekSchedule
+      '401':
+        $ref: ../components.yaml#/responses/Unauthorized
+      '409':
+        $ref: ../components.yaml#/responses/Conflict
+      '412':
+        $ref: ../components.yaml#/responses/PreconditionFailed
+      '422':
+        $ref: ../components.yaml#/responses/ValidationError
+      '428':
         $ref: ../components.yaml#/responses/PreconditionRequired

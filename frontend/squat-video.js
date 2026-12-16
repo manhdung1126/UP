@@ -671,7 +671,7 @@ async function scanRecordedVideo(video, profile, signal, progress, status) {
   }
 }
 
-export function openSquatVideo(signal, close, applyReps, { exerciseName = "", allowApply = true } = {}) {
+export function openSquatVideo(signal, close, applyReps, { exerciseName = "", allowApply = true, premium = true, onPremium = () => {} } = {}) {
   const get = (id) => document.getElementById(id);
   const dialog = get("squat-video");
   const titleEl = get("squat-video-title");
@@ -715,6 +715,11 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
   const initialMatch = matchExerciseProfile(requestedExerciseName);
   let currentProfile = initialMatch.profile;
   let initialMatched = initialMatch.matched;
+  const freeProfiles = new Set(["squat", "pushup", "curl"]);
+  if (!premium && !freeProfiles.has(currentProfile.id)) {
+    if (requestedExerciseName && initialMatched) { onPremium("camera"); return; }
+    currentProfile = getExerciseProfile("squat");
+  }
 
   // Live camera state
   let camRunning = false;
@@ -740,7 +745,7 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
     ...EXERCISES.map((ex) => {
       const opt = document.createElement("option");
       opt.value = ex.id;
-      opt.textContent = ex.label;
+      opt.textContent = ex.label + (!premium && !freeProfiles.has(ex.id) ? " · Premium" : "");
       return opt;
     }),
   );
@@ -1059,11 +1064,21 @@ export function openSquatVideo(signal, close, applyReps, { exerciseName = "", al
   );
 
   tabLive.addEventListener("click", () => setMode("live"), options);
-  tabUpload.addEventListener("click", () => setMode("upload"), options);
+  tabUpload.textContent = premium ? "Video có sẵn (≤ 60s)" : "Video có sẵn · Premium";
+  tabUpload.addEventListener("click", () => {
+    if (!premium) { stopCamera(); onPremium("video"); return; }
+    setMode("upload");
+  }, options);
 
   profileSelect.addEventListener(
     "change",
     () => {
+      if (!premium && !freeProfiles.has(profileSelect.value)) {
+        profileSelect.value = currentProfile.id;
+        stopCamera();
+        onPremium("camera");
+        return;
+      }
       requestedExerciseName = "";
       initialMatched = true;
       currentProfile = getExerciseProfile(profileSelect.value);

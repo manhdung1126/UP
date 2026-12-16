@@ -54,6 +54,7 @@ class ScheduleBlock:
     end_at: datetime
     flexibility: Literal["fixed", "requires-confirmation"]
     end_estimated: bool = False
+    category: str | None = None
 
     @property
     def block_id(self):
