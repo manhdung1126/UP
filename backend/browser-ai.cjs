@@ -59,7 +59,11 @@ let browser, page;
   await page.waitForFunction(
     () => !document.querySelector("#ai-connect").disabled,
   );
-  await page.locator('#busy-next').click();
+  // Repeat in one frame so the second action skips the pending transition.
+  await page.locator('#busy-next:visible:enabled').evaluate(button => {
+    button.click();
+    button.click();
+  });
   await page.locator('#busy-confirm').click();
   await page.locator('#weekly-advanced > summary').click();
   await page.locator('#weekly-advanced > details > summary').click();
