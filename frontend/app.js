@@ -5858,7 +5858,13 @@
     if (!changed && step === "loading") return;
     const motion = changed && state.userId && state.page === "weekplan" &&
       !$("subpanel-weekplan-create").hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    stepTransition?.skipTransition();
+    if (stepTransition) {
+      // Skipping before the first frame rejects ready, even when the DOM update succeeds.
+      stepTransition.ready.catch(error => {
+        if (error.name !== "AbortError") throw error;
+      });
+      stepTransition.skipTransition();
+    }
     if (motion && document.startViewTransition) {
       const transition = document.startViewTransition(() => {
         if (state.weekPlanStep === step) showWeekPlanStep(step);

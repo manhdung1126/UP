@@ -42,6 +42,7 @@ let browser, page;
     },
   );
   await page.goto(base, { waitUntil: "networkidle" });
+  await page.locator("#open-guide").click();
   await page.locator("#guide-skip").click();
   const email = `ai-browser-${Date.now()}@example.test`,
     password = "Ai-browser-test-2026";
@@ -53,23 +54,24 @@ let browser, page;
   }))
     await page.locator(`#auth-form [name=${key}]`).fill(value);
   await page.locator("#auth-submit").click();
-  await page
-    .locator("#auth-message")
-    .filter({ hasText: "Đã tạo tài khoản" })
-    .waitFor();
-  await page.locator("#auth-form [name=password]").fill(password);
-  await page.locator("#auth-submit").click();
   await page.locator("#app-view").waitFor({ state: "visible" });
   await page.locator("[data-page=weekplan]").click();
   await page.waitForFunction(
     () => !document.querySelector("#ai-connect").disabled,
   );
-  await page.locator('#ai-plan-form > details > summary').click();
+  // Repeat in one frame so the second action skips the pending transition.
+  await page.locator('#busy-next:visible:enabled').evaluate(button => {
+    button.click();
+    button.click();
+  });
+  await page.locator('#busy-confirm').click();
+  await page.locator('#weekly-advanced > summary').click();
+  await page.locator('#weekly-advanced > details > summary').click();
   await page.locator('#ai-source').selectOption('chatgpt');
   await page.waitForFunction(() => document.querySelector('#ai-generate').disabled);
   assert.equal(await page.locator("#ai-generate").isDisabled(), true);
   checks.push(
-    "AI is optional; unconnected users still have the manual planning form.",
+    "ChatGPT generation stays disabled until a user connects an account.",
   );
   const popupPromise = context.waitForEvent("page");
   await page.locator("#ai-connect").click();
@@ -83,16 +85,16 @@ let browser, page;
   );
   await popup.close();
   await page
-    .locator("#ai-status")
+    .locator("#ai-profile option:checked")
     .filter({ hasText: "ai-fixture@example.test" })
-    .waitFor();
+    .waitFor({ state: "attached" });
   checks.push(
     "Continue with ChatGPT opens OAuth, then account and available model appear without exposing tokens.",
   );
   await page
     .locator("#ai-plan-form [name=requestText]")
     .fill("Dành một giờ ôn bài vào sáng thứ Hai.");
-  await page.locator("#ai-plan-form [name=shareContext]").check();
+
   await page.route("**/api/v1/ai/week-plans", (route) =>
     route.fulfill({
       status: 429,
@@ -117,7 +119,7 @@ let browser, page;
   );
   await page.unroute("**/api/v1/ai/week-plans");
   checks.push(
-    "Usage-limit feedback preserves entered text and leaves manual planning available.",
+    "Usage-limit feedback preserves the request for another attempt.",
   );
   const generated = page.waitForResponse(
     (r) =>
@@ -143,12 +145,17 @@ let browser, page;
   const accepted = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().endsWith(":accept"),
   );
-  page.once("dialog", (d) => d.accept());
   await confirm.click();
   assert.equal((await accepted).status(), 200);
   checks.push(
     "A completed AI response becomes a validated draft; only explicit confirmation creates scheduled resources.",
   );
+  await page.locator('#planner-message').filter({hasText: 'Đã lưu'}).waitFor();
+  await page.locator('[data-page=weekplan]').click();
+  await page.locator('#week-append').click();
+  await page.locator('#busy-next').click();
+  await page.locator('#busy-confirm').click();
+  await page.locator('#ai-heading').waitFor();
   for (const [width, height] of [
     [390, 844],
     [320, 640],
@@ -161,21 +168,23 @@ let browser, page;
       true,
     );
   }
-  await page.locator('#wp-new').click();
   await page.locator("#ai-heading").scrollIntoViewIfNeeded();
   await page.screenshot({
     path: path.join(out, "ai-mobile.png"),
     animations: "disabled",
   });
-  await page.locator("#ai-connections > summary").click();
-  page.once("dialog", (d) => d.accept());
+  for (const selector of ['#weekly-advanced', '#weekly-advanced > details', '#ai-connections']) {
+    const panel = page.locator(selector);
+    if (!await panel.evaluate(el => el.open)) await panel.locator(':scope > summary').click();
+  }
   await page.locator("#ai-disconnect").click();
+  await page.locator("#confirm-dialog-ok").click();
   await page
     .locator("#weekplan-message")
     .filter({ hasText: "Đã ngắt kết nối ChatGPT" })
     .waitFor();
   assert.equal(await page.locator("#ai-generate").isDisabled(), true);
-  page.once("dialog", (d) => d.accept());
+  await page.locator("#avatar-trigger").click();
   await page.locator("#logout").click();
   await page.locator("#auth-view").waitFor({ state: "visible" });
   assert.ok(
@@ -187,7 +196,11 @@ let browser, page;
     local: Object.keys(localStorage),
     session: Object.keys(sessionStorage),
   }));
-  assert.deepEqual(storage, { local: ["up.guide.v1.seen"], session: [] });
+  assert.deepEqual(storage.session, []);
+  const usage = storage.local.find(key => /^up\.demo\.ai\.[0-9a-f-]{36}\.\d{4}-\d{2}$/.test(key));
+  assert.ok(usage);
+  assert.deepEqual(storage.local.sort(), [usage, 'up.guide.v1.seen']);
+  assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), usage), [body.plan.id]);
   checks.push(
     "AI fits 320px/390px; disconnect disables generation; UP logout clears private account display and browser storage contains no tokens.",
   );
