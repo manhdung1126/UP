@@ -1,7 +1,7 @@
 # Báo cáo cuối kỳ và tiến độ Tuần 15: Dự án UP
 
-- Nhóm: Bùi Đình Cảnh, Dũng, Hiếu | Ngày: 16/12/2026
-- Repo: <https://github.com/manhdung1126/UP> (nhánh `hieu/integrate-camera-ai`, 80 REST API, migration `0007`)
+- Nhóm: Bùi Đình Cảnh, Dũng, Hiếu | Ngày: 19/12/2026
+- Repo: <https://github.com/manhdung1126/UP> (nhánh `main`, tag `v1.8.0-final`, 80 REST API, migration `0007`)
 - Tài liệu kèm theo: [quality-T15.md](quality-T15.md), [lifecycle-T15.md](lifecycle-T15.md), [api/quickstart.md](../api/quickstart.md), [UP-slide-T15.pdf](slides/UP-slide-T15.pdf), [evidence/week15-final/](evidence/week15-final/)
 
 ## 1. So sánh MVP (Tuần 12) và kết quả cuối (Tuần 15)
@@ -13,7 +13,7 @@
 | Lịch và tối ưu | Ngoài MVP | `GET /api/v1/timeline` gộp 3 domain, nhóm trùng giờ $O(n \log n)$, DST, giới hạn 7 ngày / 500 khối |
 | Tái sử dụng và AI | Dự kiến mở rộng sau | Routine, MealTemplate, 24 món CoFID, `RescueProposal`, hàng chờ AI (`0006`), MCP 3 tool |
 | Giao diện | Web cơ bản gọi API thật | Web desktop/mobile (390 px), lịch Today, Camera AI (MediaPipe 24 bài tập) |
-| Chất lượng và ops | Test, bảo mật, đo tải, vòng đời | 263 pytest (89% coverage), 17 test FE, `load_check.py`, `v1 -> v2`, log JSON, `recovery.py` |
+| Chất lượng và ops | Test, bảo mật, đo tải, vòng đời | 263 pytest (89% coverage), 17 test FE, `load_check.py` + `locustfile.py`, `pip-audit` 0 CVE, `v1 -> v2`, log JSON, VPS Compose + `recovery.py` |
 
 ## 2. Kiểm thử, bảo mật và hiệu năng
 
@@ -30,15 +30,15 @@
 
 ## 4. Hạn chế còn lại và bài học
 
-- **Hạn chế:** Rate limit còn nằm trong RAM 1 worker (cần Redis trước khi chạy nhiều instance); `load_check.py` mới đo ở mức 1 và 3 client phát triển; chưa pilot người dùng thật và CI dùng mock AI; dữ liệu dinh dưỡng seed/CoFID là dữ liệu tham khảo.
+- **Hạn chế:** Rate limit còn nằm trong RAM 1 worker (cần Redis trước khi chạy nhiều instance); `load_check.py` trong CI mới đo mức phát triển 1 và 3 client (đã chuẩn bị thêm [backend/locustfile.py](../backend/locustfile.py) để chạy đo tải `p99` trên staging/VPS); chưa pilot người dùng thật và CI dùng mock AI; dữ liệu dinh dưỡng seed/CoFID là dữ liệu tham khảo.
 - **Bài học:** Gắn Spectral và `check_contract.py` vào CI bắt lỗi schema ngay trước khi merge; cần test sớm trên Docker Linux (tránh lỗi thiếu `tzdata` như `Asia/Saigon`); khóa `PlanningContext`, nhả lock khi gọi AI và tách lịch dự kiến khỏi nhật ký thực tế giúp tránh lỗi đồng thời khi retry.
 
 ## 5. Đóng góp cá nhân và việc chốt cuối
 
 | Thành viên | Tài khoản Git | Commits | Phần việc phụ trách |
 | --- | --- | ---: | --- |
-| Bùi Đình Cảnh | `fernandes`, `Bùi Đình Cảnh` | 34 | Auth/JWT, Planner, OpenAPI/Spectral CI, bảo mật, `v1 -> v2`, `recovery.py`, `load_check.py` |
-| Dũng | `manhdung1126`, `Gnudxxx` | 31 | Fitness API, ERD, tối ưu SQL Timeline, frontend/Swagger, Rescue, Camera AI, E2E và demo |
+| Bùi Đình Cảnh | `fernandes`, `Bùi Đình Cảnh` | 37 | Auth/JWT, Planner, OpenAPI/Spectral CI, bảo mật, `v1 -> v2`, `recovery.py`, `load_check.py`, sửa Playwright CI |
+| Dũng | `manhdung1126`, `Gnudxxx` | 36 | Fitness API, ERD, tối ưu SQL Timeline, frontend/Swagger, Rescue, Camera AI, E2E, hardening VPS/Locust và demo |
 | Hiếu | `Benn326` | 9 | Nutrition, WeekPlans/BYOAI, AI provider/MCP, hàng chờ AI (`0006`), nhập lịch bận, `demo_membership` (`0007`) |
 
-Việc còn lại trước giờ nộp: cả nhóm xác nhận lại bảng đóng góp và slide, commit cập nhật, merge PR vào `main` (CI xanh) và gắn tag release `v1.8.0-final`.
+Trạng thái chốt nộp: đã hợp nhất đầy đủ lên nhánh `main` và gắn tag release `v1.8.0-final` (kèm hướng dẫn VPS trong [backend/OPERATIONS.md](../backend/OPERATIONS.md) và kiểm chứng `pip-audit` 0 lỗ hổng ngày 19/12/2026).

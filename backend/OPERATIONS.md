@@ -146,3 +146,38 @@ checks every returned option for hard-constraint validity and records misses or
 suboptimal scores honestly. Grid optimality is limited to those fixtures. It is
 not a reproduction of the historical 61/240-case benchmark or a continuous
 optimality guarantee. No solver daemon or parallel solver workers are started.
+
+### Extended load testing with Locust (optional, outside CI)
+
+For multi-user staging/VPS capacity testing (`p50`/`p95`/`p99` over hundreds or
+thousands of samples), run `backend/locustfile.py` against a disposable test
+instance (never production data):
+
+```sh
+.venv-up/bin/locust -f backend/locustfile.py --headless \
+  --host http://127.0.0.1:8000 -u 20 -r 5 -t 30s
+```
+
+Each virtual user registers and signs in with an isolated `@example.test`
+account, accepts one mock three-domain plan, then runs weighted reads (`GET`
+tasks, timeline, nutrition summary) and writes (`POST` tasks).
+
+## VPS deployment checklist (Ubuntu + Docker + Reverse Proxy)
+
+1. **Firewall (UFW):** allow only `22/tcp` (SSH key auth), `80/tcp`, and
+   `443/tcp`; keep PostgreSQL (`5432`) and API (`8000`) loopback-only as in
+   `compose.yaml`.
+2. **Checkout release tag & private `.env` (mode `0600`):** set generated
+   `UP_DB_PASSWORD`, `UP_JWT_SECRET`, and exact `UP_TRUSTED_PROXY_IPS` (for
+   example `127.0.0.1` for host Nginx/Caddy or the Docker bridge gateway for
+   host `cloudflared`; never `*`).
+3. **Start & verify:** run `docker compose up --build -d` (both `db` and `api`
+   use `restart: unless-stopped` and container healthchecks), verify
+   `GET /ready` returns `200`, then run `backend/check_deployment.py`.
+4. **Reverse proxy (Nginx/Caddy/Cloudflare):** enforce HTTPS (`TLS 1.2+`),
+   forward `Host` and `X-Forwarded-Proto: https`, bypass cache on `/api/v1/*`,
+   and preserve `Cache-Control: private, no-store, no-transform` so strong
+   ETags are never weakened to `W/"1"`.
+5. **Backups & alerts:** schedule daily `backend/recovery.py backup` +
+   `rehearse` (mode `0600`, encrypted off-site copy) and monitor `/ready`,
+   `5xx`, `429`, route `durationMs`, and `up_data` disk usage.

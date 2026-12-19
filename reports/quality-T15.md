@@ -29,7 +29,7 @@ Môi trường chạy: Docker Linux (`python:3.13-slim`, `postgres:17.7-alpine`)
 | Sensitive data & Log | JSON log ẩn token/mật khẩu/prompt; header `Cache-Control: private, no-store, no-transform`, `nosniff`; backup quyền `0600` | Mã hóa backup ở lớp lưu trữ khi deploy |
 | Rate limit & CORS | 30 req/phút/IP/path (`429` + `Retry-After`); không CORS wildcard; chỉ tin proxy trong `UP_TRUSTED_PROXY_IPS` | Chuyển sang Redis trước khi chạy nhiều worker |
 | Concurrency & Recovery | Khóa `PlanningContext`, ETag `If-Match`, `Idempotency-Key` replay; backup/rehearse đủ 23 bảng và thu hồi session khi restore | Đo lock contention khi tải cao hơn |
-| Dependencies | Pin bản trong `requirements.lock`; `pip-audit` 13/12 đạt 0 lỗ hổng ([dependencies.json](evidence/week15/dependencies.json)) | Quét lại định kỳ sau khi thêm `pycryptodomex` |
+| Dependencies | Pin bản trong `requirements.lock`; `pip-audit` 19/12 (gồm `pycryptodomex==3.24.2`) đạt 0 lỗ hổng ([pip-audit.json](evidence/week15-final/pip-audit.json)) | Quét định kỳ trên CI trước mỗi release |
 
 Lệnh demo bảo mật + vòng đời (~3s):
 ```sh

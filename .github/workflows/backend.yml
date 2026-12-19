@@ -76,8 +76,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Check day timeline timezone and overlap math
-        run: node --test frontend/weekplan-timeline.test.cjs
+      - name: Check day timeline timezone, overlap and CSV import math
+        run: node --test frontend/weekplan-timeline.test.cjs frontend/schedule-import.test.cjs
       - name: Install browser test runner outside the checkout
         run: npm install --prefix "$RUNNER_TEMP/up-browser" --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - name: Verify browser flows from a fresh checkout
