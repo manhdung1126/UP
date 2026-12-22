@@ -1,0 +1,30 @@
+$kind: http-request
+url: '{{baseUrl}}/auth/register'
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{loginEmail}}",
+      "password": "{{loginPassword}}",
+      "displayName": "Demo đăng nhập"
+    }
+scripts:
+- type: beforeRequest
+  code: |-
+    pm.variables.set("loginEmail", "up-" + pm.variables.replaceIn("{{$guid}}") + "@example.test");
+    pm.variables.set("loginPassword", pm.variables.replaceIn("{{$guid}}") + "-Aa1!");
+  language: text/javascript
+- type: afterResponse
+  code: |-
+    pm.test("HTTP 201", () => pm.response.to.have.status(201));
+    const user = pm.response.json();
+    pm.test("Tạo đúng tài khoản demo", () => {
+        pm.expect(user.email).to.eql(pm.variables.get("loginEmail"));
+        pm.expect(user.id).to.be.a("string").and.not.empty;
+    });
+    pm.variables.set("loginUserId", user.id);
+  language: text/javascript
+order: 1000

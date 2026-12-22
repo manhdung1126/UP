@@ -1,0 +1,16 @@
+$kind: http-request
+url: '{{baseUrl}}/users/me'
+method: GET
+headers:
+  Authorization: Bearer {{loginToken}}
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("HTTP 200", () => pm.response.to.have.status(200));
+    pm.test("ID và email khớp tài khoản ở bước 01", () => {
+        const user = pm.response.json();
+        pm.expect(user.id).to.eql(pm.variables.get("loginUserId"));
+        pm.expect(user.email).to.eql(pm.variables.get("loginEmail"));
+    });
+  language: text/javascript
+order: 5000

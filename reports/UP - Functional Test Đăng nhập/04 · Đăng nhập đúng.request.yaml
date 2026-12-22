@@ -1,0 +1,25 @@
+$kind: http-request
+url: '{{baseUrl}}/auth/login'
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{loginEmail}}",
+      "password": "{{loginPassword}}"
+    }
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("HTTP 200", () => pm.response.to.have.status(200));
+    const session = pm.response.json();
+    pm.test("Cấp access token và refresh token", () => {
+        pm.expect(session.tokenType).to.eql("Bearer");
+        pm.expect(session.accessToken).to.be.a("string").and.not.empty;
+        pm.expect(session.refreshToken).to.be.a("string").and.not.empty;
+        pm.variables.set("loginToken", session.accessToken);
+    });
+  language: text/javascript
+order: 4000

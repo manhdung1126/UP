@@ -1,0 +1,22 @@
+$kind: http-request
+url: '{{baseUrl}}/auth/login'
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{loginEmail}}"
+    }
+scripts:
+- type: afterResponse
+  code: |-
+    pm.test("HTTP 422", () => pm.response.to.have.status(422));
+    pm.test("Không cấp token", () => {
+        const error = pm.response.json();
+        pm.expect(error).not.to.have.property("accessToken");
+        pm.expect(error).not.to.have.property("refreshToken");
+    });
+  language: text/javascript
+order: 2000

@@ -1,0 +1,210 @@
+{
+  "info": {
+    "name": "UP - Functional Test Đăng nhập",
+    "description": "Chọn Run collection, chạy 01–05 theo thứ tự, 1 lần. Mỗi lượt tạo một tài khoản demo mới. Email, mật khẩu và token chỉ dùng trong lượt chạy. Chỉ chạy trên API demo.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000/api/v1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · Tạo tài khoản demo",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{loginEmail}}\",\n  \"password\": \"{{loginPassword}}\",\n  \"displayName\": \"Demo đăng nhập\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"loginEmail\", \"up-\" + pm.variables.replaceIn(\"{{$guid}}\") + \"@example.test\");",
+              "pm.variables.set(\"loginPassword\", pm.variables.replaceIn(\"{{$guid}}\") + \"-Aa1!\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const user = pm.response.json();",
+              "pm.test(\"Tạo đúng tài khoản demo\", () => {",
+              "    pm.expect(user.email).to.eql(pm.variables.get(\"loginEmail\"));",
+              "    pm.expect(user.id).to.be.a(\"string\").and.not.empty;",
+              "});",
+              "pm.variables.set(\"loginUserId\", user.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 · Thiếu trường mật khẩu",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{loginEmail}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+              "pm.test(\"Không cấp token\", () => {",
+              "    const error = pm.response.json();",
+              "    pm.expect(error).not.to.have.property(\"accessToken\");",
+              "    pm.expect(error).not.to.have.property(\"refreshToken\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 · Sai mật khẩu",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{loginEmail}}\",\n  \"password\": \"Sai-mat-khau-123!\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"Không cấp token\", () => {",
+              "    const error = pm.response.json();",
+              "    pm.expect(error).not.to.have.property(\"accessToken\");",
+              "    pm.expect(error).not.to.have.property(\"refreshToken\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 · Đăng nhập đúng",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{loginEmail}}\",\n  \"password\": \"{{loginPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const session = pm.response.json();",
+              "pm.test(\"Cấp access token và refresh token\", () => {",
+              "    pm.expect(session.tokenType).to.eql(\"Bearer\");",
+              "    pm.expect(session.accessToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(session.refreshToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.variables.set(\"loginToken\", session.accessToken);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 · Dùng token đọc hồ sơ",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/users/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{loginToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"ID và email khớp tài khoản ở bước 01\", () => {",
+              "    const user = pm.response.json();",
+              "    pm.expect(user.id).to.eql(pm.variables.get(\"loginUserId\"));",
+              "    pm.expect(user.email).to.eql(pm.variables.get(\"loginEmail\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

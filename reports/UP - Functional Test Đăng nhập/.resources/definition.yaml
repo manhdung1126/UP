@@ -1,0 +1,4 @@
+$kind: collection
+description: Chọn Run collection, chạy 01–05 theo thứ tự, 1 lần. Mỗi lượt tạo một tài khoản demo mới. Email, mật khẩu và token chỉ dùng trong lượt chạy. Chỉ chạy trên API demo.
+variables:
+  baseUrl: http://127.0.0.1:8000/api/v1
