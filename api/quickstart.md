@@ -1,6 +1,6 @@
 # Consumer quickstart: UP API v1 (80 operations)
 
-Chạy API native hoặc Docker Compose theo [README](../README.md) và kiểm tra `/ready` trả 200 trước khi thử gọi endpoint. Hợp đồng REST hiện có 80 operation dưới `/api/v1` (migration `0007`), tài liệu tổng kết ở [report-T15.md](../reports/report-T15.md). Phần kết nối AI, hàng chờ và MCP 3 tool được hướng dẫn riêng tại [backend/AI.md](../backend/AI.md). Trang Swagger `/docs` dùng asset cục bộ nên vẫn mở được khi không có Internet.
+Chạy API native hoặc Docker Compose theo [README](../README.md) và kiểm tra `/ready` trả 200 trước khi thử gọi endpoint. Bản `v1.8.0-final` có 80 thao tác REST dưới `/api/v1` (migration `0007`), tài liệu tổng kết ở [report-T15.md](../reports/report-T15.md). Phần kết nối AI, hàng chờ và MCP 3 tool được hướng dẫn riêng tại [backend/AI.md](../backend/AI.md). Trang Swagger `/docs` dùng asset cục bộ nên vẫn mở được khi không có Internet.
 
 ## Workflow có thể chạy ngay
 
@@ -14,7 +14,7 @@ chmod 700 .local-demo
   --write-state .local-demo/week15-state.json
 ```
 
-Consumer độc lập này gọi HTTP thật: register → login → tạo Mock draft → accept → retry cùng key → đọc resource → Timeline. Mỗi lần tạo user thử mới, không dùng tài khoản cá nhân. Kết quả chỉ in pass/fail và số URI đã kiểm; file state giữ thông tin đăng nhập, mode 0600, bị Git bỏ qua. Không đưa file state vào bài nộp. Xem hướng dẫn restart trong [Quality](../reports/quality-T15.md).
+Consumer độc lập này gọi HTTP thật: register → login → tạo Mock draft → accept → retry cùng key → đọc resource → Timeline. Mỗi lần tạo user thử mới, không dùng tài khoản cá nhân. Kết quả chỉ in pass/fail và số URI đã kiểm; file state giữ thông tin đăng nhập, mode 0600, bị Git bỏ qua. Không đưa file state vào bài nộp. Xem [hướng dẫn vận hành](../backend/OPERATIONS.md).
 
 ## Thử thủ công trên Swagger hoặc curl
 
@@ -38,7 +38,11 @@ curl --fail-with-body --get http://127.0.0.1:8000/api/v1/timeline \
 
 Response gồm `blocks`, `conflicts`, `contextRevision`, `coverage`. `conflicts` là nhóm liên thông: A trùng B, B trùng C có thể cùng nhóm dù A không trùng C. Nhóm không phải khung giờ mà tất cả thành viên cùng diễn ra. Các khối kề nhau hợp lệ. `endEstimated` là giờ kết thúc tạm tính của buổi tập đang diễn ra; conflict chứa khối này mang nhãn `potential`.
 
-`requires-confirmation` chỉ mô tả cam kết dự kiến, không cho phép consumer tự di chuyển. Availability chưa có nên khoảng trống không đồng nghĩa rảnh. Thiếu profile dinh dưỡng và giờ kết thúc thật được trả rõ trong `missingContext`. UI và API chỉ phát hiện overlap, chưa tạo RescueProposal.
+`requires-confirmation` chỉ mô tả cam kết dự kiến, không cho phép consumer tự di chuyển. Timeline không suy ra giờ rảnh từ khoảng trống. Thiếu profile dinh dưỡng và giờ kết thúc thật được trả rõ trong `missingContext`.
+
+### Điều chỉnh lịch với Rescue
+
+Để xem [các phương án Rescue](../reports/connected-rescue.md), gọi `POST /api/v1/rescue-proposals` với các khoảng giờ rảnh (`availability`) và 1–3 mã hoạt động (`activityIds`). Nếu có phương án, người dùng chọn trước khi gọi `POST /api/v1/rescue-proposals/{id}:apply` với body `{"optionId":"<UUID>"}`, header `If-Match` lấy từ ETag của đề xuất và `Idempotency-Key` riêng cho lần áp dụng. Nếu nhận `no_solution`, điều chỉnh ràng buộc thay vì tự dời lịch.
 
 ## Lỗi và cách xử lý
 

@@ -2,21 +2,24 @@
 
 UP là API và web app quản lý cá nhân (công việc, tập luyện, dinh dưỡng, kịch bản tuần do AI đề xuất). Dự án nhóm môn Kiến trúc hướng dịch vụ (SOA). Hướng kỹ thuật: FastAPI, PostgreSQL, BYOAI (Bring Your Own AI), thiết kế hợp đồng OpenAPI trước.
 
-Course Core hiện có **32 operation được triển khai**, gồm WeekPlan mock/BYOAI export-import, accept toàn bộ/từng phần và reject. Xem [báo cáo nghiệm thu Core](reports/report-core.md), [kịch bản demo](reports/demo-core.txt), [Postman WeekPlan](reports/UP-core.postman_collection.json) và [bản bàn giao](reports/release-core.md). Bản chạy hiện tại dùng FastAPI, PostgreSQL và frontend trong `frontend/`.
+## Bản phát hành [v1.8.0-final](https://github.com/manhdung1126/UP/tree/v1.8.0-final) · 19/12/2026
 
-**Mốc G01 ngày 13/12/2026:** thêm `GET /api/v1/timeline` và lịch tổng hợp trong Công việc & lịch: **33 API tại mốc G01** (32 Core + 1 Timeline). Có nhóm trùng giờ, timezone/DST, coverage chưa đủ, giới hạn 7 ngày/500 khối; không tự điều chỉnh lịch. Xem [báo cáo tuần 15](reports/report-T15.md), [quickstart consumer](api/quickstart.md) và [kiểm chứng Quality](reports/quality-T15.md). Đây là snapshot lịch sử trước phần mở rộng bên dưới.
+Commit `69cc1fc` trên `main`: **80 thao tác REST trên 54 đường dẫn** dưới `/api/v1`, PostgreSQL 17.7, Alembic `0007`. Tag là mốc mã nguồn, không phải phiên bản mới của đường dẫn API.
 
-**Tiếp nối UX 13/12/2026:** candidate `1.4.0-ux` có **42 API**. Có sửa/xóa Event, hiệp và nhật ký bữa ăn; danh sách kế hoạch; khôi phục/gia hạn phiên; lịch ngày ở đầu trang và thao tác Task nhanh. Xem [phạm vi, cách dùng và kiểm chứng](reports/ux-foundation.md). Đây là mốc nền tảng trước phần mở rộng bên dưới.
+- **Dùng thử:** [Quickstart](api/quickstart.md) hướng dẫn đăng ký, đăng nhập, tạo và xác nhận kế hoạch mẫu, thử lại và đọc lịch. Không cần khóa AI.
+- **Lập lịch:** [Timeline và Rescue](reports/connected-rescue.md) tổng hợp lịch ba mảng và gợi ý cách xử lý xung đột. Người dùng duyệt trước khi ghi. [Giao diện](reports/everyday-experience.md) hỗ trợ sửa dữ liệu và dùng lại buổi tập, bữa ăn mẫu.
+- **AI:** [Hướng dẫn kết nối](backend/AI.md) phân biệt ChatGPT cục bộ, hàng chờ trên web và MCP chỉ đọc hoặc xem trước. CI dùng nhà cung cấp giả lập, không xác nhận tài khoản thật.
+- **Vận hành:** [Cấu hình VPS, đo tải và khôi phục](backend/OPERATIONS.md). Compose đặt `restart: unless-stopped` cho API và DB. API kiểm tra `/healthz` mỗi 15 giây. Dùng `/ready` để kiểm tra kết nối DB và schema.
 
-**Bản tiếp nối Connected + Rescue:** candidate `1.6.0-rescue`, **62 API**. Có routine/bữa mẫu riêng (tạo/sửa/xóa/lên lịch), dùng lại kết quả, thực phẩm riêng, tổng ăn theo ngày, kế hoạch 7 ngày với form chỉnh từng mục, và Rescue có xem trước/xác nhận. [Cách dùng, giới hạn và kiểm chứng mới](reports/connected-rescue.md). Migration đến **0005**; các PR trước vẫn cần review trước khi merge/release.
+### Hồ sơ tuần 15
 
-**Hoàn thiện giao diện hằng ngày:** mở app lần đầu có hướng dẫn 5 bước với animation, mở lại qua **Hướng dẫn**. Hôm nay có thao tác nhanh; form ít trường hơn, tìm bài/món ngay nơi nhập, kế hoạch hiện tên và số lượng thay JSON. Nguồn chuyển vào **Thông tin ứng dụng**; dữ liệu minh họa vẫn có nhãn. Xem [bàn giao giao diện và kiểm chứng](reports/everyday-experience.md).
+[Báo cáo](reports/report-T15.md) · [Kiểm thử và hiệu năng](reports/quality-T15.md) · [Vòng đời API](reports/lifecycle-T15.md) · [Slide PDF](reports/slides/UP-slide-T15.pdf) · [PowerPoint](reports/slides/UP-slide-T15.pptx)
 
-Phần code vận hành có thêm [backup/restore, logging và kiểm tra tải ngắn](backend/OPERATIONS.md). [Catalog tham khảo CoFID](backend/data/README.md) bổ sung 24 thực phẩm có đơn vị/cách chế biến rõ ràng; fixture cũ giữ nguyên để tương thích.
+Bằng chứng ngày 16/12: 263/263 pytest, độ phủ tổng thể 89% khi bật đo nhánh, 17/17 test frontend và [80/80 thao tác khớp hợp đồng](reports/evidence/week15-final/contract.txt). Với 3 client trong 5 giây, p95 là 27,83 ms, 44,65 yêu cầu/giây, không lỗi trên 228 mẫu. Đây là bài đo phát triển, không phải cam kết tải thực tế. Ngày 19/12, [pip-audit](reports/evidence/week15-final/pip-audit.json) không phát hiện lỗ hổng trong 37 gói.
 
-**Tích hợp AI local:** candidate `1.7.0-ai`, **70 API**, schema vẫn 0005. Kết nối ChatGPT riêng từ **Kế hoạch tuần**, nhập yêu cầu tiếng Việt, xem bản nháp rồi xác nhận. Đăng nhập UP và kết nối AI tách biệt; thao tác thủ công vẫn dùng được. Có MCP local ba tool chỉ đọc/tạo đề xuất. Xem [cách dùng, điều kiện tài khoản và kiểm chứng](backend/AI.md). Kiểm thử dùng provider giả lập giao thức; đăng nhập và inference tài khoản thật cần người dùng nghiệm thu riêng.
+Kiểm tra trên commit phát hành: [Backend PostgreSQL](https://github.com/manhdung1126/UP/actions/runs/50481639768) · [Lint OpenAPI](https://github.com/manhdung1126/UP/actions/runs/50481639808).
 
-## Chạy Course Core với Docker Compose
+## Chạy UP với Docker Compose
 
 Cần Docker Desktop đang chạy và Python 3 để tạo cấu hình local. Chạy từ thư mục gốc repository.
 
@@ -49,7 +52,7 @@ Compose chạy migration đến `head` và seed trước khi mở API. Kiểm tr
 
 Trong Công việc & lịch, chọn ngày ở **Hôm nay và lịch trong ngày** để xem Event, buổi tập và bữa dự kiến cùng nhau. Cảnh báo trùng giờ không tự sửa lịch; khoảng trống chưa chứng minh là giờ rảnh.
 
-Trong Kế hoạch tuần, chế độ mặc định tạo bản nháp đủ 7 ngày từ routine/bữa mẫu bạn chọn; có thể chỉnh từng mục bằng form. Mock một ngày và BYOAI export/import vẫn có trong lựa chọn. Chọn **Thêm tất cả vào lịch** hoặc **Thêm các mục đã chọn** để tạo lịch dự kiến. Với bữa dự kiến đã nhận, chọn **Xem Bữa ăn**, nhập thời điểm và các món thực tế rồi bấm **Lưu bữa ăn** để ghi nhật ký có liên kết.
+Trong **Kế hoạch tuần**, kiểm tra giờ bận, tạo bản nháp rồi chọn các mục muốn đưa vào lịch. Xác nhận chỉ tạo hoạt động dự kiến. Khi đã ăn, mở bữa dự kiến và ghi món thực tế để tạo nhật ký liên kết. Để thử Mock hoặc BYOAI qua API, xem [Quickstart](api/quickstart.md).
 
 ## Mở trên điện thoại qua Wi-Fi
 
@@ -105,11 +108,13 @@ Trong Finder mở `backend/demo`, nhấp đúp `01-start.command`, đợi `SẴN
 
 Xem [hướng dẫn native và walkthrough Fitness](backend/demo/README.md). Bộ local dùng database riêng `up_week13_demo`, một API worker, cấu hình và dữ liệu giữ trong `.local-demo/` được Git bỏ qua.
 
-## Kiểm thử Course Core
+## Kiểm thử
+
+Dùng Python 3.13 và Node.js 20 như trên CI. Chạy các lệnh từ thư mục gốc của repo.
 
 ```sh
 python3.13 -m venv .venv-up
-.venv-up/bin/pip install -r backend/requirements.lock
+.venv-up/bin/pip install -r backend/test-requirements.lock
 export PYTHONPATH=backend
 .venv-up/bin/python backend/check_contract.py
 ```
@@ -122,10 +127,11 @@ set -a
 . ./.env
 set +a
 export UP_TEST_DATABASE_URL="postgresql+psycopg://up:${UP_DB_PASSWORD}@127.0.0.1:${UP_DB_PORT:-55432}/up_week13_test"
-.venv-up/bin/pytest backend/tests -q
+.venv-up/bin/pytest backend/tests backend/unit_tests -q
+node --test frontend/weekplan-timeline.test.cjs frontend/schedule-import.test.cjs
 ```
 
-Fixture xóa dữ liệu trong database `_test` trước mỗi test. Không dùng URL database demo hoặc database có dữ liệu cá nhân cho kiểm thử. Bộ test kiểm response của cả 62 API, migration, ownership, ETag, ghi đồng thời, replay, rollback và dữ liệu dinh dưỡng.
+Fixture xóa dữ liệu trong database `_test` trước mỗi test. Không dùng URL database demo hoặc database có dữ liệu cá nhân cho kiểm thử. Trình kiểm tra hợp đồng đối chiếu 80 thao tác. Bộ test dùng PostgreSQL để kiểm tra migration, quyền sở hữu, ETag, ghi đồng thời, replay, rollback và dữ liệu dinh dưỡng.
 
 ### Kiểm thử khi chạy native
 
@@ -156,11 +162,11 @@ docs/       prototype dữ liệu mẫu trên GitHub Pages
 
 PostgreSQL lưu dữ liệu thật. Mock tạo draft WeekPlan có nhãn minh họa cho thứ Hai; người dùng có thể nhận toàn bộ hoặc từng phần qua luồng xác nhận Core. BYOAI export dùng numeric goals, public catalog và time windows, bỏ tên/email/free-text để giảm dữ liệu xuất. Import/accept/reject đã có trong Core. Timeline đọc lịch qua interface của ba domain dưới context lock; chỉ chọn cột metadata, không tải snapshot/log/set. `reusable.py` quản lý mẫu riêng và snapshot; `rescue.py` phối hợp snapshot → thuật toán thuần `repair.py` → proposal → apply atomic. Tìm kiếm chạy sau khi nhả context lock, sau đó kiểm revision trước khi lưu.
 
-Food seed hiện lấy giá trị từ fixture OpenAPI Tuần 12 và ghi rõ nguồn minh họa; `allergenDataKnown=false`. Exercise seed dùng 24 bản ghi ban đầu từ danh mục đã có trong `docs/data`, UUID ổn định và giấy phép được giữ tại `docs/DATA-SOURCES.md`. Hệ số hoạt động, goal ±300 kcal và quy tắc macro là policy demo cần nhóm review. Giới hạn 1200 kcal trong code là policy tham khảo.
+Seed gồm [24 thực phẩm tham khảo CoFID](backend/data/README.md) và hai mẫu minh họa cũ để tương thích. Không suy ra thực phẩm an toàn khi thiếu dữ liệu dị ứng. Exercise seed dùng 24 bản ghi ban đầu từ danh mục đã có trong `docs/data`, UUID ổn định và giấy phép được giữ tại `docs/DATA-SOURCES.md`. Hệ số hoạt động, goal ±300 kcal và quy tắc macro là policy demo cần nhóm review. Giới hạn 1200 kcal trong code là policy tham khảo.
 
-Giới hạn tốc độ 30 request/phút cho login/register/tạo draft/tạo Rescue dùng bộ nhớ của một process. Compose chạy một worker. Trước khi chạy nhiều replica cần thay bằng kho rate-limit dùng chung. Chất lượng bảo mật/hiệu năng toàn hệ thống tiếp tục được kiểm tra theo Tuần 15.
+Giới hạn tốc độ 30 request/phút cho login/register/tạo draft/tạo Rescue dùng bộ nhớ của một process. Compose chạy một worker. Trước khi chạy nhiều replica cần thay bằng kho rate-limit dùng chung. Xem [kết quả bảo mật và hiệu năng](reports/quality-T15.md).
 
-Xem [ADR-002](design/ADR-002-weekplan-confirmation.md) và [sơ đồ Core](design/core-architecture.mmd). Migration 0002 thêm refs/replay, 0003 thêm lịch sử sửa/xóa, 0004 thêm thư viện/snapshot, 0005 thêm RescueProposal. Downgrade có dữ liệu liên quan sẽ bị chặn. Giữ schema và code tương thích hoặc khôi phục backup đã kiểm chứng; không chạy code cũ bỏ qua soft-delete/snapshot.
+Xem [ADR-002](design/ADR-002-weekplan-confirmation.md) và [sơ đồ Core](design/core-architecture.mmd). Migration 0002 thêm refs/replay, 0003 thêm lịch sử sửa/xóa, 0004 thêm thư viện/snapshot, 0005 thêm RescueProposal, 0006 thêm hàng chờ AI và 0007 thêm DemoMembership. Xem [quy trình rollback](reports/lifecycle-T15.md). Giữ schema và code tương thích hoặc khôi phục backup đã kiểm chứng; không chạy code cũ bỏ qua soft-delete/snapshot.
 
 ## Nhóm và phân công
 
@@ -199,6 +205,8 @@ Bản prototype dùng dữ liệu mẫu nằm trong [docs](docs/). Xem [hướng
 
 ## Tài liệu và bằng chứng lịch sử
 
+- [Báo cáo tuần 14](reports/report-T14.docx) và [yêu cầu](reports/requirements/SOA-report-T14.pdf).
+
 - [Slide tuần 12](reports/slides/UP-slide-T12.pdf).
 - [Slide tuần 13 PDF](reports/slides/UP-slide-T13.pdf) và [PowerPoint chỉnh sửa](reports/slides/UP-slide-T13.pptx), gồm 7 trang.
 - [Giải thích chi tiết đủ 15 slide tuần 12 và tuần 13](reports/giai-thich-slide-T12-T13.md).
@@ -210,7 +218,7 @@ Slide và bản giảng phân biệt kết quả thiết kế/mock tuần 12 v�
 
 [Báo cáo Core ngày 06/12](reports/report-core.md) ghi bằng chứng cho checklist C00–C05 và Q01–Q04, gồm [Backend/Docker CI](https://github.com/manhdung1126/UP/actions/runs/47666198122), [OpenAPI CI](https://github.com/manhdung1126/UP/actions/runs/47666198196) và [slide Core](reports/slides/UP-core.pdf). Xem thêm [ADR-001 Tuần 13](design/ADR-001-week13.md) và [bằng chứng demo native Tuần 13](reports/evidence/week13/mac-demo/summary.json).
 
-### Hàng chờ AI trên bản web
+## Hàng chờ AI trên bản web
 
 Kế hoạch tuần dùng Gemini → Groq → OpenRouter. Đặt `UP_OPENROUTER_API_KEY`
 trong `.env`, mặc định model là `openrouter/free`. Chạy lại API bằng Compose sau

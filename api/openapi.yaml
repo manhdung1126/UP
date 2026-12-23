@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: UP API
-  version: 1.7.0-ai
+  version: 1.8.0-final
   description: |
-    API của UP: công việc, tập luyện, dinh dưỡng và kịch bản tuần do BYOAI (hoặc Mock Provider) đề xuất.
+    UP quản lý công việc, tập luyện, dinh dưỡng và kế hoạch tuần. Bản v1.8.0-final có 80 thao tác REST trên 54 đường dẫn.
 
     Quy ước chung (xem `docs` của dự án):
     - Lỗi dùng RFC 7807 (`application/problem+json`).
@@ -18,9 +18,10 @@ info:
     Cấu trúc file: mỗi người giữ một file trong `paths/`, schema riêng trong `schemas/`,
     phần dùng chung trong `components.yaml`.
 
-    Course Core có 32 operation; G01 thêm GET timeline, tổng 33 operation; UX thêm 9 operation, tổng 42 operation ở UX; Connected bổ sung 16, tổng 58 operation Connected; Rescue thêm 4, tổng 62 operation tại mốc Rescue. AI local bổ sung 8, tổng 70 operation triển khai; OAuth và inference tài khoản thật cần nghiệm thu riêng.
+    Timeline tổng hợp lịch ba mảng. Rescue tạo đề xuất, chỉ thay đổi lịch khi người dùng xác nhận.
+    WeekPlan hỗ trợ Mock, BYOAI và hàng chờ AI. Xác nhận tạo hoạt động dự kiến, không ghi nhật ký tập hoặc ăn.
+    MCP cục bộ có ba công cụ đọc và xem trước, không được áp dụng đề xuất.
     Body JSON tối đa 256 KiB; nhận kế hoạch dùng If-Match và Idempotency-Key.
-    Số operation trong spec không chứng minh tiến độ runtime.
 servers:
   - url: http://127.0.0.1:4010
     description: Mock server (Prism, không có tiền tố /api/v1)

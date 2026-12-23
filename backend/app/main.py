@@ -62,7 +62,7 @@ def create_app(database_url=None, jwt_secret=None):
         raise RuntimeError("UP_JWT_SECRET must contain at least 32 characters.")
     app = FastAPI(
         title="UP API",
-        version="1.7.0-ai",
+        version="1.8.0-final",
         docs_url=None,
         redoc_url=None,
         lifespan=lifespan,

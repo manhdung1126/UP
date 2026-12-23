@@ -159,7 +159,7 @@ def new_slide(title, eyebrow, is_cover=False):
         7.03,
         10.5,
         0.30,
-        "UP | Báo cáo Tuần 15 | 16/12/2026",
+        "UP | Báo cáo Tuần 15 | v1.8.0-final | 19/12/2026",
         10.5,
         MUTED,
         space_after=0,
@@ -217,7 +217,7 @@ add_text(
     space_after=0,
 )
 kpi_card(s, 0.65, 4.05, 2.82, 1.55, "80 API", "Khớp 100% OpenAPI", "Spectral 0 lỗi")
-kpi_card(s, 3.72, 4.05, 2.82, 1.55, "263 / 263", "89% branch coverage", "+17 test frontend")
+kpi_card(s, 3.72, 4.05, 2.82, 1.55, "263 / 263", "Độ phủ mã: 89%", "+17 test frontend")
 kpi_card(s, 6.79, 4.05, 2.82, 1.55, "27,8 ms", "p95 ở 3 client", "44,65 req/s, 0% lỗi")
 kpi_card(s, 9.86, 4.05, 2.82, 1.55, "v1 -> v2", "Vòng đời & Backup", "Adapter biên, 23 bảng")
 add_text(
@@ -226,7 +226,7 @@ add_text(
     6.08,
     12.0,
     0.42,
-    "Nhóm: Bùi Đình Cảnh, Dũng, Hiếu   |   github.com/manhdung1126/UP   |   16/12/2026",
+    "Nhóm: Bùi Đình Cảnh, Dũng, Hiếu   |   github.com/manhdung1126/UP   |   19/12/2026",
     13.5,
     MUTED,
     bold=True,
@@ -243,11 +243,11 @@ add_table(
     1.68,
     12.03,
     4.85,
-    ["Hạng mục", "Mục tiêu MVP (Tuần 12)", "Kết quả cuối (16/12/2026)"],
+    ["Hạng mục", "Mục tiêu MVP (Tuần 12)", "Kết quả tại v1.8.0-final"],
     [
         ["Hợp đồng API", "27-32 API, RFC 7807, JWT, ETag, Spectral", "80 API (/api/v1), 0 lỗi Spectral, khớp runtime 100%"],
         ["5 use case chính", "Auth, Planner, Fitness, Nutrition, WeekPlan", "Đủ 5 luồng trên PostgreSQL 17.7, ETag, Idempotency"],
-        ["Lịch tổng hợp", "Ngoài MVP", "Timeline 3 domain, DST, SQL projection, gom trùng O(n log n)"],
+        ["Lịch tổng hợp", "Ngoài MVP", "Lịch 3 mảng, DST, gom trùng giờ O(n log n)"],
         ["Mẫu & Rescue", "Dự kiến mở rộng sau", "Routine, MealTemplate, 24 món CoFID, RescueProposal"],
         ["AI & Tích hợp", "BYOAI xuất/nhập JSON", "Giữ BYOAI, thêm AI Queue (0006), 3 provider fallback, MCP"],
         ["Web & Camera AI", "Giao diện cơ bản gọi API thật", "Web desktop/mobile 390px, lịch Today, MediaPipe 24 bài tập"],
@@ -301,7 +301,7 @@ for i, (g_title, g_desc) in enumerate(guards):
 # ---------------------------------------------------------------------------
 # SLIDE 4: AUTOMATED TESTING & COVERAGE
 # ---------------------------------------------------------------------------
-s = new_slide("Kiểm thử tự động (100% pass) và Branch Coverage (89%)", "03 / KIỂM THỬ")
+s = new_slide("Kiểm thử tự động và độ phủ mã nguồn (89%)", "03 / KIỂM THỬ")
 
 add_table(
     s,
@@ -312,7 +312,7 @@ add_table(
     ["Bộ kiểm thử", "Kết quả", "Chi tiết"],
     [
         ["Backend Pytest", "263 / 263 pass", "89,95s, DB _test riêng"],
-        ["Branch Coverage", "89% (ngưỡng 80%)", "4.524 stmts, 1.190 branches"],
+        ["Độ phủ mã", "89% (ngưỡng 80%)", "4.524 stmts, 1.190 branches"],
         ["check_contract.py", "80 / 80 khớp", "0 khác biệt runtime/spec"],
         ["Spectral Lint", "0 lỗi / 0 cảnh báo", "Redocly 1.34.5 bundle khớp"],
         ["Frontend tests", "17 / 17 pass", "Timezone, overlap, CSV"],
@@ -331,7 +331,7 @@ add_bullets(
     5.75,
     0.80,
     [
-        "asgi.py (0%, 4 dòng), request_schedule.py (44%), main.py (71%).",
+        "request_schedule.py (44%), main.py (71%).",
         "AI trong CI dùng mock; chưa pilot người dùng thật.",
     ],
     size=11.2,
@@ -339,7 +339,7 @@ add_bullets(
 )
 
 add_rect(s, 7.05, 1.62, 5.63, 5.08, fill=SURFACE, border=BORDER, rounded=True)
-add_text(s, 7.28, 1.78, 5.2, 0.34, "Branch coverage theo module", 14, INK, True)
+add_text(s, 7.28, 1.78, 5.2, 0.34, "Độ phủ mã theo module", 14, INK, True)
 cov_rows = [
     ("demo_membership", 99, "99%", GREEN),
     ("reusable.py", 99, "99%", GREEN),
@@ -376,21 +376,21 @@ add_table(
         ["Input validation", "Chặn body > 256 KiB, JSON lỗi, trường lạ, NaN; fail-closed dữ liệu dị ứng chưa kiểm chứng."],
         ["Log & Dữ liệu nhạy cảm", "JSON log ẩn token/mật khẩu/prompt; Cache-Control: private, no-store, no-transform; backup quyền 0600."],
         ["Rate limit & CORS", "30 req/phút/IP/path (429 + Retry-After); không CORS wildcard; giới hạn UP_TRUSTED_PROXY_IPS."],
-        ["Dependencies", "Pin requirements.lock; pip-audit 13/12 đạt 0 lỗ hổng (quét định kỳ sau khi thêm pycryptodomex)."],
+        ["Dependencies", "Ngày 19/12, pip-audit kiểm tra 37 gói, gồm pycryptodomex. Công cụ không phát hiện lỗ hổng."],
     ],
     col_widths=[2.15, 5.60],
     font_size=11.8,
 )
 
 add_rect(s, 8.65, 1.62, 4.03, 2.22, fill=GREEN_SOFT, border=GREEN, border_pt=1.3, rounded=True)
-add_text(s, 8.85, 1.76, 3.65, 0.32, "Demo bảo mật trực tiếp (~3s)", 13.5, GREEN_DARK, True)
+add_text(s, 8.85, 1.76, 3.65, 0.32, "Kiểm tra quyền truy cập", 13.5, GREEN_DARK, True)
 add_text(
     s,
     8.85,
     2.14,
     3.65,
     0.92,
-    "pytest backend/tests/test_core.py::\ntest_cross_user_private_resources\nbackend/tests/test_security.py -v",
+    "A lưu một buổi tập.\nB dùng mã buổi tập của A.\nAPI trả 404 khi B đọc hoặc sửa.",
     10.8,
     INK,
     True,
@@ -472,7 +472,7 @@ add_text(
     1.72,
     11.65,
     0.34,
-    "Docker Linux | 1 worker | 5s/ca | pacing 0,2s | Budget p95 <= 1.500 ms | 4 API: GET tasks, timeline, nutrition-summary, POST tasks",
+    "Docker Linux | 1 worker | 5 giây/ca | Nghỉ 0,2 giây | GET tasks, timeline, nutrition-summary và POST tasks",
     11.8,
     SLATE,
     bold=True,
@@ -600,13 +600,13 @@ ops_cards = [
         [
             "PR review + CI xanh (contract, pytest/cov, load, browser, Spectral).",
             "Migration 0002-0005 có guard chặn downgrade mất dữ liệu.",
-            "Tag release từ commit xanh trên main.",
+            "Tag v1.8.0-final trên main: 69cc1fc, CI đạt.",
         ],
     ),
     (
         "2. Health & JSON Logging",
         [
-            "/healthz kiểm tiến trình; /ready kiểm DB và schema.",
+            "Compose gọi /healthz mỗi 15 giây. /ready kiểm tra DB.",
             "Log JSON ghi route template, status, latency, X-Request-ID.",
             "Theo dõi lỗi /ready, 5xx, 429, p95 và dung lượng đĩa.",
         ],
@@ -699,7 +699,7 @@ add_bullets(
 # ---------------------------------------------------------------------------
 # SLIDE 11: SUMMARY, CONTRIBUTIONS, LIMITS & LESSONS
 # ---------------------------------------------------------------------------
-s = new_slide("Đóng góp cá nhân, hạn chế và bài học", "10 / TỔNG KẾT")
+s = new_slide("Đóng góp tại mốc cde92f9, hạn chế và bài học", "10 / TỔNG KẾT")
 
 add_table(
     s,
@@ -718,7 +718,7 @@ add_table(
 )
 
 add_rect(s, 0.65, 4.32, 5.85, 2.38, fill=AMBER_BG, border="F1D29B", rounded=True)
-add_text(s, 0.85, 4.48, 5.45, 0.32, "Hạn chế còn lại", 14, AMBER_INK, True)
+add_text(s, 0.85, 4.48, 5.45, 0.32, "Giới hạn và số liệu cuối kỳ", 14, AMBER_INK, True)
 add_bullets(
     s,
     0.85,
@@ -728,7 +728,7 @@ add_bullets(
     [
         "Rate limit in-memory (1 worker); bài đo tải mới ở mức phát triển.",
         "Chưa pilot người dùng thật; CI dùng mock AI.",
-        "Cần merge vào main (CI xanh) và gắn tag release cuối.",
+        "Số liệu tại tag: mục 5 của reports/report-T15.md.",
     ],
     size=12,
     space_after=9,

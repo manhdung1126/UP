@@ -1,0 +1,71 @@
+UP · LỜI THUYẾT TRÌNH BẢO VỆ TUẦN 15
+Dùng cùng UP-slide-T15.pdf · 11 slide · Khoảng 9 phút, chưa tính demo và hỏi đáp
+Các dòng trong ngoặc vuông là chỉ dẫn khi trình chiếu.
+
+SLIDE 01 · MỞ ĐẦU · 0:00–0:30
+
+Thưa thầy và các bạn, nhóm em gồm Cảnh, Dũng và Hiếu. UP giúp người dùng xếp công việc, buổi tập và bữa ăn vào cùng một lịch. Tuần trước, nhóm đã trình bày cách tạo và xác nhận kế hoạch tuần. Hôm nay, nhóm xin đi sâu vào ba câu hỏi. Nếu người dùng bấm xác nhận hai lần thì sao? Khi nhiều người cùng xem lịch, họ phải chờ bao lâu? Và nếu nhóm đổi cấu trúc API, ứng dụng đang dùng phiên bản cũ sẽ tiếp tục hoạt động thế nào?
+
+SLIDE 02 · TỪ MVP ĐẾN SẢN PHẨM CUỐI KỲ · 0:30–1:15
+
+Ở tuần 12, nhóm đặt mục tiêu hoàn thành năm luồng gồm tài khoản, công việc và lịch, tập luyện, dinh dưỡng, cuối cùng là kế hoạch tuần. Đến tuần 15, cả năm luồng đều đã chạy trên PostgreSQL. Nhóm kiểm tra được 80 thao tác API khớp với hợp đồng OpenAPI.
+
+Điểm dễ thấy nhất khi dùng thử là màn hình Hôm nay. Ví dụ, một sinh viên đã lên lịch tập chiều thứ Tư, sau đó lại có buổi họp nhóm vào cùng giờ. Timeline đưa cả hai lên cùng một lịch để bạn ấy thấy chỗ trùng. Nếu cần điều chỉnh, UP có thể đưa ra phương án để người dùng xem và xác nhận. Việc nhiều chức năng cùng đọc và ghi một lịch dẫn đến câu hỏi về tính nhất quán ở slide sau.
+
+SLIDE 03 · BỐN CƠ CHẾ GIỮ NHẤT QUÁN · 1:15–2:15
+
+[Chỉ từ Web và Swagger xuống FastAPI, rồi xuống PostgreSQL. Sau đó chỉ bốn ô phía dưới.]
+
+Giả sử em mở cùng một kế hoạch trên điện thoại và máy tính. Có bốn tình huống cần xử lý. Thứ nhất, nếu hai thao tác cùng sửa lịch, backend dùng khóa PlanningContext theo từng người dùng để sắp thứ tự ghi. Khi chờ AI trả lời, backend nhả khóa để người dùng còn tiếp tục thao tác.
+
+Thứ hai, nếu điện thoại đã lưu thay đổi còn máy tính vẫn mở bản cũ, ETag cho biết mỗi máy đang giữ phiên bản nào. Gửi If-Match cũ sẽ nhận mã 412 để người dùng tải lại và kiểm tra. Thứ ba, nếu điện thoại mất mạng đúng lúc xác nhận, nó có thể gửi lại cùng yêu cầu với cùng Idempotency-Key. API trả lại kết quả lần đầu, nên lịch chỉ có một bản. Cuối cùng, xác nhận một buổi tập chỉ dành chỗ trên lịch. Nhật ký tập mới ghi số hiệp khi người dùng thực sự tập.
+
+SLIDE 04 · KIỂM THỬ TỰ ĐỘNG · 2:15–3:00
+
+Trong lần chạy được lưu cho báo cáo tuần 15, cả 263 ca kiểm thử backend đều đạt trên cơ sở dữ liệu kiểm thử riêng. Khi bật đo cả các nhánh xử lý, độ phủ tổng thể của backend/app là 89%, vượt ngưỡng 80% mà nhóm đặt ra. Phía giao diện có 17 ca đạt, gồm xử lý múi giờ, lịch trùng và nhập CSV. Nhóm còn so hợp đồng OpenAPI với ứng dụng đang chạy và đối chiếu đủ 80 thao tác.
+
+[Chỉ dòng request_schedule ở cuối biểu đồ.] Đây là phần cần bổ sung test trước. Bộ xử lý câu nhập lịch mới đạt 44% độ phủ, trong khi cùng một ý hẹn giờ có thể được diễn đạt bằng nhiều cách tiếng Việt. Riêng các ca AI trong CI dùng phản hồi mô phỏng để kết quả có thể lặp lại.
+
+SLIDE 05 · BẢO MẬT QUA MỘT TÌNH HUỐNG HAI TÀI KHOẢN · 3:00–3:55
+
+Giả sử tài khoản A đã lưu một buổi tập. Tài khoản B cũng đăng nhập hợp lệ và biết mã buổi tập ấy. Nếu B yêu cầu mở buổi tập, UP lấy danh tính từ token của B rồi tìm tài nguyên thuộc về B. API trả 404. Trong ca kiểm thử, cả yêu cầu đọc lẫn yêu cầu sửa của B đều bị chặn. Ví dụ này cho thấy vì sao ngoài bước xác thực token, từng thao tác còn phải kiểm tra chủ sở hữu.
+
+[Chỉ kết quả đã lưu. Nếu cần minh họa, mở reports/evidence/week15-final/security-lifecycle.txt và chỉ dòng test_cross_user_private_resources.]
+
+Nhóm cũng kiểm tra giới hạn nội dung gửi lên là 256 KiB và kiểm tra log để tránh ghi token, mật khẩu hay nội dung yêu cầu AI. Bộ kiểm thử kết hợp bảo mật và vòng đời đạt 18 trên 18. Một giới hạn còn lại là bộ đếm tần suất yêu cầu đang nằm trong bộ nhớ của từng worker. Khi mở rộng ra nhiều worker, nhóm cần một nơi đếm dùng chung như Redis.
+
+SLIDE 06 · VÌ SAO TIMELINE TỪNG CHẬM? · 3:55–4:50
+
+Khi mở lịch ngày, người dùng chủ yếu cần tên hoạt động và giờ bắt đầu, kết thúc. Nhưng truy vấn ban đầu đọc toàn bộ bản ghi, kéo theo cả phần JSON chi tiết của kế hoạch và dữ liệu chụp tại thời điểm lưu. Nhóm sửa truy vấn để PostgreSQL chỉ trả những cột cần cho lịch. Trong hai ca có 0 và 30 sự kiện, số câu SELECT đều là 7. Nhóm cũng gom truy vấn ở danh sách bữa ăn để tránh việc mỗi dòng lại gọi thêm một câu SQL.
+
+[Chỉ hai số lớn ở cuối slide.] Với một client, 10 mẫu và bản ghi có phần dữ liệu 128 KiB, p95 của Timeline giảm từ 140,49 xuống 34,90 mili giây. p95 là mốc mà khoảng 95% thời gian phản hồi đo được nằm ở mức đó hoặc thấp hơn. Trung vị giảm ít hơn, từ 30,70 xuống 27,39 mili giây. Trong phép đo này, cải thiện rõ nhất nằm ở những lần chờ lâu.
+
+SLIDE 07 · ĐO TẢI KHI NHIỀU CLIENT CÙNG GỌI · 4:50–5:45
+
+Slide trước đo riêng một API trước và sau khi sửa. Ở slide này, nhóm đặt một câu hỏi khác. Khi tăng từ một lên ba client, hệ thống phục vụ được bao nhiêu yêu cầu mỗi giây? Nhóm chạy trên Docker Linux với một worker, mỗi ca kéo dài 5 giây. Mỗi client luân phiên đọc công việc, đọc lịch, đọc tổng kết dinh dưỡng và tạo công việc.
+
+[Chỉ lần lượt hai hàng của bảng trên.] Với một client, p95 khoảng 16 mili giây và thông lượng khoảng 16 yêu cầu mỗi giây. Với ba client, p95 tăng lên 27,83 mili giây, còn thông lượng tăng lên 44,65 yêu cầu mỗi giây. Cả 228 yêu cầu ở ca ba client đều thành công. Kết quả này cho thấy hệ thống xử lý được tải phát triển đã thử. Để cam kết mức phục vụ cho người dùng thật, nhóm cần đo lâu hơn, trên dữ liệu lớn hơn và với mức đồng thời cao hơn.
+
+SLIDE 08 · NẾU PHẢI ĐỔI CẤU TRÚC EVENT · 5:45–6:40
+
+[Chỉ hai mẫu JSON của sự kiện “Học SOA”.] Ứng dụng hiện đọc hai trường startAt và endAt ngay bên ngoài. Giả sử ở phiên bản mới, nhóm muốn đặt cả hai vào một đối tượng tên timeRange. Buổi học vẫn diễn ra cùng giờ, nhưng ứng dụng cũ sẽ tìm sai vị trí nếu máy chủ đổi định dạng ngay trên v1.
+
+Nhóm đã viết và kiểm thử một lớp chuyển đổi giữa hai định dạng. Hai cột thời gian trong cơ sở dữ liệu và ETag của v1 được giữ nguyên. Hiện v2 mới dừng ở mức thử nghiệm qua lớp chuyển đổi. Khi phát hành chính thức, nhóm dự kiến công bố ví dụ chuyển đổi, cho hai phiên bản chạy song song ít nhất 90 ngày và báo ngày ngừng hỗ trợ qua header. Trong thời gian đó, nhóm theo dõi lượt gọi v1 để biết còn ứng dụng nào cần chuyển.
+
+SLIDE 09 · PHÁT HÀNH VÀ KHÔI PHỤC · 6:40–7:30
+
+Giả sử vừa triển khai xong mà người dùng báo không mở được lịch. Nhóm kiểm tra /healthz để biết tiến trình còn chạy, rồi kiểm tra /ready để biết ứng dụng có kết nối được PostgreSQL và dùng đúng cấu trúc bảng hay chưa. Từ mã X-Request-ID của lần gọi lỗi, nhóm có thể tra đúng dòng log để xem API nào lỗi và đã mất bao lâu. Khi đặt sau proxy HTTPS, nhóm còn cấu hình để proxy giữ nguyên ETag, vì phía ứng dụng dựa vào giá trị đó khi lưu thay đổi.
+
+Trước khi gắn bản phát hành, quy trình yêu cầu review, CI đạt và diễn tập khôi phục. Công cụ recovery.py sao lưu 23 bảng tại cùng một thời điểm. Nhóm khôi phục thử sang cơ sở dữ liệu riêng và đối chiếu mã băm. Bước này giúp kiểm tra rằng bản sao có thể dùng được lúc xảy ra sự cố.
+
+SLIDE 10 · MỘT LẬP TRÌNH VIÊN KHÁC SẼ DÙNG UP THẾ NÀO? · 7:30–8:15
+
+Một bạn viết ứng dụng lịch có thể bắt đầu từ mục quickstart và Swagger tại /docs. Luồng tích hợp đầu tiên là đăng nhập, tạo bản nháp kế hoạch, cho người dùng duyệt, rồi đọc lại Timeline để thấy những mục vừa xác nhận. Nếu tích hợp trợ lý AI, quyết định ghi lịch vẫn thuộc về người dùng.
+
+Vì vậy, một chỉ số nhóm muốn theo dõi là từ lúc đăng ký đến khi xác nhận được kế hoạch đầu tiên mất bao lâu. Về kỹ thuật, mục tiêu đề xuất là p95 đọc lịch dưới 200 mili giây. Trong bài đo ba client vừa trình bày, riêng API Timeline đạt 28,10 mili giây. Tỷ lệ người dùng chấp nhận bản nháp AI sẽ cần một đợt dùng thử thực tế để đánh giá.
+
+SLIDE 11 · ĐÓNG GÓP VÀ KẾT THÚC · 8:15–9:00
+
+Trong nhóm, Cảnh phụ trách xác thực, Planner, hợp đồng API và công cụ kiểm tải, khôi phục. Dũng phụ trách Fitness, giao diện, Camera AI, Rescue và tối ưu Timeline. Hiếu phụ trách Nutrition, kế hoạch tuần, hàng chờ AI và tích hợp MCP. Bảng trên slide ghi nhận 74 commit tại mốc cde92f9 ngày 16/12. Số liệu tại bản phát hành nằm ở mục 5 của báo cáo cuối kỳ.
+
+Một bài học nhóm sẽ mang sang dự án sau là đưa tình huống lỗi vào kiểm thử ngay khi thiết kế API. Chẳng hạn, với bước xác nhận kế hoạch, nhóm gửi lại cùng một yêu cầu trong bài test rồi kiểm tra số mục trên lịch. Đó là cách kiểm chứng điều sẽ xảy ra nếu điện thoại mất phản hồi và thử lại. Nhóm đã gắn tag v1.8.0-final tại commit 69cc1fc trên main. CI đã đạt. Hai việc tiếp theo là thử với người dùng thật và đo tải ở quy mô lớn hơn. Nhóm em xin cảm ơn thầy và các bạn. Nhóm em xin nhận câu hỏi.

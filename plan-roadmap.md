@@ -1,14 +1,8 @@
 # UP — Roadmap phát triển dài hạn
 
-**Tiếp nối UX 13/12/2026:** sửa/xóa dữ liệu, danh sách WeekPlan, phiên trình duyệt và điều hướng Today được triển khai trên `dung/ux-foundation`; 42 operation candidate. [Phạm vi và kiểm chứng](reports/ux-foundation.md). Đây là bước nền tảng, không đánh dấu G02–G05/Rescue hoàn tất; số operation trong bảng scope v0.4 bên dưới là baseline thiết kế lịch sử.
+**Mốc hiện tại:** [v1.8.0-final](https://github.com/manhdung1126/UP/tree/v1.8.0-final) ngày 19/12/2026. UP có 80 thao tác REST, migration `0007` và 5 use case cốt lõi. Xem [kế hoạch môn SOA](plan.md), [backlog](design/backlog.md) và [kết quả tuần 15](reports/report-T15.md).
 
-**Định hướng:** Adaptive Personal OS
-**Cập nhật:** 06/12/2026
-**Trạng thái:** Roadmap đề xuất theo Product Foundation và Design Review v0.4; không phải cam kết đã triển khai.
-
-[product-brief.md](product-brief.md) trình bày định vị và nghiên cứu sản phẩm. [plan.md](plan.md) xác định việc cần làm trong đồ án SOA Tuần 13–15. Roadmap này giữ tầm nhìn sau môn học; mỗi giai đoạn được mở khi có đủ bằng chứng, không chạy theo số lượng module.
-
-**Hiện trạng 06/12/2026:** Course Core đã triển khai 32/32 operation, gồm WeekPlan import/accept/reject, replay và UI xác nhận. Migration 0002 có 16 bảng; các module phối hợp qua service interface và một Unit of Work. C00–C05, Q01–Q04 đã hoàn tất kỹ thuật: kiểm local, fresh checkout/Docker CI trên Linux và bản bàn giao tám slide PPTX/PDF. Xem [báo cáo Core](reports/report-core.md), [backlog](design/backlog.md) và [release candidate](reports/release-core.md). Timeline/Rescue, Extension và Integration vẫn có điều kiện. Phê duyệt ADR, nghiệm thu máy đích được chỉ định và phát hành tag được theo dõi riêng.
+Lộ trình này mô tả hướng phát triển sau môn học theo [định hướng sản phẩm](product-brief.md). Các con số 32, 37 và 52 là mục tiêu thiết kế v0.4, không phải số thao tác hiện tại. Phần đã triển khai và phần còn lại được tách ở mục 2.
 
 ## 1. Tầm nhìn
 
@@ -18,14 +12,14 @@ Giá trị cốt lõi là **điều phối và duy trì mục tiêu**, không ph
 
 ## 2. Các giai đoạn phát triển
 
-| Giai đoạn | Kết quả chính | Điều kiện chuyển tiếp |
+| Giai đoạn | Đã có trong bản phát hành | Việc còn lại |
 |---|---|---|
-| 0 — Course Core | UC1–5, API thật, PostgreSQL, auth, WeekPlan, 32 operations ứng viên | Core + Quality hoàn thành theo rubric, spec/runtime khớp |
-| 1 — Connected UP | Timeline, routine, meal templates, preferences, chỉnh dữ liệu, onboarding | Các module có thể dùng hằng ngày và dữ liệu đủ tin cậy |
-| 2 — Adaptive UP | Rescue hôm nay/ngày mai, Hybrid Repair, Decision Preview, Review | Luồng áp dụng thật, PG concurrency, có phản hồi người dùng |
-| 3 — AI-native UP | Một provider adapter, MCP local; sau đó cân nhắc remote integration | Scoped auth, fallback, chi phí/độ trễ đo được |
-| 4 — Product Pilot | Mobile/PWA, import lịch, privacy/export/deletion, usability và retention | Có nhu cầu lặp lại, feedback, quy trình sửa lỗi dữ liệu |
-| 5 — Domain Expansion & R&D | Study, Finance, CP-SAT, Virtual Trainer theo bằng chứng | Mỗi hướng có PoC riêng, baseline, test và lý do mở rộng |
+| 0. Course Core | UC1–5, PostgreSQL, kiểm thử, tài liệu và tag | Xác nhận ADR, đóng góp và nghiệm thu môi trường bàn giao nếu có |
+| 1. Connected UP | Timeline, routine, bữa mẫu, sửa nhật ký và hướng dẫn ban đầu | Lưu giờ rảnh, giờ nghỉ và hỗ trợ lịch lặp |
+| 2. Adaptive UP | [Rescue](reports/connected-rescue.md) cho tối đa ba buổi tập hoặc bữa dự kiến, xem trước và xác nhận | Tổng kết tuần, đo chất lượng phương án và lấy phản hồi |
+| 3. AI-native UP | [Kết nối AI, hàng chờ và MCP](backend/AI.md) với ba công cụ giới hạn quyền | Nghiệm thu tài khoản thật, đo chi phí và độ trễ |
+| 4. Product Pilot | Web di động, nhập giờ bận bằng CSV hoặc ảnh | Thử nghiệm người dùng, PWA, ICS, xuất và xóa dữ liệu cá nhân |
+| 5. Domain Expansion & R&D | Camera AI trên trình duyệt | Đánh giá độ chính xác. Chỉ mở Study, Finance hoặc CP-SAT khi có nhu cầu và dữ liệu |
 
 Thứ tự trên là độ trưởng thành của sản phẩm, không phải waterfall cứng. Golden Slice (32 Core + 5 operation = 37) được phép triển khai sớm bằng seed minh bạch trước khi tất cả CRUD Connected UP hoàn thành, nếu đủ capacity. MCP là PoC nâng cao duy nhất trong đồ án và có thể thử sớm khi Core/Golden/Quality không bị ảnh hưởng. Target contract v0.4 đầy đủ là 52 operations, gồm 15 extension ngoài 37; không mặc định toàn bộ là deadline của môn SOA.
 
@@ -67,7 +61,7 @@ flowchart LR
 | Timeline | Aggregate theo thời gian, hiển thị source, fixed/flexible, missing coverage | Một timeline đọc dữ liệu nhiều domain mà không nhân bản |
 | UX | Today-first, Capture nhanh, preset tự chọn và chỉnh sửa | Nhận giá trị trước khi hoàn tất onboarding |
 
-Lịch lặp bản đầu: một thứ mỗi request, tối đa 12 occurrence, giờ địa phương và timezone IANA; xử lý giờ DST không hợp lệ, không sửa cả chuỗi ngoài ý muốn. Chưa cần full recurrence engine. Routine/template chỉ có create/list/detail trong extension contract hiện tại; khả năng update/delete, sửa log sai, data deletion và xử lý lịch sử cần bổ sung trước pilot lâu dài. Khi chỉnh template, snapshot buổi/bữa đã duyệt không tự thay đổi.
+Lịch lặp bản đầu: một thứ mỗi request, tối đa 12 occurrence, giờ địa phương và timezone IANA; xử lý giờ DST không hợp lệ, không sửa cả chuỗi ngoài ý muốn. Chưa cần full recurrence engine. Routine và bữa mẫu đã hỗ trợ sửa, xóa và lên lịch. Cần kiểm chứng quy trình sửa sai và xóa dữ liệu trước khi thử nghiệm dài hạn. Khi chỉnh template, snapshot buổi/bữa đã duyệt không tự thay đổi.
 
 **Đầu ra:** người dùng có thể tạo/chỉnh dữ liệu cần cho lịch, nhìn các cam kết trên Today, ghi set/bữa thật, không bị mất dữ liệu sau reload. Có đường sửa dữ liệu sai và kiểm thử luồng thực tế. Thử onboarding với preset và nhập thủ công; đo thời gian tạo giá trị đầu tiên thay vì yêu cầu khai báo hết hồ sơ.
 
@@ -98,7 +92,7 @@ Sau khi có plan/actual đúng nghĩa, tổng hợp mục tiêu tuần với d�
 
 ### 6.1 AI Provider và Action Layer
 
-Giữ một contract intent thống nhất cho form thủ công, Mock Provider, provider thật và BYOAI export/import. Model dùng structured output để hiểu yêu cầu, làm rõ sở thích và giải thích kết quả; Core tính số liệu, kiểm quyền và thực hiện nghiệp vụ. Ưu tiên một provider chính thức, chỉ chọn sau khi xác nhận quyền API, chi phí, quota và chất lượng schema. Không yêu cầu tài khoản AI trả phí để dùng tracking hoặc Rescue rule-based.
+Giữ một contract intent thống nhất cho form thủ công, Mock Provider, provider thật và BYOAI export/import. Model dùng structured output để hiểu yêu cầu, làm rõ sở thích và giải thích kết quả; Core tính số liệu, kiểm quyền và thực hiện nghiệp vụ. Đã có nhiều nhà cung cấp. Trước khi mở rộng, cần xác nhận quyền API, chi phí, quota và chất lượng đầu ra. Không yêu cầu tài khoản AI trả phí để dùng tracking hoặc Rescue rule-based.
 
 | Cách tích hợp | Vai trò | Điều kiện |
 |---|---|---|
@@ -178,12 +172,12 @@ Giữ Hybrid làm baseline. Chỉ nghiên cứu CP-SAT khi heuristic bỏ lỡ n
 
 ### 8.4 Virtual Trainer — Computer Vision
 
-Hướng R&D của Fitness, không nằm trong deadline đồ án. Nguồn tham khảo trước đây: [Tri_Tue_Nhan_Tao](https://github.com/24021368-DucAnh/Tri_Tue_Nhan_Tao), commit `0d08d3d67bb5a3f88aafa9873782da517f103c7c`. Đã khảo sát mã trong các vòng trước; chưa chạy/đánh giá độ chính xác và chưa xác nhận đầy đủ license.
+Camera AI đã có trên web. Phần R&D tiếp theo là đánh giá chất lượng trên thiết bị đích. Nguồn tham khảo trước đây: [Tri_Tue_Nhan_Tao](https://github.com/24021368-DucAnh/Tri_Tue_Nhan_Tao), commit `0d08d3d67bb5a3f88aafa9873782da517f103c7c`. Đã khảo sát mã trong các vòng trước; chưa chạy/đánh giá độ chính xác và chưa xác nhận đầy đủ license.
 
-- PoC cục bộ 1–2 bài (ví dụ squat, bicep curl); MediaPipe Pose landmarks → feature/góc khớp → rep counter/state machine → summary. SVM nếu dùng chỉ nhận diện bài tập, không mặc định chấm đúng/sai tư thế.
+- Chọn 1–2 bài (ví dụ squat, bicep curl) để đánh giá độc lập: MediaPipe Pose landmarks → feature/góc khớp → rep counter/state machine → summary. SVM nếu dùng chỉ nhận diện bài tập, không mặc định chấm đúng/sai tư thế.
 - Đánh giá độc lập bằng clip và số rep gán nhãn, camera angle, pose confidence, missing landmarks, latency, điều kiện chạy trên thiết bị đích. Không nạp pickle không tin cậy; kiểm license mã, model, video và credit trước phân phối.
 - Camera chạy local khi khả thi; không gửi video lên LLM. Người dùng xác nhận set summary rồi mới gọi Fitness API. Không tuyên bố phòng ngừa chấn thương hoặc chẩn đoán dựa trên mô hình chưa kiểm chứng.
-- Nếu PoC đạt, nghiên cứu browser MediaPipe hoặc local runtime bridge; không mặc định Python/OpenCV desktop chạy trực tiếp trong web.
+- Đo độ trễ và mức sử dụng tài nguyên của MediaPipe trên trình duyệt trước khi cân nhắc runtime khác.
 
 ## 9. Tiến hóa kiến trúc
 
@@ -213,8 +207,6 @@ Vận hành theo mức sử dụng: local Compose → staging → deployment có
 | AI | Structured output hợp lệ, fallback, scope, latency, chi phí/token, không tự apply |
 | Delivery | Effort thực tế, PR review, test report, người phụ trách hiểu và giải thích code |
 
-Sau mỗi giai đoạn: kiểm kết quả, ghi ADR khi đổi thiết kế, cập nhật backlog, ưu tiên xử lý blocker trước khi bổ sung feature. Chưa đặt deadline cho các giai đoạn sau môn học vì còn phụ thuộc thời gian, người dùng và bằng chứng. Course Core đã có vòng đời WeekPlan đầy đủ và evidence Quality local; bước tiếp theo là review release candidate và kiểm chứng triển khai trên môi trường bàn giao. ADR-001 vẫn Proposed. Timeline/Rescue, MCP/provider thật, UX pilot và review bên ngoài còn là các mốc tiếp theo; số liệu Hybrid/reference ở mục 5 không phải kết quả runtime hiện tại.
+Sau mỗi giai đoạn, đối chiếu kết quả với [backlog](design/backlog.md) và ghi ADR khi thiết kế thay đổi. Ưu tiên kiểm chứng luồng đang có trước khi thêm tính năng. Chưa đặt thời hạn cho các giai đoạn sau môn học.
 
-## Cập nhật triển khai Connected/Rescue
-
-Candidate `1.6.0-rescue` bổ sung thư viện và form chỉnh kế hoạch 7 ngày, G02–G05 ở phạm vi giới hạn; xem [phạm vi, evidence và việc còn lại](reports/connected-rescue.md). Đây là thuật toán triển khai mới từ mô tả bounded Hybrid; chưa tìm thấy reference prototype trong workspace, không tuyên bố tái lập bộ 61/240 ca ở mục 5.2. Recurrence, preferences lưu lâu dài, weekly review và pilot chưa được đánh dấu hoàn thành.
+[Benchmark trong repo](reports/evidence/connected-rescue/benchmark.json) dùng bộ mẫu riêng. Kết quả 61/240 ca tham khảo ở mục 5 không phải kết quả chạy của bản phát hành.

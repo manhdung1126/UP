@@ -1,21 +1,14 @@
 # Kế hoạch dự án UP — Tuần 13–15 (SOA)
 
-**Tiếp nối Connected/Rescue:** candidate `1.6.0-rescue` trên `dung/connected-planning`, tổng 62 API. Đã triển khai thư viện riêng, daily summary, weekly draft 7 ngày/editor và G02–G05 ở phạm vi tối đa 3 hoạt động, 54 lượt xếp, xác nhận atomic. [Báo cáo mới](reports/connected-rescue.md) ghi kiểm chứng và giới hạn. Những dòng trạng thái cũ bên dưới là snapshot tại từng mốc; các gate con người, pilot, MCP/provider, slide T15 và release vẫn chưa hoàn tất.
+**Nhóm:** Dũng, Hiếu, Cảnh. **Mốc đối chiếu:** [v1.8.0-final](https://github.com/manhdung1126/UP/tree/v1.8.0-final), commit `69cc1fc` trên `main`, ngày 19/12/2026.
 
+UP đã triển khai 5 use case, 80 thao tác REST trên 54 đường dẫn `/api/v1` và migration `0007`. [Kết quả tuần 15](reports/report-T15.md) và [backlog](design/backlog.md) ghi phạm vi thực tế. Các bảng phạm vi, công việc và giờ công trong mục 2–13 giữ mục tiêu thiết kế v0.4 ngày 28/11, không phải danh sách API hay số giờ đã thực hiện.
 
-**Tiếp nối UX 13/12/2026:** sửa/xóa dữ liệu, danh sách WeekPlan, phiên trình duyệt và điều hướng Today được triển khai trên `dung/ux-foundation`; 42 operation candidate. [Phạm vi và kiểm chứng](reports/ux-foundation.md). Đây là bước nền tảng, không đánh dấu G02–G05/Rescue hoàn tất; số operation trong bảng scope v0.4 bên dưới là baseline thiết kế lịch sử.
-
-**Nhóm:** Dũng, Hiếu, Cảnh.
-**Ngày cập nhật:** 28/11/2026.
-**Trạng thái:** Đề xuất v0.4, chờ nhóm duyệt trước khi cập nhật hợp đồng và triển khai.
-
-Tài liệu này xác định phạm vi, thiết kế, phân công và các mốc nghiệm thu của đồ án. [Phác thảo sản phẩm](product-brief.md) giải thích bài toán, thị trường và định hướng; [plan-roadmap.md](plan-roadmap.md) là kế hoạch phát triển dài hạn. Cơ sở kỹ thuật: bộ UP Design Review v0.4, `domain-design.md`, `erd-candidate.mmd`, `openapi-delta.yaml`, `backlog.md`, `review-rounds-6-9.md` và hợp đồng Week 12 trên [repository UP](https://github.com/manhdung1126/UP). Yêu cầu môn học lấy từ tài liệu SOA-report-T12, T13, T14, T15.
-
-**Theo dõi triển khai ngày 06/12/2026:** Course Core đã có 32 API runtime, import/accept/reject và hoàn tất kỹ thuật C00–C05, Q01–Q04. Đã kiểm local trên Mac Intel và fresh checkout/Docker trên GitHub Actions Linux; có tám slide PPTX/PDF đã render/kiểm layout. Xem [báo cáo Core](reports/report-core.md) và [bản bàn giao](reports/release-core.md). Trạng thái đề xuất/phê duyệt của kế hoạch và các gate có yếu tố con người bên dưới không tự thay đổi thành đã duyệt.
+- **Đã kiểm chứng:** [Course Core](reports/report-core.md), [Timeline và Rescue](reports/connected-rescue.md), [MCP cục bộ](backend/AI.md), [kiểm thử, bảo mật và hiệu năng](reports/quality-T15.md).
+- **Còn chờ xác nhận:** duyệt ADR và phạm vi, minh chứng đóng góp, nghiệm thu trên máy đích nếu có. CI không thay thế nghiệm thu tài khoản AI thật.
+- **Sau môn học:** xem [lộ trình sản phẩm](plan-roadmap.md) và [định hướng](product-brief.md). Lịch lặp, giờ rảnh lưu lâu dài và thử nghiệm người dùng chưa thuộc bản phát hành.
 
 ## 1. Bài toán và người dùng
-
-**Tiếp nối 13/12/2026:** đã triển khai G01/C14-3 ở mức read-only: Timeline API/UI tổng hợp ba domain, range/timezone/DST, conflict groups, coverage chưa đủ và giới hạn 500 khối. Runtime/contract hiện 33 operation, 32 Core giữ nguyên. Suite local ban đầu 95 test đạt; sau sửa dependency timezone có 96 ca được collect và 19/19 Timeline chọn lọc đạt; CI Linux bản fix đạt 96/96 cùng Docker restart/browser; Quality được dành riêng cho kiểm security/lifecycle, benchmark ngắn và DX ([báo cáo T15](reports/report-T15.md)). G02–G05, MCP/provider vẫn chưa triển khai; G3 và các duyệt của con người vẫn mở. Chưa có final tag hay bộ slide T15 đã xuất.
 
 UP giúp người dùng quản lý công việc, lịch, tập luyện và dinh dưỡng; phối hợp các mục tiêu khi lịch trình thay đổi. Người dùng thử nghiệm đầu tiên là sinh viên vừa học tập vừa tập luyện, có lịch và thời gian không ổn định. Giả thuyết cần kiểm chứng: việc xử lý xung đột giữa nhiều mục tiêu trong UP nhanh và dễ hiểu hơn tự điều chỉnh từng ứng dụng riêng.
 
@@ -35,7 +28,7 @@ Tính năng mũi nhọn là Rescue My Day. UP thu thập ngữ cảnh, tìm các
 
 Phạm vi mới không tự thay thế các cam kết đã báo cáo Week 12. Mọi thay đổi hợp đồng và phạm vi cần nhóm duyệt và xác nhận với giảng viên.
 
-| Mức | Operations lũy kế | Nội dung |
+| Mức dự kiến v0.4 | Operations lũy kế | Nội dung |
 |---|---:|---|
 | Week 12 | 27 | 19 paths, thiết kế/mock; giữ làm bằng chứng lịch sử |
 | Course Core (R0) | 32 | 27 cũ + 5 bổ sung sửa thiếu sót UC1–5; 7 operation cũ được sửa |
@@ -203,7 +196,7 @@ MCP PoC độc lập local stdio: `get_today_context`, `get_schedule_conflicts` 
 
 ## 7. API contract
 
-Nguồn sự thật khi được duyệt: `api/openapi.yaml` và các file `$ref` modular. Baseline bundle blob `850802e88ba66e00ffdb54adac7b78a95c90ab82`; delta v0.4 là 32 operations (25 add, 7 replace), không được ghi đè toàn bộ hợp đồng. Bảng dưới phân theo delivery priority; method đều tính dưới `/api/v1`. Auth register/login/refresh theo contract tương ứng, các resource nghiệp vụ cần bearer.
+[OpenAPI gốc](api/openapi.yaml) và các file `$ref` mô tả bản phát hành. [Bản bundle](api/openapi.bundle.json) có 80 thao tác, [khớp runtime theo các tiêu chí đã kiểm tra](reports/evidence/week15-final/contract.txt). Bảng bên dưới giữ đề xuất v0.4 để đối chiếu với tuần 12, không liệt kê toàn bộ API hiện tại. Các đường dẫn tính từ `/api/v1`.
 
 | Method | Path | Phạm vi | So với Week 12 | Thành công dự kiến |
 |---|---|---|---|---|
@@ -479,16 +472,18 @@ Làm việc theo nhánh hiện tại đã thống nhất; kiểm `git status`, t
 | Frontend AI-generated khó kiểm soát | Trung bình | Tái sử dụng có review, test nhỏ và Swagger fallback |
 | Không có bằng chứng | Cao | Gắn issue/commit/test/log/response thật; phân biệt mock, prototype và backend |
 
-### Gate và checklist nghiệm thu
+### Gate và checklist nghiệm thu tại v1.8.0-final
 
-- [ ] G0: nhóm xác nhận capacity, scope, kiến trúc với giảng viên; duyệt breaking changes; merge/lint/bundle/mock contract trước khi triển khai hàng loạt.
-- [ ] G1 (T13): DB thật, migration/seed, core auth/CRUD, E2E >=3 request + lỗi, report/slide/commit evidence.
-- [ ] G2 (T14): UC1–5 đủ, mock/export-import lưu thật, tests automated, API khớp runtime, README/demo tái hiện.
-- [ ] G3 (Golden): đủ thời gian sau khi dành Quality, proposal từ >=2 domain, no_solution/missing context, PG atomicity/concurrency/retry, không tạo actual giả.
-- [ ] G4 (T15): feature freeze, performance/security, lifecycle, DX, release/tag, đóng góp và hạn chế.
-- [ ] G5 (MCP): qua G2/G3 và không ảnh hưởng G4; client thật, scope và timeout/failure. Nếu không đạt, hoãn.
+Dấu tích ghi nhận kết quả kỹ thuật có bằng chứng, không xác nhận thay nhóm hay giảng viên.
 
-## 14. Quyết định cần nhóm chốt trước triển khai
+- [ ] **G0 — Duyệt phạm vi.** Đã tích hợp hợp đồng, lint và tạo bundle. [ADR-001](design/ADR-001-week13.md) còn ở trạng thái Proposed. Cần xác nhận phạm vi, kiến trúc, nguồn lực và thay đổi WeekPlan từ 202 sang 201.
+- [x] **G1 — Tuần 13.** PostgreSQL, migration và seed, xác thực, CRUD, luồng thành công và lỗi. [Báo cáo](reports/report-T13.md) ghi 15 request, 26 assertion và [7 slide](reports/slides/UP-slide-T13.pdf).
+- [x] **G2 — Tuần 14.** Đủ UC1–5 với Mock, BYOAI, xác nhận và từ chối. Có [báo cáo](reports/report-T14.docx), [test Core](reports/report-core.md) và [hướng dẫn chạy lại](README.md).
+- [x] **G3 — Golden Rescue.** Điều chỉnh tối đa ba buổi tập hoặc bữa dự kiến. [Kiểm thử PostgreSQL](backend/tests/test_rescue.py) bao gồm quyền, thiếu ngữ cảnh, rollback và retry đồng thời. [Kết quả trình duyệt](reports/connected-rescue.md) có cả trường hợp không tìm được phương án.
+- [x] **G4 — Tuần 15, phần kỹ thuật.** Đã gắn tag, có [CI](https://github.com/manhdung1126/UP/actions/runs/50481639768), [kết quả đo](reports/quality-T15.md), [vòng đời API](reports/lifecycle-T15.md), [quickstart](api/quickstart.md), [báo cáo](reports/report-T15.md) và [11 slide](reports/slides/UP-slide-T15.pdf). Nhóm vẫn cần xác nhận minh chứng và trình bày trực tiếp.
+- [x] **G5 — MCP cục bộ.** [Client thử nghiệm](backend/tests/test_mcp.py) gọi ba công cụ qua stdio và REST thật, kiểm tra giới hạn quyền và trường hợp mất kết nối. Không có công cụ áp dụng đề xuất. Nghiệm thu AI thật là hạng mục I02 riêng.
+
+## 14. Quyết định ban đầu cần đối chiếu với nhóm
 
 | Mã | Quyết định | Người chuẩn bị | Điều kiện |
 |---|---|---|---|
@@ -501,4 +496,4 @@ Làm việc theo nhánh hiện tại đã thống nhất; kiểm `git status`, t
 | Q7 | MCP local và một provider thật, quota/credential/chi phí | Hiếu | Actual API access và scoped client; không tự phát sinh phí |
 | Q8 | Phân công, lịch review và release | Cả nhóm | Xác nhận effort/capacity, owner/reviewer từng issue |
 
-**Trạng thái ngày 28/11/2026:** các tài liệu và reference tests v0.4 đã có, nhưng chưa merge contract, chưa có chứng cứ PostgreSQL integration/backend/MCP/provider thật, load test, khảo sát người dùng hay review độc lập bên ngoài. `external-review-brief.md` có trong gói v0.4 để đánh giá chéo. Kế hoạch này là bản đề xuất để nhóm chốt, không phải báo cáo đã hoàn thành các mốc. Không sửa repository trong lần soạn tài liệu này.
+**Đối chiếu cuối kỳ:** xem [báo cáo tuần 15](reports/report-T15.md) để biết kết quả triển khai và [backlog](design/backlog.md) để biết các mục cần xác nhận.

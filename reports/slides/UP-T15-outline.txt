@@ -1,15 +1,15 @@
-Dàn ý slide báo cáo Tuần 15 của nhóm UP (11 trang)
+Dàn ý slide báo cáo Tuần 15 của nhóm UP (11 trang, v1.8.0-final, 19/12/2026)
 Tài liệu nguồn: reports/report-T15.md, quality-T15.md, lifecycle-T15.md, evidence/week15-final/
-Script tạo slide: reports/slides/build-t15.py -> UP-slide-T15.pptx và UP-slide-T15.pdf
+Nguồn PowerPoint: reports/slides/build-t15.py tạo UP-slide-T15.pptx. Xuất PDF riêng sau khi kiểm tra bố cục.
 
 01. Trang bìa: Dự án UP (80 API, 263/263 pytest, 89% coverage, p95 27,8 ms với 3 client, v1 -> v2)
 02. So sánh mục tiêu MVP Tuần 12 và kết quả cuối kỳ
 03. Kiến trúc backend và 4 cơ chế giữ nhất quán dữ liệu
-04. Kết quả kiểm thử tự động, branch coverage (89%) và phần chưa kiểm thử
-05. Rà soát bảo mật: phân quyền chéo BOLA, kiểm tra đầu vào, log và rủi ro còn lại
+04. Kết quả kiểm thử tự động, độ phủ mã khi bật đo nhánh (89%) và phần chưa kiểm thử
+05. Rà soát bảo mật: phân quyền chéo BOLA, kiểm tra đầu vào, log và kết quả pip-audit ngày 19/12
 06. Một vấn đề hiệu năng gặp phải (Timeline ORM + N+1/seed) và cách tối ưu
 07. Kết quả đo tải nhiều client đồng thời bằng load_check.py (1 và 3 client)
 08. Quản lý vòng đời API: kịch bản đổi Event từ v1 sang v2 và kế hoạch deprecation
-09. Quy trình release, giám sát (healthz/ready/log JSON), HTTPS proxy và sao lưu recovery.py
+09. Tag v1.8.0-final trên main (69cc1fc), giám sát (healthz/ready/log JSON), HTTPS proxy và sao lưu recovery.py
 10. API dưới góc nhìn sản phẩm, tài liệu quickstart/DX và các chỉ số theo dõi
-11. Đóng góp cá nhân (74 commit: Cảnh 34, Dũng 31, Hiếu 9), hạn chế còn lại và kinh nghiệm rút ra
+11. Đóng góp tại cde92f9 (74 commit), giới hạn và bài học. Số liệu tại tag: mục 5 trong reports/report-T15.md.
