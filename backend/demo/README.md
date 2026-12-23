@@ -19,6 +19,25 @@ zsh backend/demo/01-start.command
 
 Địa chỉ kiểm tra là <http://127.0.0.1:8000/ready>. Kết quả mong đợi là `{"status":"ready"}`. Trên máy khác, dùng [Docker Compose](../../README.md#chạy-course-core-với-docker-compose).
 
+## Monitoring và logging: truy vết bất thường
+
+Sau khi thiết lập môi trường ở bước 1, nhấp đúp [07-monitoring-logging.command](07-monitoring-logging.command). Nhấn Enter để chuyển bước. Demo dùng FastAPI TestClient trong tiến trình riêng, không gọi máy chủ đang chạy. PostgreSQL chỉ được dừng nếu demo tự khởi động nó.
+
+1. **Bình thường:** `/healthz` và `/ready` cùng trả 200.
+2. **Giả lập lỗi kết nối:** `/healthz` vẫn trả 200, `/ready` trả 503. Bỏ giả lập, `/ready` trả 200.
+3. **Token không hợp lệ:** đối chiếu `X-Request-ID` của phản hồi 401 với `requestId` trong log. Route chỉ ghi mẫu `/api/v1/meal-logs/{id}`, không ghi UUID bữa ăn, token hay query.
+4. **Gửi dồn:** cùng client gửi 31 POST không có token tới `/api/v1/week-plans` trong 60 giây. 30 lần đầu trả 401; lần thứ 31 trả 429 và header `Retry-After: 60`. Demo đối chiếu toàn bộ ID và mã HTTP với log. Không tạo kế hoạch.
+
+**Tra lại:** lấy ID từ response header (Postman hoặc Network trong trình duyệt). Từ gốc repo, thay giá trị bên dưới bằng ID vừa nhận:
+
+```sh
+rid='X-Request-ID-vua-nhan'
+grep -F -- "$rid" .local-demo/trace-*.jsonl  # demo 07
+grep -F -- "$rid" .local-demo/api.log        # API chạy bằng 01-start
+```
+
+Mỗi lượt demo in đường dẫn log riêng, chỉ lưu trên máy. Xem `timestamp` (UTC), `method`, `route`, `status` và `durationMs`. Nhiều 401 sát nhau hoặc 429 là tín hiệu cần kiểm tra, không chứng minh có tấn công. ID chỉ nối một phản hồi với một request; log không ghi tài khoản hay IP.
+
 ## 2. Demo từng request
 
 Nhấp đúp **02-demo.command**. Phóng to chữ Terminal bằng `⌘ +` để trình chiếu. Mỗi màn hình có tên bước, câu giải thích, request, mã HTTP kỳ vọng. Đọc câu `NÓI:`, nhấn **Enter**, chỉ kết quả cho thầy rồi chuyển bước.

@@ -220,15 +220,8 @@ def connect(database=None):
     )
 
 
-def start():
-    bootstrap()
-    selected_database = database_name()
-    # Start from the current code and migrate before serving any request.
-    stop_api()
-    if occupied(API_PORT):
-        raise RuntimeError(
-            "Cổng 8000 đang do tiến trình khác dùng. Không tự dừng tiến trình đó."
-        )
+def ensure_postgres():
+    """Return True only if this call started the local cluster."""
     if not pg_running():
         if occupied(DB_PORT):
             raise RuntimeError("Cổng 55432 đang được dùng bởi database khác.")
@@ -270,6 +263,20 @@ def start():
                 "start",
             ]
         )
+        return True
+    return False
+
+
+def start():
+    bootstrap()
+    selected_database = database_name()
+    # Start from the current code and migrate before serving any request.
+    stop_api()
+    if occupied(API_PORT):
+        raise RuntimeError(
+            "Cổng 8000 đang do tiến trình khác dùng. Không tự dừng tiến trình đó."
+        )
+    ensure_postgres()
     with connect("postgres") as connection:
         if not connection.execute(
             "SELECT 1 FROM pg_database WHERE datname=%s", (selected_database,)
